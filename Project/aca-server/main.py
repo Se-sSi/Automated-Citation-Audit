@@ -1,8 +1,10 @@
-from fastapi import FastAPI
+from fastapi import FastAPI, UploadFile
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 
 # Setup
+SIG = "/api/"
+
 app = FastAPI()
 
 app.add_middleware(
@@ -13,16 +15,24 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-# Define the shape of incoming request data
+# API calls
+@app.post("/upload")
+async def upload_file(file: UploadFile):
+    ...
+
+
+
+# EXAMPLE FOR TESTING
 class ComputeRequest(BaseModel):
     x: float
     y: float
 
-@app.get("/api/")
+@app.get(SIG)
 def root():
     return {"message": "Server is running"}
 
-@app.post("/compute")
+@app.post(SIG + "compute")
 def compute(req: ComputeRequest):
     result = req.x ** req.y 
     return {"result": result}
+

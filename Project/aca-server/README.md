@@ -3,6 +3,8 @@ Don't forget to activate the venv and change the python interpreter to the venv 
 
 Every python module installed should be installed to the venv.
 
+Keep in mind, the server is based on FastAPI, so use that documentation. There already exists functionality within the FastAPI module, i.e. for sending and recieving files. (Tip: USE IT!!)
+
 ## Starting the server
 In order to start the dev server run ```main:app --reload```.
 
