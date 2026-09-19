@@ -1,8 +1,8 @@
 # Instructions for newcomers
 
-Make sure to install the needed modules found in "requirement.txt". (Tip: this can quickly be done by the command "pip install -r requirements.txt")
+Make sure to install the required modules found in "requirement.txt" by running ```pip install -r requirements.txt```.
 
-It is very important that if you install any other modules, make sure to update the requirements.txt.
+It is very important that if you install any other modules, make sure to update the requirements.txt by running ```pip freeze > requirements.txt```.
 
 Keep in mind, the server is based on FastAPI, so use that [documentation](https://fastapi.tiangolo.com/). There already exists functionality within the FastAPI module, i.e. for sending and recieving files.
 

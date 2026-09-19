@@ -28,7 +28,8 @@ Adding pages is pretty simple with react-router. The pages should be added in "m
 All components should be kept inside the components folder, all pages should be kept inside the pages folder and all assets (such as images and fonts) should be kept inside the assets folder. Might be a bit obvious, but important.
 
 ## Starting website
-In order to start the website make sure to be in aca-website directory and run ```npm run dev```. This should start the website hosting where you can view the website on the displayed address. The default address is: http://localhost:5173.
+
+In order to start the website make sure to first rung ```npm install``` in order to install the dependencies and then all you have to do to run the server is be in aca-website directory and run ```npm run dev```. This should start the website hosting where you can view the website on the displayed address. The default address is: http://localhost:5173.
 
 ## Other
 
