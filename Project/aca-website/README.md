@@ -1,5 +1,5 @@
 
-# React + Vite
+# React + Vite (Comes with vite + react by default)
 
 This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
 
@@ -17,9 +17,7 @@ The React Compiler is not enabled on this template because of its impact on dev 
 If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
 
 
-# Instructions for newcomers
-
-Here I will write some aca-website specific instructions
+# Instructions for newcomers (Important)
 
 ## Pages
 
@@ -34,4 +32,4 @@ In order to start the website make sure to be in aca-website directory and run `
 
 ## Other
 
-If any questions occur, ask the team!
+If any questions come up, ask the team!
