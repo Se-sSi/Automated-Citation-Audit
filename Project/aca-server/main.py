@@ -3,7 +3,7 @@ from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 
 # Setup
-SIG = "/api/"
+SIG = "/api"
 
 app = FastAPI()
 
@@ -16,7 +16,7 @@ app.add_middleware(
 )
 
 # API calls
-@app.post("/upload")
+@app.post(SIG + "/upload")
 async def upload_file(file: UploadFile):
     ...
 
@@ -31,7 +31,7 @@ class ComputeRequest(BaseModel):
 def root():
     return {"message": "Server is running"}
 
-@app.post(SIG + "compute")
+@app.post(SIG + "/compute")
 def compute(req: ComputeRequest):
     result = req.x ** req.y 
     return {"result": result}

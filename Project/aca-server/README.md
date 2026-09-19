@@ -1,12 +1,13 @@
 # Instructions for newcomers
-Don't forget to activate the venv and change the python interpreter to the venv interpreter. If you are using VS-Code changing the intepreter can be done my pressing ```CTRL + SHIFT + P``` -> "Python: Select interpreter" -> [Select the correct intepreter, look for a "venv"].
 
-Every python module installed should be installed to the venv.
+Make sure to install the needed modules found in "requirement.txt". (Tip: this can quickly be done by the command "pip install -r requirements.txt")
 
-Keep in mind, the server is based on FastAPI, so use that [documentation](https://fastapi.tiangolo.com/). There already exists functionality within the FastAPI module, i.e. for sending and recieving files. (Tip: USE IT!!)
+It is very important that if you install any other modules, make sure to update the requirements.txt.
+
+Keep in mind, the server is based on FastAPI, so use that [documentation](https://fastapi.tiangolo.com/). There already exists functionality within the FastAPI module, i.e. for sending and recieving files.
 
 ## Starting the server
-In order to start the dev server run ```main:app --reload```.
+In order to start the dev server run ```uvicorn main:app --reload```.
 
 After the server has started, it will show the port used. The default address is "http://127.0.0.1:8000".
 
