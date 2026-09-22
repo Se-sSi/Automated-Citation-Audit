@@ -5,6 +5,7 @@ from fastapi.middleware.cors import CORSMiddleware
 # Setup
 SIG = "/api"
 
+
 app = FastAPI()
 
 app.add_middleware(
@@ -18,7 +19,9 @@ app.add_middleware(
 # API calls
 @app.post(SIG + "/upload")
 async def upload_file(file: UploadFile):
-    ...
+    print(file)
+    return {"message": "Server is running"}
+
 
 
 

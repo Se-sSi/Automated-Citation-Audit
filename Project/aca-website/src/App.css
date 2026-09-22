@@ -182,3 +182,26 @@
     border-right-color: var(--border);
   }
 }
+
+.pdf-upload::file-selector-button {
+  padding: 20px;
+  color: rgb(28, 195, 148);
+  font-size: 16px;
+  padding: 5px 10px;
+  border-radius: 5px;
+  color: var(--accent);
+  background: var(--accent-bg);
+  border: 2px solid transparent;
+  transition: border-color 0.3s;
+  margin-bottom: 24px;
+}
+
+.pdf-upload::file-selector-button:hover{
+  border-color: var(--accent-border);
+  cursor: pointer;
+}
+
+.pdf-upload::file-selector-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}

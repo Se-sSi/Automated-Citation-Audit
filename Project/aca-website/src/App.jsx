@@ -4,6 +4,23 @@ import reactLogo from './assets/react.svg'
 import viteLogo from './assets/vite.svg'
 import './App.css'
 
+
+
+
+async function sendData(url, data) {
+    const formData  = new FormData();  
+    for(const name in data) {
+      formData.append(name, data[name]);
+    }
+    const response = await fetch(url, {
+      method: 'POST',
+      body: formData
+    }).then(console.log(await response.json()));
+}
+
+
+
+
 function App() {
   const [count, setCount] = useState(0)
 
@@ -18,7 +35,9 @@ function App() {
         <div>
           <h1>Get started</h1>
           <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
+            <label for="myfile">Upload PDFs:  </label>
+            <input type="file" id="myfile" name="myfile" multiple={true} className="pdf-upload" lang='en' accept='pdf'></input>
+            <input type='button' className = "counter" value={"send"}></input>
           </p>
         </div>
         <button
