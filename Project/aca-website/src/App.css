@@ -3,9 +3,9 @@
 :root {
   --bg: #fafaf9;
   --surface: #ffffff;
-  --border: #e4e3dd;
-  --text-primary: #1e1e1c;
-  --text-secondary: #6b6a64;
+  --border: #5a5a57;
+  --text-primary: #1d1c1e;
+  --text-secondary: #141414;
   --accent: #0a913d;
   --accent-soft: #e7efec;
  
@@ -34,6 +34,7 @@ body {
   font-size: 18px;
   font-weight: 500;
   margin: 0 0 24px;
+  color: #1d1c1e;
 }
  
 .upload-zone {
