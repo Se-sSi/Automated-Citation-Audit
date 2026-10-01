@@ -3,6 +3,7 @@ from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, UploadFile, File
 import pymupdf
+from functions import save_file
 
 # Setup
 SIG = "/api"
@@ -22,15 +23,10 @@ app.add_middleware(
 # API calls
 @app.post(SIG + "/upload")
 async def upload_file(files: list[UploadFile] = File(...)):
+    filenames = []
     for file in files:
-        doc = pymupdf.open(file.file)
-        texts = []
-        for page in doc:
-            texts.append(page.get_text())
-        full_text = "\n\n".join(texts)
-        with open(f"pdfs/{file.filename}.txt", "w", encoding="utf-8") as f:
-            f.write(full_text)
-        print(file.file)
+        saved_name = save_file(file)
+        filenames.append(saved_name)
     return {"filenames": [file.filename for file in files]}
 
 # EXAMPLE FOR TESTING
