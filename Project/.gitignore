@@ -2,7 +2,10 @@ __pycache__/
 *.py[cod]
 .venv
 venv/
-.env
+
+# Your settings and API key. Never commit this.
+config.toml
+
 .pytest_cache/
 .ruff_cache/
 *_citations.txt

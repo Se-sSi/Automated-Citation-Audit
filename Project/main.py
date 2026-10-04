@@ -2,14 +2,14 @@
 
     python main.py papers/thesis.pdf
 
-Set OPENAI_API_KEY first, or pass --api-key. The report is written next to the
-PDF as <name>_citations.txt.
+Settings and the API key come from config.toml, next to this file. The report is
+written next to the PDF as <name>_citations.txt.
 
 To use it as a library instead:
 
-    from citation_audit import audit_pdf, DEFAULT_CITATION_PROMPT
+    from citation_audit import audit_pdf
 
-    report = audit_pdf("papers/thesis.pdf", DEFAULT_CITATION_PROMPT, api_key)
+    report = audit_pdf("papers/thesis.pdf")
 """
 
 from __future__ import annotations
@@ -17,12 +17,7 @@ from __future__ import annotations
 import argparse
 import sys
 
-from citation_audit import (
-    DEFAULT_CITATION_PROMPT,
-    CitationAuditError,
-    audit_pdf,
-    config,
-)
+from citation_audit import CitationAuditError, audit_pdf, config
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -32,23 +27,16 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("pdf", help="Path to the PDF.")
     parser.add_argument(
-        "-k",
-        "--api-key",
+        "-o",
+        "--output",
         default=None,
-        help=(
-            "Model API key. Defaults to OPENAI_API_KEY, GEMINI_API_KEY or "
-            "GOOGLE_API_KEY, or a .env file."
-        ),
+        help="Where to write the report. Default: next to the PDF.",
     )
     parser.add_argument(
-        "-m",
-        "--model",
+        "--max-pages",
+        type=int,
         default=None,
-        help=f"Model identifier. Default: {config.default_model()}.",
-    )
-    parser.add_argument("-o", "--output", default=None, help="Where to write the report.")
-    parser.add_argument(
-        "--max-pages", type=int, default=None, help="Only read the first N pages."
+        help="Only read the first N pages. Default: the whole document.",
     )
     parser.add_argument(
         "-q", "--quiet", action="store_true", help="Only print the report path."
@@ -56,25 +44,10 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     try:
-        api_key = args.api_key or config.api_key()
-    except CitationAuditError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 2
-
-    if not api_key:
-        print(
-            "error: no API key. Set one in .env, pass --api-key, or export "
-            "OPENAI_API_KEY or GEMINI_API_KEY.",
-            file=sys.stderr,
-        )
-        return 2
-
-    try:
+        settings = config.load()
         report = audit_pdf(
             args.pdf,
-            DEFAULT_CITATION_PROMPT,
-            api_key,
-            model=args.model,
+            settings=settings,
             output_path=args.output,
             max_pages=args.max_pages,
             progress=not args.quiet,

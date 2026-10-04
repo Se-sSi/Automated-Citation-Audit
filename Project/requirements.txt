@@ -1,12 +1,11 @@
 # Direct dependencies. Transitive ones (anyio, certifi, tqdm, ...) are left to
 # pip rather than pinned here, so a stale freeze cannot hold back an upgrade.
 #
-# The server packages (fastapi, uvicorn) are deliberately absent: this branch is
-# the library and the CLI only.
+# Settings live in config.toml, which Python reads with its built-in tomllib, so
+# there is no dotenv library to install.
 
 openai==3.24.0
 pydantic==2.13.5
 pymupdf4llm==1.28.2
-python-dotenv==1.2.4
 requests==2.33.1
 tiktoken==0.14.0

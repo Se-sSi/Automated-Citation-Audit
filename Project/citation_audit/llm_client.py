@@ -1,9 +1,9 @@
-"""Language model access behind a one-method interface."""
+"""Language model access, over any OpenAI-compatible endpoint."""
 
 from __future__ import annotations
 
 import json
-from typing import TYPE_CHECKING, Any, Protocol, TypeVar, runtime_checkable
+from typing import TYPE_CHECKING, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -13,12 +13,6 @@ if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
 
 T = TypeVar("T", bound=BaseModel)
-
-SYSTEM_PROMPT = (
-    "You extract bibliographic references from documents. You never invent data: every field you "
-    "return must be supported by text present in the document. You never return URLs, DOIs you "
-    "cannot see printed in the text, or commentary of any kind."
-)
 
 _SCHEMA_HINT = (
     "Respond with a single JSON object and nothing else. It must match this shape:\n"
@@ -38,15 +32,6 @@ _JSON_MODE_MARKERS = (
 )
 
 
-@runtime_checkable
-class ChatBackend(Protocol):
-    """Anything that can turn a prompt plus document text into a validated object."""
-
-    def complete(self, system: str, user: str, schema: type[T]) -> T:
-        """Return an instance of `schema` built from the model's answer."""
-        ...
-
-
 class _SchemaUnsupported(Exception):
     """Internal signal that the endpoint cannot enforce a JSON schema."""
 
@@ -60,8 +45,7 @@ class OpenAIChatBackend:
     """Chat backend built on the OpenAI SDK.
 
     Works with OpenAI itself and with any OpenAI-compatible endpoint reached through
-    `base_url`. Passing `provider` routes through the SDK's own provider factories,
-    which is how non-OpenAI models such as those on Amazon Bedrock are reached.
+    `base_url`, which is how Google's Gemini models are used.
     """
 
     def __init__(
@@ -70,23 +54,16 @@ class OpenAIChatBackend:
         model: str,
         *,
         base_url: str | None = None,
-        provider: Any = None,
         temperature: float = 0.0,
         max_retries: int = 3,
         timeout: float = 120.0,
     ) -> None:
         if not api_key or not api_key.strip():
-            raise ModelRequestError(
-                "An API key is required. Pass api_key=... or set OPENAI_API_KEY."
-            )
+            raise ModelRequestError("An API key is required. Set [model] key in config.toml.")
         from openai import OpenAI
 
         try:
-            if provider is not None:
-                self._client = OpenAI(
-                    provider=provider, max_retries=max_retries, timeout=timeout
-                )
-            elif base_url:
+            if base_url:
                 self._client = OpenAI(
                     api_key=api_key,
                     base_url=base_url,

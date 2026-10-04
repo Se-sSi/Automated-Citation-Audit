@@ -8,12 +8,13 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+from .config import Settings
 from .errors import ModelRequestError, OutputError
-from .llm_client import SYSTEM_PROMPT, ChatBackend, OpenAIChatBackend
+from .llm_client import OpenAIChatBackend
 from .models import CitationList, RawCitation, ResolvedCitation
 from .pdf_text import chunk_pages, estimate_tokens, extract_pages, render_pages
 from .report import render_report
-from .resolve import CrossrefResolver, LinkResolver, citation_key
+from .resolve import CrossrefResolver, citation_key
 
 logger = logging.getLogger(__name__)
 
@@ -32,12 +33,6 @@ For each reference, report:
 Extract the reference list and the in-text citation markers. Do not follow or resolve
 any link, and do not guess a DOI that is not printed in the text.
 """
-
-SYSTEM_INSTRUCTION = (
-    f"{SYSTEM_PROMPT}\n\n"
-    "Resolve in-text citation markers such as [3] or (Smith et al., 2020) to their full "
-    "entries in the reference list, so each work is reported once with complete metadata."
-)
 
 
 def merge_citations(groups: list[list[RawCitation]]) -> list[RawCitation]:
@@ -76,48 +71,38 @@ def default_output_path(pdf_path: str | Path) -> Path:
 
 def audit_pdf(
     pdf_path: str | Path,
-    prompt: str,
-    api_key: str,
+    prompt: str | None = None,
+    api_key: str | None = None,
     *,
+    settings: Settings | None = None,
     model: str | None = None,
     base_url: str | None = None,
     output_path: str | Path | None = None,
     max_pages: int | None = None,
-    mailto: str | None = None,
-    openalex_api_key: str | None = None,
-    token_budget: int | None = None,
-    match_threshold: float | None = None,
-    provider: Any = None,
-    chat: ChatBackend | None = None,
-    resolver: LinkResolver | None = None,
     progress: bool = False,
 ) -> Path:
     """Extract citations from a PDF, resolve their links, and write a text report.
 
+    Everything not passed in comes from config.toml.
+
     Args:
         pdf_path: Relative or absolute path to the PDF to audit.
-        prompt: Instruction sent to the model together with the document text.
-        api_key: API key for the model provider.
-        model: Model identifier. Defaults to the configured default model.
-        base_url: Override for OpenAI-compatible endpoints.
+        prompt: Instruction sent to the model with the document text. Defaults to
+            [prompt] task in config.toml.
+        api_key: Model provider key. Defaults to [model] key in config.toml.
+        settings: Pre-loaded configuration. Normally left alone.
+        model: Model identifier. Defaults to [model] name in config.toml.
+        base_url: Override for the provider's OpenAI-compatible endpoint.
         output_path: Where to write the report. Defaults to the PDF's directory.
         max_pages: Only read this many pages from the start of the document.
-        mailto: Contact email, which unlocks the Crossref polite pool.
-        openalex_api_key: Optional. Enables open-access PDF lookups via OpenAlex.
-        token_budget: Maximum tokens per model request. Defaults to the configured budget.
-        match_threshold: Confidence required to call a link verified.
-        provider: Optional SDK provider factory, for non-OpenAI routes such as Bedrock.
-        chat: Pre-built model client. Supply one to bypass the network entirely.
-        resolver: Pre-built link resolver. Supply one to bypass the network entirely.
         progress: Print progress to stdout.
 
     Returns:
         The path to the written report.
     """
-    chosen_model = model or config.default_model()
-    budget = token_budget if token_budget is not None else config.token_budget()
-    threshold = match_threshold if match_threshold is not None else config.match_threshold()
-    instruction = prompt.strip() if prompt and prompt.strip() else DEFAULT_CITATION_PROMPT
+    cfg = settings or config.load()
+    chosen_model = model or cfg.model
+    instruction = (prompt or cfg.task_prompt or DEFAULT_CITATION_PROMPT).strip()
 
     def log(message: str) -> None:
         if progress:
@@ -134,14 +119,13 @@ def audit_pdf(
             "first, then run the audit again."
         )
 
-    groups = chunk_pages(pages, budget)
+    groups = chunk_pages(pages, cfg.token_budget)
     log(f"Read {len(pages)} page(s); sending {len(groups)} request(s) to {chosen_model}.")
 
-    backend = chat or OpenAIChatBackend(
-        api_key,
+    backend = OpenAIChatBackend(
+        api_key or cfg.key,
         chosen_model,
-        base_url=base_url if base_url is not None else config.base_url(),
-        provider=provider,
+        base_url=base_url if base_url is not None else cfg.base_url,
     )
 
     batches: list[list[RawCitation]] = []
@@ -150,7 +134,7 @@ def audit_pdf(
         log(f"  [{position}/{len(groups)}] extracting citations from {span}...")
         document = render_pages(group)
         user = f"{instruction}\n\n--- DOCUMENT ---\n{document}\n--- END DOCUMENT ---"
-        result = backend.complete(SYSTEM_INSTRUCTION, user, CitationList)
+        result = backend.complete(cfg.system_prompt, user, CitationList)
         found = [c for c in result.citations if _has_content(c)]
         batches.append(found)
         log(f"      found {len(found)} reference(s)")
@@ -159,14 +143,10 @@ def audit_pdf(
     if not citations:
         log("No references were found in the extracted text.")
 
-    link_resolver = resolver or CrossrefResolver(
-        mailto=mailto if mailto is not None else config.mailto(),
-        openalex_api_key=(
-            openalex_api_key
-            if openalex_api_key is not None
-            else config.openalex_api_key()
-        ),
-        threshold=threshold,
+    link_resolver = CrossrefResolver(
+        mailto=cfg.mailto,
+        openalex_api_key=cfg.openalex_key,
+        threshold=cfg.match_threshold,
     )
 
     resolved: list[ResolvedCitation] = []

@@ -1,0 +1,60 @@
+# Citation Audit - every setting lives in this one file.
+#
+# Copy this file to config.toml, paste your key into [model] key, save, then run:
+#
+#     python main.py your-paper.pdf
+#
+# config.toml is ignored by git, so your key is never committed.
+
+[model]
+# Gemini on the free tier: keep the base_url and a gemini-* model name below.
+# OpenAI instead: set base_url = "" and name = "gpt-4o-mini".
+#
+# gemini-3.5-flash is pinned deliberately. The newer 3.6, 3.7 and 3.8 flash
+# models answer most free-tier requests with HTTP 503 "this model is
+# experiencing high demand", and gemini-flash-latest inherits that because it
+# aliases to the newest one. The 2.5 models answer HTTP 404 "no longer available
+# to new users". Move up once the demand settles.
+#
+# For the cheapest and fastest option, set name = "gemini-3.5-flash-lite".
+key = ""
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+name = "gemini-3.5-flash"
+
+[prompt]
+# Sent as the system message. Tells the model how to answer.
+system = """You extract bibliographic references from documents. You never invent data: every field you return must be supported by text present in the document. You never return URLs, DOIs you cannot see printed in the text, or commentary of any kind.
+
+Resolve in-text citation markers such as [3] or (Smith et al., 2020) to their full entries in the reference list, so each work is reported once with complete metadata."""
+
+# Sent together with each page of the document. Tells the model what to look
+# for. This is the part you are most likely to want to change.
+task = """Find every bibliographic reference cited in this document.
+
+For each reference, report:
+- the title of the cited work
+- the author surnames, in citation order
+- the publication year
+- the journal, conference or publisher
+- the DOI, but only if a DOI is literally printed in the text
+- the reference entry copied verbatim
+- the page numbers where the reference appears
+
+Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI that is not printed in the text."""
+
+[limits]
+# Largest amount of document text sent in one request. Raise it if you have the
+# quota, lower it if you hit rate limits on long PDFs.
+token_budget = 120000
+
+# How well a Crossref candidate must match before the link is called verified.
+# Higher is stricter. 0.75 is the tested default.
+match_threshold = 0.75
+
+[resolution]
+# Your email. Unlocks Crossref's "polite pool", which has higher rate limits.
+mailto = ""
+
+# Optional. An OpenAlex key adds open-access PDF download links.
+# Free key: https://openalex.org/settings/api
+openalex_key = ""

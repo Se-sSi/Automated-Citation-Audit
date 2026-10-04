@@ -10,7 +10,7 @@ import difflib
 import logging
 import re
 import time
-from typing import Any, Protocol, runtime_checkable
+from typing import Any
 
 import requests
 
@@ -41,15 +41,6 @@ YEAR_CONFLICT_GAP = 2
 # Two candidates within this score of each other are treated as a tie. A tie
 # between different DOIs means the evidence cannot identify one work.
 AMBIGUITY_DELTA = 0.02
-
-
-@runtime_checkable
-class LinkResolver(Protocol):
-    """Anything that can find a citation's real link."""
-
-    def resolve(self, citation: RawCitation) -> Resolution:
-        """Return the resolution for one citation, never raising for a miss."""
-        ...
 
 
 def normalize_text(value: str) -> str:

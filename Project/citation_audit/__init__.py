@@ -2,13 +2,15 @@
 
 from __future__ import annotations
 
+from .config import Settings, load
 from .errors import (
     CitationAuditError,
+    ConfigurationError,
     ModelRequestError,
     OutputError,
     PdfExtractionError,
 )
-from .llm_client import ChatBackend, OpenAIChatBackend
+from .llm_client import OpenAIChatBackend
 from .models import (
     CitationList,
     RawCitation,
@@ -17,17 +19,16 @@ from .models import (
 )
 from .pipeline import DEFAULT_CITATION_PROMPT, audit_pdf, default_output_path
 from .report import render_report
-from .resolve import CrossrefResolver, LinkResolver
+from .resolve import CrossrefResolver
 
 __version__ = "1.0.0"
 
 __all__ = [
     "DEFAULT_CITATION_PROMPT",
-    "ChatBackend",
     "CitationAuditError",
     "CitationList",
+    "ConfigurationError",
     "CrossrefResolver",
-    "LinkResolver",
     "ModelRequestError",
     "OpenAIChatBackend",
     "OutputError",
@@ -35,7 +36,9 @@ __all__ = [
     "RawCitation",
     "Resolution",
     "ResolvedCitation",
+    "Settings",
     "audit_pdf",
     "default_output_path",
+    "load",
     "render_report",
 ]
