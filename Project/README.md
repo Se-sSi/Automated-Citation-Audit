@@ -66,12 +66,21 @@ report = audit_pdf("papers/thesis.pdf", "List every dataset the author used.", k
 ## Use it from the command line
 
 ```bash
-python main.py papers/thesis.pdf --api-key sk-...
-python main.py papers/thesis.pdf -k sk-... -m gpt-4o -o reports/thesis.txt
-python main.py papers/thesis.pdf -k sk-... --max-pages 5      # quick trial
+python main.py papers/thesis.pdf
+```
+
+The API key comes from `OPENAI_API_KEY`, so with that set the above is the whole command.
+Add `-o` to choose where the report goes, `--max-pages 5` for a quick trial, or `-m gpt-4o`
+to change model.
+
+```bash
+python main.py papers/thesis.pdf -m gpt-4o -o reports/thesis.txt
+python main.py papers/thesis.pdf --max-pages 5
 ```
 
 `python main.py --help` lists everything.
+
+For anything more involved, call `audit_pdf` directly — see above.
 
 ## What the report looks like
 
@@ -183,8 +192,9 @@ your requests go to the polite pool, which has far higher limits.
 model or endpoint has weak structured-output support. Try `gpt-4o` or another
 model that supports it.
 
-**Scanned PDFs** — extraction runs OCR automatically, but a bad scan means a poor
-reference list. Run a dedicated OCR tool first for best results.
+**Scanned PDFs** — extraction does not run OCR. A PDF with no text layer fails with
+"No text could be read from this PDF". Run a dedicated OCR tool on it first, then audit
+the result.
 
 ## Cost
 
@@ -209,8 +219,7 @@ citation_audit/
 The spec this was built from, including the reasoning behind each decision, is in
 `specs/pdf-citation-audit.md`.
 
-## Not in scope yet
+## Not in scope
 
-Wiring this into the FastAPI server's `/api/upload` route, downloading the papers
-themselves, and caching results between runs are all deliberately left out. The
-structured result is shaped so the endpoint can return it later without redesign.
+Downloading the papers themselves and caching results between runs are deliberately
+left out. This is a library and a command line tool; there is no server or UI here.

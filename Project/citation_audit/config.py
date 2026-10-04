@@ -10,6 +10,7 @@ ENV_MODEL = "CITATION_AUDIT_MODEL"
 ENV_BASE_URL = "CITATION_AUDIT_BASE_URL"
 ENV_OPENALEX_KEY = "OPENALEX_API_KEY"
 ENV_MAILTO = "CITATION_AUDIT_MAILTO"
+ENV_API_KEY = "OPENAI_API_KEY"
 
 TOKEN_BUDGET_ENV = "CITATION_AUDIT_TOKEN_BUDGET"
 DEFAULT_TOKEN_BUDGET = 120_000
@@ -17,13 +18,36 @@ DEFAULT_TOKEN_BUDGET = 120_000
 MATCH_THRESHOLD_ENV = "CITATION_AUDIT_MATCH_THRESHOLD"
 DEFAULT_MATCH_THRESHOLD = 0.75
 
+_dotenv_loaded = False
+
+
+def _load_dotenv_once() -> None:
+    """Pick up a local .env file, if python-dotenv is installed.
+
+    Real environment variables win, so this only fills in blanks.
+    """
+    global _dotenv_loaded
+    if _dotenv_loaded:
+        return
+    _dotenv_loaded = True
+    try:
+        from dotenv import load_dotenv
+    except ImportError:
+        return
+    load_dotenv(override=False)
+
 
 def _env_str(name: str) -> str | None:
+    _load_dotenv_once()
     raw = os.environ.get(name)
     if not isinstance(raw, str):
         return None
     stripped = raw.strip()
     return stripped or None
+
+
+def api_key() -> str | None:
+    return _env_str(ENV_API_KEY)
 
 
 def _env_float(name: str, fallback: float) -> float:
