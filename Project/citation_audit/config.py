@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import os
 
+from .errors import ConfigurationError
+
 DEFAULT_MODEL = "gpt-4o-mini"
 
 ENV_MODEL = "CITATION_AUDIT_MODEL"
@@ -49,12 +51,37 @@ def _env_str(name: str) -> str | None:
     return stripped or None
 
 
+# Values that mean "this is still the example". Sending one of these to a
+# provider produces a confusing authentication error that looks like a bad key,
+# so it is caught here instead.
+_PLACEHOLDER_KEYS = frozenset(
+    {
+        "sk-...",
+        "your-key-here",
+        "your-key",
+        "changeme",
+        "change-me",
+        "todo",
+        "none",
+        "null",
+        "xxx",
+    }
+)
+
+
 def api_key() -> str | None:
     """The model provider's key, whichever of the known variables holds it."""
     for name in API_KEY_ENV_VARS:
         value = _env_str(name)
-        if value:
-            return value
+        if not value:
+            continue
+        if value.strip().lower() in _PLACEHOLDER_KEYS:
+            raise ConfigurationError(
+                f"{name} still holds the example value {value!r} from .env.example. "
+                f"Put your real key there, or delete the line to be asked for one "
+                f"on the command line."
+            )
+        return value
     return None
 
 

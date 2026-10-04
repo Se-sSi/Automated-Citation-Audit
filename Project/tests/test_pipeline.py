@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from itertools import pairwise
 from pathlib import Path
 
 import pytest
@@ -76,6 +77,23 @@ def test_header_reports_the_counts(short_pdf: Path, three_citations) -> None:
 
     text = report.read_text(encoding="utf-8")
     assert "3 found, 1 resolved, 2 unresolved" in text
+
+
+def test_no_two_rules_are_stacked_on_each_other(short_pdf: Path, three_citations) -> None:
+    report = run(
+        short_pdf,
+        FakeChat([three_citations]),
+        FakeResolver({citation_key(three_citations[0]): resolved_doi("10.1234/first")}),
+    )
+
+    lines = report.read_text(encoding="utf-8").splitlines()
+    stacked = [
+        (number, first)
+        for number, (first, second) in enumerate(pairwise(lines), start=1)
+        if first and second and set(first) == set(second) == {"="}
+    ]
+
+    assert not stacked, f"duplicate separator rules before lines: {stacked}"
 
 
 def test_document_text_and_prompt_reach_the_model(short_pdf: Path, three_citations) -> None:

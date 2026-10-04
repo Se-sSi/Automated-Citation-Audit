@@ -9,7 +9,6 @@ from .models import ResolvedCitation
 
 RULE = "=" * 78
 THIN_RULE = "-" * 78
-BLOCK_RULE = "=" * 40
 
 
 def _page_span(pages: list[int]) -> str:
@@ -111,7 +110,6 @@ def render_report(
     for item in verified:
         raw = item.raw
         resolution = item.resolution
-        lines.append(BLOCK_RULE)
         lines.append(f"[{item.index}] {_clean(raw.title) or '(untitled)'}")
         lines.append(THIN_RULE)
         lines.append(_line("Authors:", _authors(raw)))

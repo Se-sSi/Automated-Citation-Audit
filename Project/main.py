@@ -35,10 +35,16 @@ def main(argv: list[str] | None = None) -> int:
         "-k",
         "--api-key",
         default=None,
-        help="Model API key. Defaults to the OPENAI_API_KEY environment variable.",
+        help=(
+            "Model API key. Defaults to OPENAI_API_KEY, GEMINI_API_KEY or "
+            "GOOGLE_API_KEY, or a .env file."
+        ),
     )
     parser.add_argument(
-        "-m", "--model", default=None, help="Model identifier. Default: gpt-4o-mini."
+        "-m",
+        "--model",
+        default=None,
+        help=f"Model identifier. Default: {config.default_model()}.",
     )
     parser.add_argument("-o", "--output", default=None, help="Where to write the report.")
     parser.add_argument(
@@ -49,9 +55,18 @@ def main(argv: list[str] | None = None) -> int:
     )
     args = parser.parse_args(argv)
 
-    api_key = args.api_key or config.api_key()
+    try:
+        api_key = args.api_key or config.api_key()
+    except CitationAuditError as exc:
+        print(f"error: {exc}", file=sys.stderr)
+        return 2
+
     if not api_key:
-        print("error: no API key. Set OPENAI_API_KEY or pass --api-key.", file=sys.stderr)
+        print(
+            "error: no API key. Set one in .env, pass --api-key, or export "
+            "OPENAI_API_KEY or GEMINI_API_KEY.",
+            file=sys.stderr,
+        )
         return 2
 
     try:

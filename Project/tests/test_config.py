@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 
 from citation_audit import config
+from citation_audit.errors import ConfigurationError
 
 
 @pytest.fixture(autouse=True)
@@ -48,6 +49,29 @@ class TestApiKey:
         for name in config.API_KEY_ENV_VARS:
             monkeypatch.setenv(name, "")
         assert config.api_key() is None
+
+    def test_example_value_is_rejected_not_sent_to_the_provider(
+        self, monkeypatch
+    ) -> None:
+        """Copying .env.example verbatim must not look like a bad key."""
+        monkeypatch.setenv("OPENAI_API_KEY", "sk-...")
+
+        with pytest.raises(ConfigurationError) as caught:
+            config.api_key()
+
+        message = str(caught.value)
+        assert ".env.example" in message
+        assert "OPENAI_API_KEY" in message
+
+    def test_example_value_is_rejected_wherever_it_appears(self, monkeypatch) -> None:
+        monkeypatch.setenv("GEMINI_API_KEY", "your-key-here")
+
+        with pytest.raises(ConfigurationError):
+            config.api_key()
+
+    def test_a_real_key_is_not_mistaken_for_a_placeholder(self, monkeypatch) -> None:
+        monkeypatch.setenv("GEMINI_API_KEY", "AQ.Ab8RN6Kreallookingkey123")
+        assert config.api_key() == "AQ.Ab8RN6Kreallookingkey123"
 
 
 class TestOtherSettings:
