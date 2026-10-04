@@ -144,13 +144,21 @@ this tool reaches Gemini by changing the base URL and model name. In `.env`:
 ```bash
 GEMINI_API_KEY=your-key-here
 CITATION_AUDIT_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
-CITATION_AUDIT_MODEL=gemini-3.8-flash
+CITATION_AUDIT_MODEL=gemini-3.5-flash
 ```
 
 Get a key at <https://aistudio.google.com/apikey>. On the free tier both input and
 output tokens are free of charge; you are only limited by request rate, which
 matters if you audit many long PDFs in a row. `gemini-3.5-flash-lite` is the
 cheapest free model if you would rather save on that limit.
+
+`gemini-3.5-flash` is recommended rather than the newest model because the
+newer flash models are congested: 3.6, 3.7 and 3.8 all answer most free-tier
+requests with HTTP 503 "this model is experiencing high demand", and
+`gemini-flash-latest` inherits that because it aliases to the newest one. The
+2.5 models answer HTTP 404 "no longer available to new users" on accounts
+created after the 2.5 cut-off. Pin an explicit version instead of a `-latest`
+alias, and expect to move up once the demand settles.
 
 `OPENAI_API_KEY`, `GEMINI_API_KEY` and `GOOGLE_API_KEY` are all read, in that
 order, so the variable name does not have to match the provider. The one thing
