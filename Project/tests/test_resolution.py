@@ -8,6 +8,8 @@ from citation_audit.models import RawCitation
 from citation_audit.pdf_text import Page, chunk_pages, estimate_tokens
 from citation_audit.pipeline import merge_citations
 from citation_audit.resolve import (
+    AMBIGUITY_DELTA,
+    CrossrefResolver,
     author_overlap,
     citation_key,
     normalize_doi,
@@ -15,6 +17,7 @@ from citation_audit.resolve import (
     score_match,
     title_similarity,
     year_agreement,
+    year_conflict,
 )
 
 
@@ -212,3 +215,143 @@ class TestMergeCitations:
         second = RawCitation(title="Second Paper")
         merged = merge_citations([[first, second], [first]])
         assert [c.title for c in merged] == ["First Paper", "Second Paper"]
+
+
+class TestYearConflict:
+    def test_same_year_does_not_conflict(self) -> None:
+        assert year_conflict(2017, 2017) is False
+
+    def test_one_year_of_slack_is_allowed(self) -> None:
+        """Preprint and publication dates often differ by one."""
+        assert year_conflict(2017, 2018) is False
+
+    def test_a_decade_apart_conflicts(self) -> None:
+        assert year_conflict(2017, 2025) is True
+
+    def test_unknown_year_never_conflicts(self) -> None:
+        assert year_conflict(None, 2025) is False
+        assert year_conflict(2017, None) is False
+
+
+def _crossref_item(
+    doi: str,
+    title: str,
+    year: int,
+    authors: list[str],
+    container: str = "",
+) -> dict[str, object]:
+    return {
+        "DOI": doi,
+        "title": [title],
+        "container-title": [container] if container else [],
+        "issued": {"date-parts": [[year]]},
+        "author": [{"family": name} for name in authors],
+    }
+
+
+class TestResolverRejectsWrongMatches:
+    """A wrong DOI is worse than no DOI, so the resolver has to be able to say no."""
+
+    def _resolver(self, items: list[dict[str, object]]) -> CrossrefResolver:
+        resolver = CrossrefResolver.__new__(CrossrefResolver)
+        resolver._cache = {}
+        resolver._threshold = 0.75
+        resolver._candidates = lambda citation: items  # type: ignore[method-assign]
+        resolver._enrich_from_openalex = lambda resolution: None  # type: ignore[method-assign]
+        return resolver
+
+    def test_a_record_from_another_decade_is_refused(self) -> None:
+        """The bug that shipped: a 2017 citation matched a 2025 record at 0.85."""
+        resolver = self._resolver(
+            [
+                _crossref_item(
+                    "10.65215/r5bs2d54",
+                    "Attention Is All You Need",
+                    2025,
+                    ["Vaswani", "Shazeer"],
+                )
+            ]
+        )
+
+        resolution = resolver.resolve(
+            RawCitation(title="Attention Is All You Need", year=2017, authors=["Vaswani"])
+        )
+
+        assert resolution.doi == ""
+        assert resolution.doi_url == ""
+        assert "wrong publication year" in resolution.note
+        assert "2025" in resolution.note
+
+    def test_tied_records_with_different_dois_are_refused(self) -> None:
+        """Crossref returns the same title many times under different DOIs."""
+        resolver = self._resolver(
+            [
+                _crossref_item(
+                    "10.65215/r5bs2d54",
+                    "A Very Widely Reprinted Paper",
+                    2017,
+                    ["Smith"],
+                ),
+                _crossref_item(
+                    "10.65215/ysbyhc05",
+                    "A Very Widely Reprinted Paper",
+                    2017,
+                    ["Smith"],
+                ),
+            ]
+        )
+
+        resolution = resolver.resolve(
+            RawCitation(
+                title="A Very Widely Reprinted Paper", year=2017, authors=["Smith"]
+            )
+        )
+
+        assert resolution.doi == ""
+        assert "disagree on the DOI" in resolution.note
+
+    def test_the_same_record_repeated_is_not_a_rival(self) -> None:
+        """Duplicates of one work must not be mistaken for a tie."""
+        item = _crossref_item(
+            "10.1234/real", "A Paper", 2017, ["Smith"], container="Nature"
+        )
+        resolver = self._resolver([item, dict(item)])
+
+        resolution = resolver.resolve(
+            RawCitation(title="A Paper", year=2017, authors=["Smith"])
+        )
+
+        assert resolution.doi == "10.1234/real"
+        assert resolution.confidence >= 0.75
+
+    def test_a_close_but_worse_rival_does_not_block_a_clear_winner(self) -> None:
+        resolver = self._resolver(
+            [
+                _crossref_item("10.1234/exact", "Deep Residual Learning", 2016, ["He"]),
+                _crossref_item(
+                    "10.1234/other", "Deep Residual Learnin", 2016, ["Nobody"]
+                ),
+            ]
+        )
+
+        resolution = resolver.resolve(
+            RawCitation(title="Deep Residual Learning", year=2016, authors=["He"])
+        )
+
+        assert resolution.doi == "10.1234/exact"
+
+    def test_a_one_year_older_record_is_still_accepted(self) -> None:
+        resolver = self._resolver(
+            [
+                _crossref_item("10.1234/preprint", "A Paper", 2016, ["Smith"]),
+            ]
+        )
+
+        resolution = resolver.resolve(
+            RawCitation(title="A Paper", year=2017, authors=["Smith"])
+        )
+
+        assert resolution.doi == "10.1234/preprint"
+
+    def test_the_tie_delta_is_tight_enough_to_be_meaningful(self) -> None:
+        assert 0 < AMBIGUITY_DELTA < 0.1

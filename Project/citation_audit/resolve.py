@@ -34,6 +34,14 @@ TITLE_WEIGHT = 0.6
 AUTHOR_WEIGHT = 0.25
 YEAR_WEIGHT = 0.15
 
+# Years of disagreement tolerated before two records are treated as different
+# works. One year of slack covers preprint-versus-publication dates.
+YEAR_CONFLICT_GAP = 2
+
+# Two candidates within this score of each other are treated as a tie. A tie
+# between different DOIs means the evidence cannot identify one work.
+AMBIGUITY_DELTA = 0.02
+
 
 @runtime_checkable
 class LinkResolver(Protocol):
@@ -117,6 +125,20 @@ def year_agreement(wanted: int | None, found: int | None) -> float:
     if wanted == found:
         return 1.0
     return 0.6 if abs(wanted - found) == 1 else 0.0
+
+
+def year_conflict(wanted: int | None, found: int | None) -> bool:
+    """True when two known years are too far apart to be the same work.
+
+    A weighted score cannot express this. Year is worth at most YEAR_WEIGHT, so
+    a perfect title and author list would still clear the threshold on their
+    own while the record is from a completely different decade. Linking a 2017
+    paper to a 2025 record is worse than reporting nothing, so treat a large gap
+    as disqualifying rather than merely costing points.
+    """
+    if wanted is None or found is None:
+        return False
+    return abs(wanted - found) >= YEAR_CONFLICT_GAP
 
 
 def score_match(
@@ -320,6 +342,43 @@ class CrossrefResolver:
         self._cache[key] = resolution
         return resolution
 
+    def _rank(
+        self, citation: RawCitation
+    ) -> tuple[list[tuple[float, list[str], dict[str, Any]]], set[int | None]]:
+        """Score every candidate, best first, plus the years that were rejected.
+
+        Duplicates of the same work are collapsed by DOI so that a record
+        repeated in the response cannot look like a rival.
+        """
+        best_by_doi: dict[str, tuple[float, list[str], dict[str, Any]]] = {}
+        without_doi: list[tuple[float, list[str], dict[str, Any]]] = []
+        conflict_years: set[int | None] = set()
+
+        for candidate in self._candidates(citation):
+            year = _crossref_year(candidate)
+            score, fields = score_match(
+                citation,
+                _first(candidate.get("title")),
+                _crossref_authors(candidate),
+                year,
+            )
+            if year_conflict(citation.year, year):
+                conflict_years.add(year)
+                continue
+            entry = (score, fields, candidate)
+            doi = normalize_doi(str(candidate.get("DOI") or ""))
+            if not doi:
+                without_doi.append(entry)
+            elif doi not in best_by_doi or score > best_by_doi[doi][0]:
+                best_by_doi[doi] = entry
+
+        ranked = sorted(
+            [*best_by_doi.values(), *without_doi],
+            key=lambda entry: entry[0],
+            reverse=True,
+        )
+        return ranked, conflict_years
+
     def _resolve_uncached(self, citation: RawCitation) -> Resolution:
         doi = normalize_doi(citation.doi)
         item: dict[str, Any] | None = None
@@ -330,19 +389,26 @@ class CrossrefResolver:
                 return Resolution(note="DOI not found in Crossref.")
 
         if item is None:
-            best_score = 0.0
-            best_item: dict[str, Any] | None = None
-            best_fields: list[str] = []
-            for candidate in self._candidates(citation):
-                score, fields = score_match(
-                    citation,
-                    _first(candidate.get("title")),
-                    _crossref_authors(candidate),
-                    _crossref_year(candidate),
+            ranked, conflicts = self._rank(citation)
+            if not ranked:
+                if conflicts:
+                    years = sorted({str(c) for c in conflicts})
+                    return Resolution(
+                        confidence=0.0,
+                        note=(
+                            "Every candidate has the wrong publication year "
+                            f"(record years: {', '.join(years)}, citation "
+                            f"says {citation.year}). No link is shown because an "
+                            "unverified link is worse than none."
+                        ),
+                    )
+                return Resolution(
+                    confidence=0.0,
+                    note="Crossref returned no candidates.",
                 )
-                if score > best_score:
-                    best_score, best_item, best_fields = score, candidate, fields
-            if best_item is None or best_score < self._threshold:
+
+            best_score, best_fields, best_item = ranked[0]
+            if best_score < self._threshold:
                 return Resolution(
                     confidence=round(best_score, 4),
                     matched_fields=best_fields,
@@ -351,6 +417,27 @@ class CrossrefResolver:
                         f"({self._threshold:.2f})."
                     ),
                 )
+
+            rivals = [
+                candidate
+                for score, _fields, candidate in ranked[1:]
+                if score >= best_score - AMBIGUITY_DELTA
+            ]
+            rival_dois = {
+                normalize_doi(str(candidate.get("DOI") or "")) for candidate in rivals
+            }
+            best_doi = normalize_doi(str(best_item.get("DOI") or ""))
+            if rival_dois - {best_doi}:
+                return Resolution(
+                    confidence=round(best_score, 4),
+                    matched_fields=best_fields,
+                    note=(
+                        f"{len(rival_dois) + 1} different records score equally well "
+                        "and disagree on the DOI, so none of them can be trusted. "
+                        "Look this one up by hand."
+                    ),
+                )
+
             item = best_item
             resolved_via = "crossref-bibliographic"
             confidence, matched_fields = best_score, best_fields
