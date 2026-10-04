@@ -1,0 +1,216 @@
+# PDF Citation Audit
+
+Give it a PDF. It finds every paper the document cites, finds a real link for each
+one, and writes a text report you can read and download from.
+
+The important idea: **the model reads the references, our code finds the links.**
+Asking a language model for a URL produces confident, broken links. So the model
+only extracts bibliographic metadata, and every link in the report comes from
+Crossref's records. Anything we cannot verify is listed separately with no link at
+all, because a missing link is better than a wrong one.
+
+## Install
+
+```bash
+pip install -r requirements.txt
+```
+
+You also need a model API key. Only `OPENAI_API_KEY` is mandatory:
+
+```bash
+copy .env.example .env      # Windows
+cp .env.example .env        # macOS / Linux
+```
+
+Then fill in your key. See [Configuration](#configuration) for the optional bits.
+
+## Use it from Python
+
+This is the main entry point. Three inputs — a PDF path, a prompt, and an API key —
+and it returns the path to the report it wrote.
+
+```python
+from citation_audit import audit_pdf, DEFAULT_CITATION_PROMPT
+
+report = audit_pdf(
+    "papers/thesis.pdf",              # relative path is fine
+    DEFAULT_CITATION_PROMPT,          # or write your own prompt
+    api_key="sk-...",
+)
+
+print(report)   # papers/thesis_citations.txt
+```
+
+Your own prompt is passed straight through, so this is not welded to citation
+finding. Ask it something else and it will answer that instead:
+
+```python
+report = audit_pdf("papers/thesis.pdf", "List every dataset the author used.", key)
+```
+
+### Useful options
+
+| Argument | What it does |
+| --- | --- |
+| `model=` | Trade cost against accuracy. Default `gpt-4o-mini`. |
+| `output_path=` | Where to write the report. Default: next to the PDF. |
+| `max_pages=` | Only read the first N pages, for a quick trial run. |
+| `base_url=` | Any OpenAI-compatible endpoint, e.g. a local model. |
+| `provider=` | An SDK provider factory, e.g. `openai.providers.bedrock(...)`. |
+| `mailto=` | Your email. Unlocks Crossref's polite pool (higher rate limits). |
+| `openalex_api_key=` | Adds open-access PDF download links. |
+| `match_threshold=` | How confident a match must be to count as verified. Default `0.75`. |
+| `token_budget=` | Max tokens per request. Longer PDFs split automatically. |
+| `progress=True` | Print progress while it works. |
+
+## Use it from the command line
+
+```bash
+python main.py papers/thesis.pdf --api-key sk-...
+python main.py papers/thesis.pdf -k sk-... -m gpt-4o -o reports/thesis.txt
+python main.py papers/thesis.pdf -k sk-... --max-pages 5      # quick trial
+```
+
+`python main.py --help` lists everything.
+
+## What the report looks like
+
+```
+  Source PDF: papers/thesis.pdf
+  Model:      gpt-4o-mini
+  References: 3 found, 2 resolved, 1 unresolved
+
+SUMMARY
+#   Resolved  Year   Title
+1   yes       2016   Deep Residual Learning for Image Recognition
+2   yes       2017   Attention Is All You Need
+3   NO        1987   Some Obscure Regional Journal Article
+
+RESOLVED REFERENCES (2)
+========================================
+[1] Deep Residual Learning for Image Recognition
+  Authors:    Kaiming He, Xiangyu Zhang, Shaoqing Ren, Jian Sun
+  Year:       2016
+  DOI:        10.1109/cvpr.2016.90  (https://doi.org/10.1109/cvpr.2016.90)
+  Confidence: 1.00  (matched on title, authors, year; via crossref-bibliographic)
+  Cited on:   pp. 1, 3
+  As printed: Kaiming He et al., Deep Residual Learning for Image Recognition, 2016
+```
+
+Verified references come first with their links. Unresolved ones get their own
+section at the end, with the authors, year, and the reference exactly as printed,
+so you can look them up by hand. The two are never mixed together.
+
+## Which models work
+
+The client uses the official OpenAI SDK, so anything that speaks the OpenAI API
+works:
+
+```python
+audit_pdf("p.pdf", prompt, key)                                   # OpenAI
+audit_pdf("p.pdf", prompt, key, base_url="http://localhost:11434/v1")   # Ollama
+audit_pdf("p.pdf", prompt, key, base_url="http://localhost:1234/v1")    # LM Studio
+audit_pdf("p.pdf", prompt, key, base_url="https://openrouter.ai/api/v1") # OpenRouter
+```
+
+Non-OpenAI models can also be reached through the SDK's own provider factories,
+for example Claude or Llama running on AWS Bedrock:
+
+```python
+from openai.providers import bedrock
+
+audit_pdf("p.pdf", prompt, key, provider=bedrock(region="us-east-1"),
+          model="anthropic.claude-3-5-sonnet-20241022-v2:0")
+```
+
+Anthropic's and Google's own APIs are not reachable this way. `ChatBackend` in
+`citation_audit/llm_client.py` is a one-method interface precisely so that adding
+one is a small, contained change.
+
+## Configuration
+
+Everything except the API key is optional and read from the environment.
+
+| Variable | Purpose |
+| --- | --- |
+| `OPENAI_API_KEY` | **Required.** Your model API key. |
+| `CITATION_AUDIT_MODEL` | Default model, if you don't pass one. |
+| `CITATION_AUDIT_BASE_URL` | Default endpoint for non-OpenAI providers. |
+| `CITATION_AUDIT_MAILTO` | Your email, for Crossref's polite pool. Strongly recommended. |
+| `OPENALEX_API_KEY` | Adds open-access PDF links. Free key from openalex.org. |
+| `CITATION_AUDIT_TOKEN_BUDGET` | Max tokens per model request. Default `120000`. |
+| `CITATION_AUDIT_MATCH_THRESHOLD` | Confidence needed to count a link as verified. |
+
+Crossref needs no key. OpenAlex began requiring one in early 2026, so it is treated
+as a bonus: without it you still get DOIs and publisher links, just not open-access
+PDF links.
+
+## Tests
+
+```bash
+pip install -r requirements-dev.txt
+pytest
+```
+
+The default suite needs **no API key and no network**, and it passes on a fresh
+clone. It drives the whole pipeline through its public entry point using stand-ins
+for the model and for link resolution, so it tests what a user actually receives:
+the file that gets written and the errors that get raised.
+
+Live tests against the real APIs are opt-in and excluded by default:
+
+```bash
+pytest -m network
+```
+
+They skip when credentials are missing, so read the summary — a run where
+everything skipped did not actually check anything.
+
+## Troubleshooting
+
+**"No text could be read from this PDF"** — it is a scan, so there is no text
+layer. Run OCR on it first, then run the audit again.
+
+**A lot of unresolved references** — usually a heavily formatted or scanned
+reference list. Raise `--match-threshold` slightly to accept looser matches, but
+check them: the point of the threshold is to stop wrong links being presented as
+real ones.
+
+**HTTP 429 from Crossref** — you are going too fast. Set `CITATION_AUDIT_MAILTO` so
+your requests go to the polite pool, which has far higher limits.
+
+**"The model returned a response that did not match the expected schema"** — the
+model or endpoint has weak structured-output support. Try `gpt-4o` or another
+model that supports it.
+
+**Scanned PDFs** — extraction runs OCR automatically, but a bad scan means a poor
+reference list. Run a dedicated OCR tool first for best results.
+
+## Cost
+
+Per PDF: one model request (a few more only if the document is long), plus one or
+two free metadata lookups per unique reference. `gpt-4o-mini` on a typical
+10-page paper is a fraction of a cent.
+
+## How it fits together
+
+```
+main.py                    CLI, calls audit_pdf
+citation_audit/
+  pipeline.py              audit_pdf: the one public function
+  pdf_text.py              PDF to Markdown, per page, plus chunking
+  llm_client.py            ChatBackend protocol + the OpenAI implementation
+  resolve.py               Crossref/OpenAlex, match scoring, caching, throttling
+  report.py                renders the text report
+  models.py                Pydantic schemas
+  config.py                environment variables
+```
+
+The spec this was built from, including the reasoning behind each decision, is in
+`specs/pdf-citation-audit.md`.
+
+## Not in scope yet
+
+Wiring this into the FastAPI server's `/api/upload` route, downloading the papers
+themselves, and caching results between runs are all deliberately left out. The
+structured result is shaped so the endpoint can return it later without redesign.

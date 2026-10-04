@@ -1,0 +1,60 @@
+"""Optional configuration read from the environment."""
+
+from __future__ import annotations
+
+import os
+
+DEFAULT_MODEL = "gpt-4o-mini"
+
+ENV_MODEL = "CITATION_AUDIT_MODEL"
+ENV_BASE_URL = "CITATION_AUDIT_BASE_URL"
+ENV_OPENALEX_KEY = "OPENALEX_API_KEY"
+ENV_MAILTO = "CITATION_AUDIT_MAILTO"
+
+TOKEN_BUDGET_ENV = "CITATION_AUDIT_TOKEN_BUDGET"
+DEFAULT_TOKEN_BUDGET = 120_000
+
+MATCH_THRESHOLD_ENV = "CITATION_AUDIT_MATCH_THRESHOLD"
+DEFAULT_MATCH_THRESHOLD = 0.75
+
+
+def _env_str(name: str) -> str | None:
+    raw = os.environ.get(name)
+    if not isinstance(raw, str):
+        return None
+    stripped = raw.strip()
+    return stripped or None
+
+
+def _env_float(name: str, fallback: float) -> float:
+    raw = _env_str(name)
+    if raw is None:
+        return fallback
+    try:
+        return float(raw)
+    except ValueError:
+        return fallback
+
+
+def default_model() -> str:
+    return _env_str(ENV_MODEL) or DEFAULT_MODEL
+
+
+def base_url() -> str | None:
+    return _env_str(ENV_BASE_URL)
+
+
+def openalex_api_key() -> str | None:
+    return _env_str(ENV_OPENALEX_KEY)
+
+
+def mailto() -> str | None:
+    return _env_str(ENV_MAILTO)
+
+
+def token_budget() -> int:
+    return int(_env_float(TOKEN_BUDGET_ENV, float(DEFAULT_TOKEN_BUDGET)))
+
+
+def match_threshold() -> float:
+    return _env_float(MATCH_THRESHOLD_ENV, DEFAULT_MATCH_THRESHOLD)
