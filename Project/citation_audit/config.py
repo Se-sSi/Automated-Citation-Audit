@@ -10,7 +10,10 @@ ENV_MODEL = "CITATION_AUDIT_MODEL"
 ENV_BASE_URL = "CITATION_AUDIT_BASE_URL"
 ENV_OPENALEX_KEY = "OPENALEX_API_KEY"
 ENV_MAILTO = "CITATION_AUDIT_MAILTO"
-ENV_API_KEY = "OPENAI_API_KEY"
+
+# Checked in order. The Google names come second so a Gemini-only setup works
+# without having to copy the key into a variable named after another provider.
+API_KEY_ENV_VARS = ("OPENAI_API_KEY", "GEMINI_API_KEY", "GOOGLE_API_KEY")
 
 TOKEN_BUDGET_ENV = "CITATION_AUDIT_TOKEN_BUDGET"
 DEFAULT_TOKEN_BUDGET = 120_000
@@ -47,7 +50,12 @@ def _env_str(name: str) -> str | None:
 
 
 def api_key() -> str | None:
-    return _env_str(ENV_API_KEY)
+    """The model provider's key, whichever of the known variables holds it."""
+    for name in API_KEY_ENV_VARS:
+        value = _env_str(name)
+        if value:
+            return value
+    return None
 
 
 def _env_float(name: str, fallback: float) -> float:

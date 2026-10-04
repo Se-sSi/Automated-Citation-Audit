@@ -129,9 +129,13 @@ class OpenAIChatBackend:
         except BadRequestError as exc:
             if _looks_like_schema_rejection(exc):
                 raise _SchemaUnsupported(str(exc)) from exc
+            # Lead with what the provider actually said. Guessing at the cause
+            # first misleads: an invalid key also arrives as a 400, and the
+            # useful wording is in the detail.
             raise ModelRequestError(
-                f"The model rejected the request (HTTP 400). Check the model name "
-                f"'{self._model}' and that your key has access to it. Details: {exc}"
+                f"The provider rejected the request (HTTP 400): {exc}. "
+                f"Check that model '{self._model}' is correct and that the key is "
+                f"valid for this endpoint."
             ) from exc
         except Exception as exc:
             raise ModelRequestError(f"The model request failed: {exc}") from exc

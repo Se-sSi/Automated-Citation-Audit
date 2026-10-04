@@ -132,9 +132,33 @@ audit_pdf("p.pdf", prompt, key, provider=bedrock(region="us-east-1"),
           model="anthropic.claude-3-5-sonnet-20241022-v2:0")
 ```
 
-Anthropic's and Google's own APIs are not reachable this way. `ChatBackend` in
+Anthropic's own API is not reachable this way. `ChatBackend` in
 `citation_audit/llm_client.py` is a one-method interface precisely so that adding
 one is a small, contained change.
+
+### Google Gemini, on the free tier
+
+No OpenAI account is needed. Google publishes an OpenAI-compatible endpoint, so
+this tool reaches Gemini by changing the base URL and model name. In `.env`:
+
+```bash
+GEMINI_API_KEY=your-key-here
+CITATION_AUDIT_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/
+CITATION_AUDIT_MODEL=gemini-3.8-flash
+```
+
+Get a key at <https://aistudio.google.com/apikey>. On the free tier both input and
+output tokens are free of charge; you are only limited by request rate, which
+matters if you audit many long PDFs in a row. `gemini-3.5-flash-lite` is the
+cheapest free model if you would rather save on that limit.
+
+`OPENAI_API_KEY`, `GEMINI_API_KEY` and `GOOGLE_API_KEY` are all read, in that
+order, so the variable name does not have to match the provider. The one thing
+that does have to change is `CITATION_AUDIT_BASE_URL` — without it the request
+goes to OpenAI and your Google key is rejected.
+
+Note that `gpt-4o-mini` is the default and will not work with a Google key. If
+you see an authentication error, check `CITATION_AUDIT_BASE_URL` first.
 
 ## Configuration
 
