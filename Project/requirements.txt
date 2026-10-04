@@ -1,27 +1,12 @@
-# Direct dependencies for the citation audit tool.
-# Per the team README, regenerate with `pip freeze > requirements.txt` if you add a module.
-annotated-types==0.8.0
-anyio==4.15.1
-certifi==2026.2.25
-charset-normalizer==3.4.4
-distro==1.9.0
-h11==0.16.0
-httpcore==1.0.9
-httpx==0.28.1
-idna==3.20
-jiter==0.17.0
+# Direct dependencies. Transitive ones (anyio, certifi, tqdm, ...) are left to
+# pip rather than pinned here, so a stale freeze cannot hold back an upgrade.
+#
+# The server packages (fastapi, uvicorn) are deliberately absent: this branch is
+# the library and the CLI only.
+
 openai==3.24.0
 pydantic==2.13.5
-pydantic-core==2.46.5
-PyMuPDF==1.28.2
 pymupdf4llm==1.28.2
 python-dotenv==1.2.4
-regex==2026.9.29
 requests==2.33.1
-sniffio==1.3.1
-tabulate==0.9.0
 tiktoken==0.14.0
-tqdm==4.67.1
-typing-inspection==0.4.4
-typing_extensions==4.16.0
-urllib3==2.5.0
