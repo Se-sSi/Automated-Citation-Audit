@@ -18,12 +18,14 @@ async function sendData() {
   return data;
 }
 
+
 // File states for the user
 const STATUS_LABELS = {
   loading: 'uploading...',
   uploaded: 'uploaded',
   error: 'Error with uploading',
 };
+
 
 // Upload file
 function UploadFile({ onFiles }) {
@@ -87,6 +89,7 @@ function UploadFile({ onFiles }) {
   );
 }
 
+
 // Gets PDF files and shows them
 function FileItem({ file }) {
   return (
@@ -98,6 +101,7 @@ function FileItem({ file }) {
     </li>
   );
 }
+
 
 // Saves files in a list
 export default function App() {
