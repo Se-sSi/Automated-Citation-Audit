@@ -83,6 +83,7 @@ class Resolution(BaseModel):
     doi_url: str = ""
     landing_url: str = ""
     oa_pdf_url: str = ""
+    isbn: str = ""
     confidence: float = 0.0
     matched_fields: list[str] = Field(default_factory=list)
     resolved_via: str = ""
@@ -91,7 +92,7 @@ class Resolution(BaseModel):
 
     @property
     def linked(self) -> bool:
-        return bool(self.doi or self.oa_pdf_url)
+        return bool(self.doi or self.oa_pdf_url or self.isbn)
 
 
 class ResolvedCitation(BaseModel):
@@ -103,7 +104,7 @@ class ResolvedCitation(BaseModel):
 
     @property
     def verified(self) -> bool:
-        return bool(self.resolution.doi or self.resolution.oa_pdf_url)
+        return bool(self.resolution.doi or self.resolution.oa_pdf_url or self.resolution.isbn)
 
     @property
     def label(self) -> str:

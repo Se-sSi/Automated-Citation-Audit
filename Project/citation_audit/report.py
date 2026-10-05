@@ -161,6 +161,8 @@ def render_report(
             lines.append(_line("Venue:", _clean(raw.venue)))
         if resolution.doi:
             lines.append(_line("DOI:", f"{resolution.doi}  ({resolution.doi_url})"))
+        if resolution.isbn:
+            lines.append(_line("ISBN:", resolution.isbn))
         if resolution.oa_pdf_url:
             lines.append(_line("PDF:", resolution.oa_pdf_url))
         if resolution.landing_url:
@@ -200,9 +202,14 @@ def render_report(
             resolution = item.resolution
             title = _clean(item.raw.title) or "(untitled)"
             lines.append(f"[{item.label}] {title}")
-            lines.append(_line("", f"guessed DOI: {resolution.doi or '(none)'}"))
-            if resolution.doi_url:
+            if resolution.doi:
+                lines.append(_line("", f"guessed DOI: {resolution.doi}"))
                 lines.append(_line("", f"link: {resolution.doi_url}"))
+            elif resolution.isbn:
+                lines.append(_line("", f"guessed ISBN: {resolution.isbn}"))
+                lines.append(_line("", f"link: {resolution.landing_url}"))
+            else:
+                lines.append(_line("", "no link"))
             lines.append(_line("", f"confidence: {resolution.confidence:.2f}"))
             lines.append(_line("", f"why: {resolution.note}"))
             lines.append("")

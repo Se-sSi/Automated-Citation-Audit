@@ -70,6 +70,7 @@ class Settings:
     match_threshold: float
     mailto: str
     openalex_key: str
+    books_enabled: bool
     output_path: str
 
 
@@ -102,6 +103,13 @@ def _number(section: dict[str, Any], name: str, fallback: float) -> float:
     if isinstance(value, bool) or not isinstance(value, int | float):
         raise ConfigurationError(f'"{name}" in config.toml must be a number.')
     return float(value)
+
+
+def _flag(section: dict[str, Any], name: str, fallback: bool) -> bool:
+    value = section.get(name, fallback)
+    if not isinstance(value, bool):
+        raise ConfigurationError(f'"{name}" in config.toml must be true or false.')
+    return value
 
 
 def _usable_key(value: str) -> bool:
@@ -220,5 +228,6 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         match_threshold=threshold,
         mailto=_text(resolution, "mailto"),
         openalex_key=_text(resolution, "openalex_key"),
+        books_enabled=_flag(resolution, "books", True),
         output_path=_text(output, "path"),
     )

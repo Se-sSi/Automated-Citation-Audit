@@ -121,6 +121,13 @@ match_threshold = 0.75
 # Your email. Unlocks Crossref's "polite pool", which has higher rate limits.
 mailto = ""
 
-# Optional. An OpenAlex key adds open-access PDF download links.
-# Free key: https://openalex.org/settings/api
-openalex_key = ""
+  # Optional. An OpenAlex key adds open-access PDF download links.
+  # Free key: https://openalex.org/settings/api
+  openalex_key = ""
+
+  # Resolve books through OpenLibrary, by title, author and year. Books get an ISBN
+  # and a catalogue link, because Crossref is built for articles: a search there for
+  # a book title returns articles about the book, which match on title and year and
+  # are not the book you cited. Set to false to use Crossref for everything.
+  books = true
+
