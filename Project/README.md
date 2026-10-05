@@ -8,8 +8,9 @@ and which it could not.
 python main.py
 ```
 
-Set `PDF_FILE` at the top of `main.py` first. The report lands next to the PDF
-as `thesis_citations.txt`.
+Set `PDF_FILE` at the top of `main.py` first. To send the report somewhere else,
+set `OUTPUT_FILE` next to it, or `[output] path` in `config.toml`. Left alone,
+the report is written next to the PDF as `thesis_citations.txt`.
 
 ## Install
 
@@ -87,6 +88,32 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | `[limits] match_threshold` | Confidence needed to call a link verified. Default `0.75`. |
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
 | `[resolution] openalex_key` | Optional. Adds open-access PDF links. |
+| `[output] path` | Where to write the report. Empty means next to the PDF. |
+
+## Choosing where the report goes
+
+Three places, in order of precedence:
+
+1. `audit_pdf(..., output_path=...)` when you call it from Python
+2. `OUTPUT_FILE` at the top of `main.py`
+3. `[output] path` in `config.toml`
+
+If none of them is set, the report is written next to the PDF, named after it:
+`thesis.pdf` becomes `thesis_citations.txt`.
+
+```python
+report = audit_pdf("thesis.pdf", output_path="reports/thesis.txt")
+```
+
+```toml
+[output]
+path = "reports/thesis_citations.txt"
+```
+
+Relative paths are resolved from the folder you run `python` from, the same as
+`PDF_FILE`, and any missing folders are created for you. The name is used exactly
+as written, so keep the `.txt`. The tool prints the full path it wrote to when it
+finishes, so there is never any doubt where the file ended up.
 
 ## Automatic model switching
 

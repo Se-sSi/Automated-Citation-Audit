@@ -70,6 +70,7 @@ class Settings:
     match_threshold: float
     mailto: str
     openalex_key: str
+    output_path: str
 
 
 def _table(data: dict[str, Any], name: str) -> dict[str, Any]:
@@ -172,6 +173,7 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     prompt = _table(data, "prompt")
     limits = _table(data, "limits")
     resolution = _table(data, "resolution")
+    output = _table(data, "output")
 
     providers = data.get("providers", [])
     if not isinstance(providers, list):
@@ -218,4 +220,5 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         match_threshold=threshold,
         mailto=_text(resolution, "mailto"),
         openalex_key=_text(resolution, "openalex_key"),
+        output_path=_text(output, "path"),
     )

@@ -128,7 +128,8 @@ def audit_pdf(
         model: Model identifier. Overrides the configured model order, so the whole
             list becomes this single model.
         base_url: Override for the provider's OpenAI-compatible endpoint.
-        output_path: Where to write the report. Defaults to the PDF's directory.
+        output_path: Where to write the report. Defaults to [output] path in
+            config.toml, and failing that to the PDF's own directory.
         max_pages: Only read this many pages from the start of the document.
         progress: Print progress to stdout.
         debug: Print the model priority order, which model answered each chunk, and
@@ -232,11 +233,10 @@ def audit_pdf(
         model_switches=router.switches,
     )
 
-    target = (
-        Path(output_path).expanduser()
-        if output_path is not None
-        else default_output_path(pdf_path)
-    )
+    # An explicit argument wins, then [output] path in config.toml, then the
+    # report sits next to the PDF it describes.
+    requested = output_path or cfg.output_path
+    target = Path(requested).expanduser() if requested else default_output_path(pdf_path)
     try:
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")

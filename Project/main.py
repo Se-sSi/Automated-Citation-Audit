@@ -24,6 +24,12 @@ for _stream in (sys.stdout, sys.stderr):
 # The PDF to audit, as a path relative to the folder you run this from.
 PDF_FILE = "example-manuscript-1.pdf"
 
+# Where to write the report, also relative to the folder you run this from.
+# Leave it empty to use [output] path in config.toml, which itself falls back to
+# writing the report next to the PDF. Missing folders are created for you. The
+# name is used exactly as written, so include the .txt extension.
+OUTPUT_FILE = ""
+
 # Extra detail while the audit runs: the model priority order from config.toml,
 # which model answered each chunk, and every model switch with the reason for it.
 # The report itself always records any switch, so this only affects the console.
@@ -33,7 +39,9 @@ DEBUG = True
 def main() -> None:
     """Audit PDF_FILE and print where the report was written."""
     try:
-        report = audit_pdf(PDF_FILE, progress=True, debug=DEBUG)
+        report = audit_pdf(
+            PDF_FILE, output_path=OUTPUT_FILE or None, progress=True, debug=DEBUG
+        )
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")
     print(f"\nReport written to: {report}")
