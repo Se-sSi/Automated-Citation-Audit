@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from .config import Settings, load
+from .config import ModelTarget, Settings, load
 from .errors import (
     CitationAuditError,
     ConfigurationError,
@@ -11,6 +11,7 @@ from .errors import (
     PdfExtractionError,
 )
 from .llm_client import OpenAIChatBackend
+from .model_router import ModelRouter, ModelSwitch
 from .models import (
     CitationList,
     RawCitation,
@@ -30,6 +31,9 @@ __all__ = [
     "ConfigurationError",
     "CrossrefResolver",
     "ModelRequestError",
+    "ModelRouter",
+    "ModelSwitch",
+    "ModelTarget",
     "OpenAIChatBackend",
     "OutputError",
     "PdfExtractionError",

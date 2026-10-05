@@ -9,9 +9,9 @@ from pathlib import Path
 from typing import Any
 
 from . import config
-from .config import Settings
+from .config import ModelTarget, Settings
 from .errors import ModelRequestError, OutputError
-from .llm_client import OpenAIChatBackend
+from .model_router import ModelRouter
 from .models import CitationList, RawCitation, ResolvedCitation
 from .pdf_text import chunk_pages, estimate_tokens, extract_pages, render_pages
 from .report import render_report
@@ -34,7 +34,6 @@ For each reference, report:
 Extract the reference list and the in-text citation markers. Do not follow or resolve
 any link, and do not guess a DOI that is not printed in the text.
 """
-
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _TEXT_FIELDS = ("title", "venue", "raw_reference_text")
@@ -114,6 +113,7 @@ def audit_pdf(
     output_path: str | Path | None = None,
     max_pages: int | None = None,
     progress: bool = False,
+    debug: bool = False,
 ) -> Path:
     """Extract citations from a PDF, resolve their links, and write a text report.
 
@@ -125,22 +125,35 @@ def audit_pdf(
             [prompt] task in config.toml.
         api_key: Model provider key. Defaults to [model] key in config.toml.
         settings: Pre-loaded configuration. Normally left alone.
-        model: Model identifier. Defaults to [model] name in config.toml.
+        model: Model identifier. Overrides the configured model order, so the whole
+            list becomes this single model.
         base_url: Override for the provider's OpenAI-compatible endpoint.
         output_path: Where to write the report. Defaults to the PDF's directory.
         max_pages: Only read this many pages from the start of the document.
         progress: Print progress to stdout.
+        debug: Print the model priority order, which model answered each chunk, and
+            every model switch with the reason for it.
 
     Returns:
         The path to the written report.
     """
     cfg = settings or config.load()
-    chosen_model = model or cfg.model
-    instruction = (prompt or cfg.task_prompt or DEFAULT_CITATION_PROMPT).strip()
 
     def log(message: str) -> None:
         if progress:
             print(message)
+
+    def trace(message: str) -> None:
+        if debug:
+            print(message)
+
+    if model:
+        chosen = (ModelTarget("override", base_url or "", api_key or cfg.key, model),)
+    else:
+        chosen = cfg.targets
+    router = ModelRouter(chosen)
+
+    instruction = (prompt or cfg.task_prompt or DEFAULT_CITATION_PROMPT).strip()
 
     pages = extract_pages(pdf_path)
     total_pages = len(pages)
@@ -154,21 +167,22 @@ def audit_pdf(
         )
 
     groups = chunk_pages(pages, cfg.token_budget)
-    log(f"Read {len(pages)} page(s); sending {len(groups)} request(s) to {chosen_model}.")
-
-    backend = OpenAIChatBackend(
-        api_key or cfg.key,
-        chosen_model,
-        base_url=base_url if base_url is not None else cfg.base_url,
-    )
+    log(f"Read {len(pages)} page(s); sending {len(groups)} request(s) to {router.label}.")
+    trace(f"  model priority order: {router.describe_plan()}")
 
     batches: list[list[RawCitation]] = []
+    switched = 0
     for position, group in enumerate(groups, start=1):
         span = f"pages {group[0].number}-{group[-1].number}"
         log(f"  [{position}/{len(groups)}] extracting citations from {span}...")
+        trace(f"  [{position}/{len(groups)}] asking {router.label}")
         document = render_pages(group)
         user = f"{instruction}\n\n--- DOCUMENT ---\n{document}\n--- END DOCUMENT ---"
-        result = backend.complete(cfg.system_prompt, user, CitationList)
+        result = router.complete(cfg.system_prompt, user, CitationList)
+        for switch in router.switches[switched:]:
+            trace(f"  !! model switch: {switch.from_label} -> {switch.to_label}")
+            trace(f"     reason: {switch.reason}")
+        switched = len(router.switches)
         found = [c for c in result.citations if _has_content(c)]
         batches.append(found)
         log(f"      found {len(found)} reference(s)")
@@ -200,15 +214,22 @@ def audit_pdf(
             ResolvedCitation(index=position, raw=citation, resolution=resolution)
         )
 
+    if router.switched:
+        log(f"Note: the model changed during this run ({len(router.switches)} switch(es)).")
+    trace(f"  models used: {' -> '.join(router.models_used)}")
+
     text = render_report(
         resolved,
         source_pdf=str(pdf_path),
-        model=chosen_model,
+        model=router.models_used[0],
         page_count=total_pages,
         pages_processed=len(pages),
         chunk_count=len(groups),
         empty_pages=empty_pages,
         generated_at=datetime.now(UTC),
+        model_plan=router.describe_plan(),
+        models_used=router.models_used,
+        model_switches=router.switches,
     )
 
     target = (

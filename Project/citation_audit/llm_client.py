@@ -31,6 +31,41 @@ _JSON_MODE_MARKERS = (
     "not supported",
 )
 
+# HTTP statuses that mean "try someone else": rate limited or temporarily overloaded.
+_RETRYABLE_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504})
+
+_CAPACITY_MARKERS = (
+    "429",
+    "503",
+    "resource_exhausted",
+    "quota",
+    "rate limit",
+    "rate_limit",
+    "too many requests",
+    "high demand",
+    "overloaded",
+    "capacity",
+    "try again later",
+    "timeout",
+)
+
+# Wording that means the target is misconfigured, so switching will not help.
+_CONFIGURATION_MARKERS = (
+    "401",
+    "403",
+    "invalid_api_key",
+    "invalid api key",
+    "incorrect api key",
+    "unauthorized",
+    "unauthenticated",
+    "permission denied",
+    "not found",
+    "does not exist",
+    "unknown model",
+    "model not found",
+    "invalid request",
+)
+
 
 class _SchemaUnsupported(Exception):
     """Internal signal that the endpoint cannot enforce a JSON schema."""
@@ -39,6 +74,24 @@ class _SchemaUnsupported(Exception):
 def _looks_like_schema_rejection(exc: Exception) -> bool:
     message = str(exc).lower()
     return any(marker in message for marker in _JSON_MODE_MARKERS)
+
+
+def is_capacity_error(exc: Exception) -> bool:
+    """True when the request failed because this model or key is out of capacity.
+
+    Covers HTTP 429 and 503 from any provider, plus the wording they use. Only these
+    failures are worth retrying somewhere else: a rejected key or a bad model name
+    will be rejected by the next target too, so failing loudly is the honest answer.
+    """
+    from openai import APIStatusError
+
+    if isinstance(exc, APIStatusError) and exc.status_code in _RETRYABLE_STATUS:
+        return True
+    message = str(exc).lower()
+    if not any(marker in message for marker in _CAPACITY_MARKERS):
+        return False
+    # "model is not found" and friends are configuration mistakes, not capacity.
+    return not any(marker in message for marker in _CONFIGURATION_MARKERS)
 
 
 class OpenAIChatBackend:

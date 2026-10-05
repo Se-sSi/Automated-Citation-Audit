@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from .model_router import ModelSwitch
 from .models import ResolvedCitation
 
 RULE = "=" * 78
@@ -50,6 +52,9 @@ def render_report(
     chunk_count: int,
     empty_pages: int,
     generated_at: datetime | None = None,
+    model_plan: str = "",
+    models_used: Sequence[str] = (),
+    model_switches: Sequence[ModelSwitch] = (),
 ) -> str:
     """Build the full report text."""
     stamp = (generated_at or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M UTC")
@@ -63,6 +68,8 @@ def render_report(
     lines.append(RULE)
     lines.append(_line("Source PDF:", source_pdf))
     lines.append(_line("Model:", model))
+    if len(models_used) > 1:
+        lines.append(_line("", f"then {' then '.join(models_used[1:])}"))
     lines.append(_line("Generated:", stamp))
     lines.append(_line("Pages:", f"{pages_processed} of {page_count} read"))
     if empty_pages:
@@ -91,6 +98,24 @@ def render_report(
         lines.append(
             "      budget. References spanning a chunk boundary may have been missed."
         )
+    if model_switches:
+        lines.append("")
+        lines.append(f"MODEL SWITCHES ({len(model_switches)})")
+        lines.append(THIN_RULE)
+        lines.append(
+            "The model configured first ran out of capacity during this run, so a"
+        )
+        lines.append(
+            "lower-priority model answered instead. Different models notice different"
+        )
+        lines.append("things, so check the result against the PDF.")
+        lines.append("")
+        if model_plan:
+            lines.append(_line("Priority:", model_plan))
+            lines.append("")
+        for switch in model_switches:
+            lines.append(_line("Switched:", f"{switch.from_label} -> {switch.to_label}"))
+            lines.append(_line("Reason:", _clean(switch.reason)))
     lines.append("")
 
     if not citations:

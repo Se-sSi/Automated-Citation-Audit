@@ -28,8 +28,8 @@ copy config.example.toml config.toml     # Windows
 cp config.example.toml config.toml       # macOS or Linux
 ```
 
-Then open `config.toml` and paste your key into `[model] key`. Get a free Gemini
-key at <https://aistudio.google.com/apikey>.
+Then open `config.toml` and paste your key into the first `[[providers]]` block.
+Get a free Gemini key at <https://aistudio.google.com/apikey>.
 
 `config.toml` is in `.gitignore`, so your key is never committed.
 
@@ -60,7 +60,7 @@ report = audit_pdf(
     "thesis.pdf",
     output_path="out.txt",   # where to write the report
     max_pages=3,             # quick trial run on a long document
-    model="gemini-3.5-flash-lite",  # cheaper model, just for this call
+    debug=True,              # show model order and any switching
 )
 ```
 
@@ -72,11 +72,15 @@ or the endpoint per call with `model=` and `base_url=`.
 
 ## The config file
 
+Everything lives in `config.toml`. The models you have keys for go in a list of
+`[[providers]]` blocks, each with its models in priority order.
+
 | Setting | What it does |
 | --- | --- |
-| `[model] key` | **Required.** Your model provider's API key. |
-| `[model] base_url` | Endpoint. Google's for Gemini, empty for OpenAI. |
-| `[model] name` | Model identifier, e.g. `gemini-3.5-flash`. |
+| `[[providers]] name` | Label for this service, shown in logs and reports. |
+| `[[providers]] key` | **Required to use the block.** A blank key skips the block. |
+| `[[providers]] base_url` | Endpoint. Any OpenAI-compatible URL. |
+| `[[providers]] models` | That service's models, best first. |
 | `[prompt] system` | Sent as the system message. How the model should answer. |
 | `[prompt] task` | Sent with the document. What to look for. **Edit this one.** |
 | `[limits] token_budget` | Max document text per request. Default `120000`. |
@@ -84,18 +88,90 @@ or the endpoint per call with `model=` and `base_url=`.
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
 | `[resolution] openalex_key` | Optional. Adds open-access PDF links. |
 
+## Automatic model switching
+
+Free tiers run out. Rather than fail, the tool walks your list: it starts on the
+first model and, when one reports it is rate limited, out of quota or temporarily
+overloaded (HTTP 429 or 503), moves to the next model in that block, then to the
+next block.
+
+```toml
+[[providers]]
+name = "gemini"
+base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
+key = "your-key"
+models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+
+[[providers]]
+name = "ollama"
+base_url = "http://localhost:11434/v1"
+key = "ollama"
+models = ["llama3.1"]
+```
+
+Four things worth knowing:
+
+- **Switching only, never back.** A model that ran out of capacity is not asked
+  again for the rest of the run, so you pay the failure once, not per chunk.
+- **A local model is the safety net.** Ollama never rate limits, so putting it last
+  means a busy free tier cannot stop the audit.
+- **Bad keys fail loudly.** A rejected key or an unknown model name is not a
+  capacity problem, so it stops the run instead of quietly degrading every chunk.
+- **Blank key means skip, not error.** Keep unused providers in the file; they are
+  ignored until you paste a key in.
+
+### Seeing the switches
+
+`audit_pdf` takes `debug=True`, and `main.py` has a `DEBUG` toggle at the top:
+
+```
+DEBUG = True
+```
+
+That prints the priority order, which model answered each chunk, and every switch
+with the provider's own reason:
+
+```
+  model priority order: gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
+  [1/2] asking gemini/gemini-3.6-flash
+  !! model switch: gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
+     reason: Quota exceeded for metric: generate_content_free_tier_requests
+```
+
+The report records it too, whether or not `DEBUG` is on, so a switched run is never
+mistaken for a clean one:
+
+```
+MODEL SWITCHES (1)
+------------------------------------------------------------------------------
+The model configured first ran out of capacity during this run, so a
+lower-priority model answered instead. Different models notice different
+things, so check the result against the PDF.
+
+  Priority:   gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
+
+  Switched:   gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
+  Reason:     Quota exceeded for metric: generate_content_free_tier_requests
+```
+
 ## Which models work
 
-`gemini-3.5-flash` is the default because the alternatives are worse right now,
-measured against a free key with three requests each:
+`gemini-3.6-flash` is first because it is the newest flash model that reliably
+answers free-tier requests at the moment. Measured with a free key:
 
 | Model | Result |
 | --- | --- |
-| `gemini-3.8-flash`, `3.7`, `3.6` | HTTP 503, high demand |
-| `gemini-flash-latest` | HTTP 503, it aliases to 3.8 |
-| **`gemini-3.5-flash`** | **Works, 1.6s** |
-| **`gemini-3.5-flash-lite`** | **Works, 0.7s, cheapest** |
-| `gemini-2.5-flash` and lite | HTTP 404, closed to new accounts |
+| **`gemini-3.6-flash`** | **Works** |
+| `gemini-3.8-flash` | Works sometimes, often HTTP 503 |
+| `gemini-3.7-flash` | HTTP 503, high demand |
+| `gemini-flash-latest` | HTTP 503, it aliases to the newest one |
+| **`gemini-3.5-flash`** | **Works, reliable** |
+| **`gemini-3.5-flash-lite`** | **Works, cheapest** |
+| `gemini-2.5-*` | HTTP 404, closed to new accounts |
+| `gemini-pro-latest`, `gemini-3.1-pro-preview` | Not on the free tier |
+
+The default list is ordered `3.6-flash`, `3.5-flash`, `3.5-flash-lite`, so a busy
+model costs you a little quality rather than the whole run.
 
 Pin an explicit version rather than a `-latest` alias, since an alias inherits
 the congestion and can change under you. Move up once the demand settles.
@@ -188,8 +264,9 @@ JSON, `resolve` checks each one against Crossref, `report` writes the result.
 
 **`config.toml not found`** — copy `config.example.toml` to `config.toml`.
 
-**`[model] key ... is empty or still the example value`** — paste your real key
-into `config.toml`.
+**`No usable model in config.toml`** — every `[[providers]]` block has a blank
+key, or lists no models. Paste a real key into the block you want to use, or delete
+the blocks you do not need.
 
 **`HTTP 400 ... Please pass a valid API key`** — Google rejected the key. Check
 you pasted the whole thing with no spaces, and that `base_url` is Google's.
