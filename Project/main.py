@@ -21,14 +21,16 @@ for _stream in (sys.stdout, sys.stderr):
     if _reconfigure is not None:
         _reconfigure(encoding="utf-8", errors="replace")
 
-# The PDF to audit, as a path relative to the folder this is run from.
-PDF_FILE = "Example material\Example papers\example-manuscript-1.pdf"
+# The PDF to audit, as a path relative to the folder this is run from. Written as a
+# raw string because "\E" is not a valid escape sequence, and a plain string here
+# would warn on every run and stop working in a future Python version.
+PDF_FILE = r"Example material\Example papers\example-manuscript-1.pdf"
 
 # Where to write the report, also relative to the folder this is run from.
 # Leave empty to fall back to [output] path in config.toml, which itself falls back
 # to writing the report next to the PDF. Missing folders are created automatically.
 # The name is used exactly as written, so include the .txt extension.
-OUTPUT_FILE = "Example material\Example papers output\output.txt"
+OUTPUT_FILE = r"Example material\Example papers output\output.txt"
 
 # Print extra detail while the audit runs: the model priority order from config.toml,
 # which model answered each chunk, and every model switch with its reason. The report
