@@ -1,8 +1,8 @@
 # PDF Citation Audit
 
 Give it a PDF. It finds every work the document cites, looks each one up in
-Crossref, and writes a plain-text report saying which references it could verify
-and which it could not.
+Crossref or OpenLibrary, and writes a plain-text report saying which references it
+could verify and which it could not.
 
 ```
 python main.py
@@ -206,29 +206,30 @@ things, so check the result against the PDF.
   Reason:     Quota exceeded for metric: generate_content_free_tier_requests
 ```
 
-## Which models work
+## Choosing models
 
-`gemini-3.6-flash` is first because it is the newest flash model that reliably
-answers free-tier requests at the moment. Measured with a free key:
+The default list is `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`,
+best first. The ordering principle is: a recent flash model for quality, an
+established flash model for reliability, and a smaller model as a last resort, so
+a busy model costs a little accuracy rather than the whole run.
 
-| Model | Result |
-| --- | --- |
-| **`gemini-3.6-flash`** | **Works** |
-| `gemini-3.8-flash` | Works sometimes, often HTTP 503 |
-| `gemini-3.7-flash` | HTTP 503, high demand |
-| `gemini-flash-latest` | HTTP 503, it aliases to the newest one |
-| **`gemini-3.5-flash`** | **Works, reliable** |
-| **`gemini-3.5-flash-lite`** | **Works, cheapest** |
-| `gemini-2.5-*` | HTTP 404, closed to new accounts |
-| `gemini-pro-latest`, `gemini-3.1-pro-preview` | Not on the free tier |
+Availability on a free tier changes as providers rotate model versions, so treat
+the specific names in `config.example.toml` as a starting point rather than a
+guarantee. Two rules keep the list working over time:
 
-The default list is ordered `3.6-flash`, `3.5-flash`, `3.5-flash-lite`, so a busy
-model costs you a little quality rather than the whole run.
+- **Pin an explicit version, not a `-latest` alias.** An alias resolves to whatever
+  is newest at request time, so it inherits that version's congestion and can
+  change under you mid-run.
+- **Keep at least two fallbacks after your first choice.** Models become
+  unavailable, and a single-entry list has nowhere to fall back to.
 
-Pin an explicit version rather than a `-latest` alias, since an alias inherits
-the congestion and can change under you. Move up once the demand settles.
+To use a different service, set its `base_url` and model names in a
+`[[providers]]` block. Any OpenAI-compatible endpoint works. For OpenAI itself,
+set `base_url = ""` and name a model such as `gpt-4o-mini`.
 
-To use OpenAI instead, set `base_url = ""` and `name = "gpt-4o-mini"`.
+A model that returns HTTP 404 is not on your account's tier, and one that returns
+HTTP 503 is congested rather than unusable. Both are worth swapping out of the
+list when you see them consistently.
 
 ## What the report looks like
 
@@ -315,6 +316,28 @@ allowed to pick up a plausible-looking article DOI.
 Turn it off with `[resolution] books = false` if you would rather everything went
 through Crossref.
 
+## Ligatures in the PDF
+
+Many academic PDFs are typeset with fonts that draw `fi`, `fl`, `ff` and `ffi` as
+single shapes, and give each one a character code of its own. Text extractors
+decode those codes against the font's base encoding, so the ligature comes out as
+punctuation instead: this project's example PDF extracts as `bene!ts` and
+`re#exive` rather than `benefits` and `reflexive`.
+
+The tool reads each font's own encoding and repairs the text. Two details make it
+reliable:
+
+- **The mapping is per font, not per document.** In the example PDF, code 33 means
+  `fi` in the roman typeface and `ff` in the italic one, so `bene!ts` and `a!ect`
+  are both correct as extracted. A single substitution table gets half the words
+  wrong whichever way it is applied.
+- **Only a code with a letter on each side is repaired**, and only to a spelling the
+  document really contains. A `#` opening a Markdown heading and a `|` holding a
+  table together have no letter beside them, so they survive untouched.
+
+The repaired text is what the model reads, so it affects extraction quality
+directly. This is handled inside `pdf_text.py` and needs no configuration.
+
 ## Cost
 
 Free. Gemini's free tier does not charge for input or output tokens; you are
@@ -330,8 +353,9 @@ config.toml                 your key, model, prompts and settings
 citation_audit/
     config.py               reads config.toml
     pipeline.py             audit_pdf, the one function that does the work
-    pdf_text.py             reads the PDF and splits it into chunks
-    llm_client.py           talks to the model, forces structured JSON back
+    pdf_text.py             reads the PDF, splits it into chunks, repairs ligatures
+    model_router.py         tries models in priority order, records every switch
+    llm_client.py           talks to one model, forces structured JSON back
     resolve.py              matches citations against Crossref and OpenAlex
     books.py                resolves books through OpenLibrary, by ISBN
     report.py               writes the text report
@@ -339,8 +363,16 @@ citation_audit/
     errors.py               the error types
 ```
 
-The chain: `pdf_text` extracts text, `llm_client` asks the model for citations as
-JSON, `resolve` checks each one against Crossref, `report` writes the result.
+The chain: `pdf_text` extracts text, `model_router` and `llm_client` ask the model
+for citations as JSON, `resolve` and `books` check each one against Crossref or
+OpenLibrary, `report` writes the result.
+
+Two documents go deeper:
+
+- [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) walks the whole run step by step,
+  including the resolution rules and why each one exists.
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) covers working on the project: how to
+  run it, how to check a change, and the conventions the code follows.
 
 ## Troubleshooting
 
@@ -353,10 +385,20 @@ the blocks you do not need.
 **`HTTP 400 ... Please pass a valid API key`** — Google rejected the key. Check
 you pasted the whole thing with no spaces, and that `base_url` is Google's.
 
-**`HTTP 503 ... high demand`** — that model is busy. Use `gemini-3.5-flash` or
-`gemini-3.5-flash-lite`.
+**`HTTP 503 ... high demand`** — the model is congested rather than broken. The run
+moves to the next model in the list by itself; check the `MODEL SWITCHES` section of
+the report to see whether that happened. To stop it happening, reorder `models` so a
+less busy model comes first.
+
+**`HTTP 404` on a model name** — the model is not available on your account's tier.
+Replace it with one that is; see `config.example.toml`.
 
 **`No text could be read from this PDF`** — it is a scan. Run OCR on it first.
+
+**Extracted text contains stray punctuation inside words**, such as `bene!ts` or
+`re#exive`. That is a ligature the PDF's fonts draw as one shape; see
+[Ligatures in the PDF](#ligatures-in-the-pdf). Confirm whether the PDF is the cause
+by extracting it directly and comparing, since a damaged scan looks similar.
 
 **Everything is unresolved** — normal for older or non-indexed venues. Lower
 `[limits] match_threshold` to accept weaker matches, at the cost of some wrong
@@ -371,6 +413,13 @@ so accents are otherwise preserved correctly.
 
 **`HTTP 429 ... quota`** — you hit Gemini's free daily request limit (20 per day
 per model). Wait for the limit to reset or switch to `gemini-3.5-flash-lite`.
+
+## Further reading
+
+- [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) — the whole run, step by step.
+- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — working on the project.
+- [`specs/pdf-citation-audit.md`](specs/pdf-citation-audit.md) — the original
+  specification, including the decisions behind the design.
 
 ## Not in scope
 

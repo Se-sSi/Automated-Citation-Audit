@@ -38,9 +38,16 @@
 name = "gemini"
 base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
 key = ""
-# 3.6 is the newest flash model that reliably answers right now. 3.7 and 3.8
-# still answer HTTP 503 "high demand", so they are listed as later fallbacks.
-# 3.5-flash is the reliable one; 3.5-flash-lite is the cheapest.
+# Best first, fallbacks after: a recent flash model for quality, an established
+# flash model for reliability, a smaller model as a last resort.
+#
+# Pin explicit versions rather than a "-latest" alias. An alias resolves to
+# whatever is newest at request time, so it inherits that version's congestion
+# and can change between two chunks of the same run.
+#
+# Free-tier availability shifts as providers rotate versions. HTTP 404 means the
+# model is not on your account's tier; HTTP 503 means it is congested. Swap out
+# any name that fails consistently and keep at least two fallbacks.
 models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
 # [[providers]]
