@@ -26,6 +26,11 @@ POLITE_POOL_INTERVAL = 0.34
 MAX_BACKOFF_SECONDS = 30.0
 USER_AGENT = "AutomatedCitationAudit/1.0 (student project)"
 
+# How many candidates to ask Crossref for. Three was too few: when a venue string
+# competes with the title in the query, the right record often sits below the first
+# few rows, so the strict pass never saw it.
+CROSSREF_MAX_CANDIDATES = 10
+
 # Second pass, used only when the strict pass finds nothing good enough. Reference
 # lists are often mistyped, so a second, deliberately forgiving attempt finds papers
 # the strict pass rejects. Anything it produces is reported as a guess, never as a
@@ -34,9 +39,33 @@ RELAXED_MATCH_THRESHOLD = 0.55
 RELAXED_MAX_CANDIDATES = 10
 RELAXED_YEAR_CONFLICT_GAP = 8
 
-_DOI_PATTERN = re.compile(r"10\.\d{4,9}/[^\s\"'<>,;]+", re.IGNORECASE)
+_DOI_PATTERN = re.compile(r"10\.\s?\d{4,9}\s?/\s?[^\s\"'<>,;]+", re.IGNORECASE)
+_ISBN_PATTERN = re.compile(r"\b97[89][\d\- ]{10,17}\b")
 _NON_WORD_PATTERN = re.compile(r"[^a-z0-9\s]+")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
+
+# Publisher and edition words in a reference's venue field mark it as a book.
+# Crossref searches for book titles otherwise return articles about the book, which
+# match on title and year and are not the cited work.
+_BOOK_VENUE_WORDS = (
+    "press",
+    "publisher",
+    "publishing",
+    "wiley",
+    "sage",
+    "springer",
+    "mcgraw",
+    "pearson",
+    "cambridge",
+    "routledge",
+    "palgrave",
+    "addison-wesley",
+    "open university",
+    "edition",
+    "ed.",
+    "vol.",
+    "isbn",
+)
 
 TITLE_WEIGHT = 0.6
 AUTHOR_WEIGHT = 0.25
@@ -49,6 +78,66 @@ YEAR_CONFLICT_GAP = 2
 # Two candidates within this score of each other are treated as a tie. A tie
 # between different DOIs means the evidence cannot identify one work.
 AMBIGUITY_DELTA = 0.02
+
+# A candidate published somewhere the reference list never mentions is evidence
+# against it. Two references by the same team, one year apart, share their title's
+# main clause and their author list, and title similarity actually ranks the wrong
+# one of the pair higher. The venue is what tells them apart: "Empirical Software
+# Engineering" against a record in "Journal of Software: Evolution and Process"
+# shares only the word "software".
+#
+# So a low overlap between the printed venue and the record's own container-title
+# demotes a match to a guess. It never discards the candidate, because the venue
+# strings in reference lists are unreliable and the correct record is still the
+# best-ranked one; only the claim about it is weakened.
+_VENUE_STOPWORDS = frozenset(
+    {
+        "journal", "journals", "proceedings", "proc", "the", "of", "in", "and",
+        "for", "on", "international", "annual", "vol", "volume",
+        "pp", "part", "series", "quarterly", "bulletin", "transactions",
+        "conference", "symposium", "workshop", "issue",
+        "edition", "ed", "press", "publishing", "publisher",
+    }
+)
+VENUE_MIN_TOKENS = 2
+VENUE_CONFLICT_CONTAINMENT = 0.34
+VENUE_CONFLICT_DISCOUNT = 0.7
+# A venue written entirely in words this short is an abbreviation, not a real name.
+ABBREVIATED_TOKEN_MAX = 5
+
+# A printed DOI is strong evidence, but it is not proof. Reference lists carry
+# typos in DOIs, and a DOI that resolves can still belong to a different paper
+# entirely, so the record is compared with the citation before it is trusted.
+PRINTED_DOI_MIN_SCORE = 0.6
+
+# Crossref work types that can stand in for a book. Everything else is an article,
+# a chapter or something that is not a citable work at all.
+BOOK_WORK_TYPES = frozenset(
+    {
+        "book",
+        "monograph",
+        "edited-book",
+        "reference-book",
+        "book-set",
+        "book-chapter",
+        "book-section",
+        "book-part",
+        "book-track",
+    }
+)
+
+# Types that are never the work a reference list is citing, whatever the title says.
+NON_WORK_TYPES = frozenset(
+    {
+        "dataset",
+        "component",
+        "peer-review",
+        "grant",
+        "standard",
+        "other",
+        "component-list",
+    }
+)
 
 
 def normalize_text(value: str) -> str:
@@ -63,17 +152,56 @@ def normalize_text(value: str) -> str:
 
 
 def normalize_doi(value: str) -> str:
-    """Pull a bare DOI out of arbitrary text, or return an empty string."""
+    """Pull a bare DOI out of arbitrary text, or return an empty string.
+
+    Reference lists break DOIs across lines, which can leave a space after the
+    "10." or after the prefix slash, as in "doi:10. 1109/ICSE.2021.9559054".
+    Those spaces are not part of the DOI, so they are removed before matching.
+    """
     if not value:
         return ""
     match = _DOI_PATTERN.search(value)
     if not match:
         return ""
-    doi = match.group(0).rstrip(".,;)")
+    doi = re.sub(r"\s", "", match.group(0)).rstrip(".,;)")
     for prefix in ("https://doi.org/", "http://doi.org/", "doi:", "doi "):
         if doi.lower().startswith(prefix):
             doi = doi[len(prefix) :]
     return doi.strip().lower()
+
+
+def normalize_isbn(value: str) -> str:
+    """Pull a bare ISBN out of arbitrary text, or return an empty string.
+
+    Books are identified by ISBN rather than DOI, so a printed ISBN is the one
+    identifier in a book reference that can be trusted without a second source.
+
+    Text belonging to a DOI is skipped first. SAGE, among others, builds chapter DOIs
+    from the parent book's ISBN, so "Interpretative phenomenological analysis" prints
+    as "doi:10.4135/9781526405555.n12". The 9781526405555 in there is the handbook's
+    ISBN, not this chapter's, and matching on it links a single chapter to the whole
+    book it sits in.
+    """
+    if not value:
+        return ""
+    return _first_isbn(_DOI_PATTERN.sub(" ", value))
+
+
+def _first_isbn(text: str) -> str:
+    match = _ISBN_PATTERN.search(text)
+    return re.sub(r"[\- ]", "", match.group(0)) if match else ""
+
+
+def looks_like_book(citation: RawCitation) -> bool:
+    """True when a citation looks like a book rather than a journal article.
+
+    Only the signals a printed reference actually gives us: a publisher or an
+    edition note in the venue field, or an ISBN in the entry itself.
+    """
+    if normalize_isbn(citation.raw_reference_text):
+        return True
+    venue = (citation.venue or "").lower()
+    return bool(venue) and any(word in venue for word in _BOOK_VENUE_WORDS)
 
 
 def citation_key(citation: RawCitation) -> str:
@@ -141,6 +269,39 @@ def year_conflict(wanted: int | None, found: int | None, gap: int = YEAR_CONFLIC
     if wanted is None or found is None:
         return False
     return abs(wanted - found) >= gap
+
+
+def _venue_tokens(value: str) -> set[str]:
+    """Reduce a venue name to the words that can identify it.
+
+    Words like "Journal" or "Proceedings of the" are dropped because they appear in
+    almost every venue and carry no information, and very short fragments are dropped
+    because a reference list often abbreviates them ("J. Softw. Evol. Process.").
+    """
+    return {
+        token
+        for token in normalize_text(value).split()
+        if len(token) > 2 and token not in _VENUE_STOPWORDS
+    }
+
+
+def venue_conflict(citation_venue: str, candidate_venue: str) -> bool:
+    """True when a record is published somewhere the citation never mentions.
+
+    Only judged when both sides carry enough words to compare. A venue printed as an
+    abbreviation has too few to trust, and silence is not evidence of a conflict.
+    """
+    wanted = _venue_tokens(citation_venue)
+    found = _venue_tokens(candidate_venue)
+    if len(wanted) < VENUE_MIN_TOKENS or len(found) < VENUE_MIN_TOKENS:
+        return False
+    # An abbreviated venue cannot be compared honestly. "J. Softw. Evol. Proc."
+    # shares no whole word with "Journal of Software: Evolution and Process", so it
+    # would read as a conflict and quietly downgrade a correct match.
+    if all(len(token) <= ABBREVIATED_TOKEN_MAX for token in wanted):
+        return False
+    containment = len(wanted & found) / len(wanted)
+    return containment <= VENUE_CONFLICT_CONTAINMENT
 
 
 def score_match(
@@ -232,6 +393,20 @@ def _openalex_year(item: dict[str, Any]) -> int | None:
     return value if isinstance(value, int) else None
 
 
+def _candidate_is_usable(citation: RawCitation, candidate: dict[str, Any]) -> bool:
+    """Reject records that cannot be the work this reference is citing.
+
+    Two failures are worth catching here. A reference to a book matches, on title
+    and year, a journal article that merely discusses the book; and a citation can
+    match a dataset, a peer review or a standard, which are never the cited work
+    however well the titles line up. Both look like excellent matches on score.
+    """
+    candidate_type = str(candidate.get("type") or "")
+    if candidate_type in NON_WORK_TYPES:
+        return False
+    return not (looks_like_book(citation) and candidate_type not in BOOK_WORK_TYPES)
+
+
 class CrossrefResolver:
     """Resolve citations through Crossref, with an optional OpenAlex pass."""
 
@@ -242,7 +417,7 @@ class CrossrefResolver:
         openalex_api_key: str | None = None,
         threshold: float = DEFAULT_MATCH_THRESHOLD,
         timeout: float = 20.0,
-        max_candidates: int = 3,
+        max_candidates: int = CROSSREF_MAX_CANDIDATES,
         min_interval: float = POLITE_POOL_INTERVAL,
         session: Any = None,
     ) -> None:
@@ -310,7 +485,17 @@ class CrossrefResolver:
         return (None, item) if not isinstance(item, dict) else (Resolution(), item)
 
     def _candidates(self, citation: RawCitation, *, relaxed: bool = False) -> list[dict[str, Any]]:
-        parts = [citation.title, " ".join(citation.authors[:3]), citation.venue]
+        """Ask Crossref for records that might be the cited work.
+
+        The title leads the query. A venue such as "Proceedings of the 55th ACM
+        Technical Symposium on Computer Science Education (SIGCSE 2024)" is a long
+        string of its own, and letting it into the query alongside the title
+        pushed the correct record out of the results entirely on several
+        references. It is added only when the title is too short to search on.
+        """
+        parts = [citation.title, " ".join(citation.authors[:3])]
+        if len(normalize_text(citation.title)) < 25:
+            parts.append(citation.venue)
         if not relaxed:
             # A year the citation got wrong actively pushes the right record down
             # Crossref's ranking, so only the strict pass sends one.
@@ -378,6 +563,8 @@ class CrossrefResolver:
         gap = RELAXED_YEAR_CONFLICT_GAP if relaxed else YEAR_CONFLICT_GAP
 
         for candidate in self._candidates(citation, relaxed=relaxed):
+            if not _candidate_is_usable(citation, candidate):
+                continue
             year = _crossref_year(candidate)
             score, fields = score_match(
                 citation,
@@ -461,26 +648,37 @@ class CrossrefResolver:
                 "crossref-bibliographic-relaxed" if relaxed else "crossref-bibliographic"
             ),
         )
+
+        # A record from the wrong venue is not the cited work, however well its title
+        # and authors line up. The link is kept because this is still the closest
+        # record available, but it is demoted to a guess and the mismatch is named.
+        record_venue = _first(best_item.get("container-title"))
+        if citation.venue and venue_conflict(citation.venue, record_venue):
+            resolution.confidence = round(best_score * VENUE_CONFLICT_DISCOUNT, 4)
+            resolution.is_guess = True
+            resolution.note = (
+                f"This is the closest record Crossref has, but it is published in "
+                f"{record_venue or 'an unnamed venue'}, and your reference list says "
+                f"{citation.venue}. It is probably a different work, so treat this "
+                "as a guess and check it by hand."
+            )
+
         self._enrich_from_openalex(resolution)
         return resolution
 
     def _resolve_uncached(self, citation: RawCitation) -> Resolution:
-        doi = normalize_doi(citation.doi)
+        doi = normalize_doi(citation.doi) or normalize_doi(citation.raw_reference_text)
         if doi:
-            _, item = self._resolve_by_doi(doi)
-            if item is None:
-                return Resolution(note="DOI not found in Crossref.")
-            found_doi = normalize_doi(str(item.get("DOI") or ""))
-            resolution = Resolution(
-                doi=found_doi,
-                doi_url=f"https://doi.org/{found_doi}" if found_doi else "",
-                landing_url=str(item.get("URL") or ""),
-                confidence=1.0,
-                matched_fields=["doi"],
-                resolved_via="crossref-doi",
-            )
-            self._enrich_from_openalex(resolution)
-            return resolution
+            resolution = self._resolve_printed_doi(citation, doi)
+            if resolution is not None and resolution.linked:
+                return resolution
+            # The printed DOI could not be confirmed, either because Crossref does
+            # not hold it or because the record it holds is a different work. A
+            # search can still find the right paper, so fall through to one rather
+            # than reporting the citation as unresolvable.
+            failure = resolution
+        else:
+            failure = None
 
         strict = self._resolve_by_search(citation, relaxed=False)
         if strict.linked:
@@ -492,4 +690,65 @@ class CrossrefResolver:
             relaxed.note = _guess_note(citation, relaxed)
             return relaxed
 
+        if failure is not None and failure.note:
+            return failure
         return strict
+
+    def _resolve_printed_doi(self, citation: RawCitation, doi: str) -> Resolution | None:
+        """Resolve a DOI printed in the PDF, but only after checking what it points at.
+
+        A DOI in a reference list is usually right, but not always. Reference lists
+        carry mistyped DOIs, and a mistyped or copied DOI can resolve perfectly
+        well to a paper by other authors on a related subject. Reporting that as a
+        verified match at full confidence is worse than reporting nothing, so the
+        record is compared with the citation first.
+        """
+        _, item = self._resolve_by_doi(doi)
+        if item is None:
+            return Resolution(
+                note=(
+                    f"The reference list prints DOI {doi}, but Crossref has no record "
+                    "under it. No link is shown for a DOI that does not resolve."
+                ),
+            )
+
+        item_type = str(item.get("type") or "")
+        if item_type in NON_WORK_TYPES:
+            return Resolution(
+                note=(
+                    f"The reference list prints DOI {doi}, but Crossref classifies it "
+                    f"as a {item_type}, not a citable work. This is usually a stray "
+                    "identifier rather than the paper that was cited."
+                ),
+            )
+
+        score, fields = score_match(
+            citation,
+            _first(item.get("title")),
+            _crossref_authors(item),
+            _crossref_year(item),
+        )
+
+        if score < PRINTED_DOI_MIN_SCORE:
+            return Resolution(
+                confidence=round(score, 4),
+                matched_fields=fields,
+                note=(
+                    f"The reference list prints DOI {doi}, but that DOI belongs to a "
+                    f"different work: {_first(item.get('title')) or 'a record with no title'}"
+                    f" in {_first(item.get('container-title')) or 'an unnamed venue'}. "
+                    "It is not linked, because the printed DOI is wrong."
+                ),
+            )
+
+        found_doi = normalize_doi(str(item.get("DOI") or "")) or doi
+        resolution = Resolution(
+            doi=found_doi,
+            doi_url=f"https://doi.org/{found_doi}" if found_doi else "",
+            landing_url=str(item.get("URL") or ""),
+            confidence=round(score, 4),
+            matched_fields=[*fields, "doi"],
+            resolved_via="crossref-doi",
+        )
+        self._enrich_from_openalex(resolution)
+        return resolution
