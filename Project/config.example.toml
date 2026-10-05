@@ -96,6 +96,8 @@ Resolve in-text citation markers such as [3] or (Smith et al., 2020) to their fu
 task = """Find every bibliographic reference cited in this document.
 
 For each reference, report:
+- the number the reference list gives it, copied exactly as printed, such as 12 or
+  [12]; leave it empty if the list is not numbered
 - the title of the cited work
 - the author surnames, in citation order
 - the publication year

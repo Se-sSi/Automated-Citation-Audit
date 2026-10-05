@@ -222,9 +222,10 @@ PDF CITATION AUDIT
 SUMMARY
 ------------------------------------------------------------------------------
 #   Match    Year   Title
-1   yes      2016   Deep Residual Learning
-2   NO       2017   Attention Is All You Need
+12   yes      2016   Deep Residual Learning
+13   NO       2017   Attention Is All You Need
 
+# is the number printed in the PDF's reference list, kept as printed.
 Match column: yes = verified, GUESS = best effort, NO = not found.
 
 RESOLVED REFERENCES (1)
@@ -245,6 +246,18 @@ UNRESOLVED REFERENCES (1)
 
 Being listed as unresolved is the normal, correct outcome for anything the tool
 cannot verify. It never invents a link, because a wrong link is worse than none.
+
+## Reference numbers
+
+Each entry is numbered with the number printed in the PDF's own reference list, not
+by its position in this report, so `[12]` here is `[12]` in your document and you
+can go straight to it. Brackets and trailing punctuation are dropped, so `[12]`,
+`12.` and `[12]:` all read as `12`.
+
+If the reference list is not numbered, or the model could not read a number, that
+entry falls back to its position in the report. Nothing is renumbered to make a
+sequence look tidy: if the PDF skips numbers, or starts at 1 and the report is
+missing reference 7, both are shown as they are.
 
 ## Guessed matches
 

@@ -136,9 +136,12 @@ def render_report(
             mark = "yes"
         title = _clean(item.raw.title) or _clean(item.raw.raw_reference_text)[:60]
         title = title[:58] if len(title) > 58 else title
-        lines.append(f"{item.index:<4}{mark:<9}{item.raw.year or '?'!s:<7}{title}")
+        lines.append(f"{item.label:<5}{mark:<9}{item.raw.year or '?'!s:<7}{title}")
     lines.append("")
 
+    lines.append(
+        "# is the number printed in the PDF's reference list, kept as printed."
+    )
     lines.append("Match column: yes = verified, GUESS = best effort, NO = not found.")
     lines.append("")
 
@@ -150,7 +153,7 @@ def render_report(
     for item in verified:
         raw = item.raw
         resolution = item.resolution
-        lines.append(f"[{item.index}] {_clean(raw.title) or '(untitled)'}")
+        lines.append(f"[{item.label}] {_clean(raw.title) or '(untitled)'}")
         lines.append(THIN_RULE)
         lines.append(_line("Authors:", _authors(raw)))
         lines.append(_line("Year:", str(raw.year or "unknown")))
@@ -196,7 +199,7 @@ def render_report(
         for item in guessed:
             resolution = item.resolution
             title = _clean(item.raw.title) or "(untitled)"
-            lines.append(f"[{item.index}] {title}")
+            lines.append(f"[{item.label}] {title}")
             lines.append(_line("", f"guessed DOI: {resolution.doi or '(none)'}"))
             if resolution.doi_url:
                 lines.append(_line("", f"link: {resolution.doi_url}"))
@@ -217,7 +220,7 @@ def render_report(
     for item in unresolved:
         raw = item.raw
         title = _clean(raw.title) or "(no title found)"
-        lines.append(f"[{item.index}] {title}")
+        lines.append(f"[{item.label}] {title}")
         lines.append(_line("", f"authors: {_authors(raw)}"))
         lines.append(_line("", f"year: {raw.year or 'unknown'}"))
         best = item.resolution.confidence

@@ -23,6 +23,8 @@ DEFAULT_CITATION_PROMPT = """\
 Find every bibliographic reference cited in this document.
 
 For each reference, report:
+- the number the reference list gives it, copied exactly as printed, such as 12 or
+  [12]; leave it empty if the list is not numbered
 - the title of the cited work
 - the author surnames, in citation order
 - the publication year
@@ -30,6 +32,9 @@ For each reference, report:
 - the DOI, but only if a DOI is literally printed in the text
 - the reference entry copied verbatim
 - the page numbers where the reference appears
+
+Keep each reference's own printed number. Do not renumber the list, and do not
+invent a number for an entry that has none.
 
 Extract the reference list and the in-text citation markers. Do not follow or resolve
 any link, and do not guess a DOI that is not printed in the text.
@@ -86,6 +91,9 @@ def merge_citations(groups: list[list[RawCitation]]) -> list[RawCitation]:
             existing.title = existing.title or citation.title
             existing.venue = existing.venue or citation.venue
             existing.doi = existing.doi or citation.doi
+            existing.reference_number = (
+                existing.reference_number or citation.reference_number
+            )
             if existing.year is None:
                 existing.year = citation.year
             for name in citation.authors:
