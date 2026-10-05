@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -34,9 +35,15 @@ _JSON_MODE_MARKERS = (
 # HTTP statuses that mean "try someone else": rate limited or temporarily overloaded.
 _RETRYABLE_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504})
 
+# Status codes are matched as whole numbers, never as loose text. A real Gemini
+# quota error carries "'retryDelay': '40346s'", and a plain substring search for
+# "403" finds it there and then refuses to fail over from a genuine 429.
+_CAPACITY_STATUS_PATTERN = re.compile(
+    r"\b(?:" + "|".join(str(code) for code in sorted(_RETRYABLE_STATUS)) + r")\b"
+)
+_CONFIGURATION_STATUS_PATTERN = re.compile(r"\b(?:400|401|403|404|405|422)\b")
+
 _CAPACITY_MARKERS = (
-    "429",
-    "503",
     "resource_exhausted",
     "quota",
     "rate limit",
@@ -51,8 +58,6 @@ _CAPACITY_MARKERS = (
 
 # Wording that means the target is misconfigured, so switching will not help.
 _CONFIGURATION_MARKERS = (
-    "401",
-    "403",
     "invalid_api_key",
     "invalid api key",
     "incorrect api key",
@@ -88,10 +93,16 @@ def is_capacity_error(exc: Exception) -> bool:
     if isinstance(exc, APIStatusError) and exc.status_code in _RETRYABLE_STATUS:
         return True
     message = str(exc).lower()
-    if not any(marker in message for marker in _CAPACITY_MARKERS):
+    looks_full = _CAPACITY_STATUS_PATTERN.search(message) or any(
+        marker in message for marker in _CAPACITY_MARKERS
+    )
+    if not looks_full:
         return False
     # "model is not found" and friends are configuration mistakes, not capacity.
-    return not any(marker in message for marker in _CONFIGURATION_MARKERS)
+    misconfigured = _CONFIGURATION_STATUS_PATTERN.search(message) or any(
+        marker in message for marker in _CONFIGURATION_MARKERS
+    )
+    return not misconfigured
 
 
 class OpenAIChatBackend:
