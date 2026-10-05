@@ -136,8 +136,9 @@ cross-module reach, that is usually a sign a new module is warranted.
 **Resolution rules are conservative by default.** When two options are available, the
 one that avoids presenting a wrong link as verified wins, even at the cost of leaving a
 reference unresolved. A user can look up an unresolved reference; they cannot easily
-undo a confident wrong link. Related constants: `MATCH_THRESHOLD`, `VENUE_CONFLICT_*`,
-`BOOK_MATCH_THRESHOLD`.
+undo a confident wrong link. The constants that encode this are
+`DEFAULT_MATCH_THRESHOLD` in `resolve.py` and `BOOK_MATCH_THRESHOLD` in `books.py`,
+each with a deliberately forgiving second value beside it for the guess pass.
 
 **Errors name the fix.** An exception message should tell the user what to change,
 since every message here surfaces directly to the terminal.
