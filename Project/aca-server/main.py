@@ -1,7 +1,7 @@
 from fastapi import FastAPI, UploadFile
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import FastAPI, UploadFile, File
+from fastapi import FastAPI, UploadFile, Query, File
 from functions import get_results
 
 # Setup
@@ -27,7 +27,7 @@ async def upload_file(files: list[UploadFile] = File(...)):
     return {"filenames": [file.filename for file in files]}
 
 @app.get(SIG + "/check-status")
-def check_status(filenames: list[str]):
+def check_status(filenames: list[str] = Query(...)):
     result = get_results(filenames)
     return result
 
