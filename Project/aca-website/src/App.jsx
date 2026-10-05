@@ -51,7 +51,7 @@ function UploadFile({ onFiles }) {
   );
 
 
-  // Handel the files and sends them to App()
+  // Handle the files and sends them to App()
   const handleChange = useCallback(
     (e) => {
       if (e.target.files.length) onFiles(Array.from(e.target.files));
@@ -61,10 +61,10 @@ function UploadFile({ onFiles }) {
   );
 
 
-   // Drag and droping square
+  // Drag and droping square
   return (
     <div
-    // Draging the file
+      // Draging the file
       className={`upload-zone${isDragging ? ' upload-zone--active' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
@@ -72,10 +72,10 @@ function UploadFile({ onFiles }) {
       }}
       onDragLeave={() => setIsDragging(false)}
       onDrop={handleDrop}
-    // Clicking the file
+      // Clicking the file
       onClick={() => inputRef.current?.click()}
-    
-      // Upload square
+
+    // Upload square
     >
       <p className="upload-zone__label">Drop PDF or klick to upload</p>
       <input
@@ -91,7 +91,7 @@ function UploadFile({ onFiles }) {
   );
 }
 
-// Gets PDF files and Shows them
+// Gets PDF files and shows them
 function FileItem({ file }) {
   return (
     <li className="file-item">
@@ -105,32 +105,33 @@ function FileItem({ file }) {
 
 // Saves files in a list
 export default function App() {
-  const [files, setFiles] = useState([]); // files contains all the files such as thoer id, name and status
+  const [files, setFiles] = useState([]); // files contain all the files such as their id, name and status
 
-    const handleFiles = useCallback((newFiles) => {
+  const handleFiles = useCallback((newFiles) => {
 
-      // Check so you can't upload the same file twice
-        const uniqueFiles = newFiles.filter(
+    // Check so you can't upload the same file twice
+    const uniqueFiles = newFiles.filter(
       (newFile) => !files.some((file) => file.name === newFile.name)
     );
 
     if (!uniqueFiles.length) return;
 
 
-    const entries = uniqueFiles.map((f) => ({ 
-    id: crypto.randomUUID(), 
-    name: f.name, 
-    status: 'loading' }));
+    const entries = uniqueFiles.map((f) => ({
+      id: crypto.randomUUID(),
+      name: f.name,
+      status: 'loading'
+    }));
     setFiles((prev) => [...entries, ...prev]);
 
-    const entryIds = new Set(entries.map((e) => e.id)); // Gives each file an ID so file statis can be changed later
+    const entryIds = new Set(entries.map((e) => e.id)); // Gives each file an ID so file status can be changed later
 
     sendData()
-    // Go through all files, If it's the one last uploaded, change the status, otherwise ignore it
+      // Go through all files, if it's the one last uploaded, change the status, otherwise ignore it
       .then(() => {
         setFiles((prev) => prev.map((f) => (entryIds.has(f.id) ? { ...f, status: 'uploaded' } : f)));
       })
-    // If uppload failed, Check the one last uploaded, change the status, otherwise ignore it
+      // If uppload failed, check the one last uploaded, change the status, otherwise ignore it
       .catch(() => {
         setFiles((prev) => prev.map((f) => (entryIds.has(f.id) ? { ...f, status: 'error' } : f)));
       });
