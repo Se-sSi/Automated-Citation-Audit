@@ -1,7 +1,4 @@
 import { useState, useCallback, useRef } from 'react';
-// useSate - Saves information between renders
-// useCallback - Saves functions between renders so it dosen't recreate a function each render
-// useRef - Saves values between renders, direct use of HTML elements
 import './App.css';
 
 // Sends data to backend
@@ -55,7 +52,6 @@ function UploadFile({ onFiles }) {
   const handleChange = useCallback(
     (e) => {
       if (e.target.files.length) onFiles(Array.from(e.target.files));
-      //e.target.value = ''; // NOTE: (Might need to be checked). Right know same PDF file can be uploaded more then one time
     },
     [onFiles]
   );
@@ -65,7 +61,7 @@ function UploadFile({ onFiles }) {
   return (
     <div
       // Draging the file
-      className={`upload-zone${isDragging ? ' upload-zone--active' : ''}`}
+      className={`upload-zone${isDragging ? ' upload-zone-active' : ''}`}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragging(true);
@@ -77,7 +73,7 @@ function UploadFile({ onFiles }) {
 
     // Upload square
     >
-      <p className="upload-zone__label">Drop PDF or klick to upload</p>
+      <p className="upload-zone-label">Drop PDF or klick to upload</p>
       <input
         id="myfile"
         ref={inputRef}
@@ -95,8 +91,8 @@ function UploadFile({ onFiles }) {
 function FileItem({ file }) {
   return (
     <li className="file-item">
-      <span className="file-item__name">{file.name}</span>
-      <span className={`file-item__badge file-item__badge--${file.status}`}>
+      <span className="file-item-name">{file.name}</span>
+      <span className={`file-item-badge file-item-badge${file.status}`}>
         {STATUS_LABELS[file.status]}
       </span>
     </li>
@@ -141,7 +137,7 @@ export default function App() {
   // Render App to the screen
   return (
     <div className="app">
-      <h1 className="app__title">Audit Citation</h1>
+      <h1 className="app-title">Audit Citation</h1>
       <UploadFile onFiles={handleFiles} />
       {files.length > 0 && (
         <ul className="file-list">
