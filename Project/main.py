@@ -22,13 +22,13 @@ for _stream in (sys.stdout, sys.stderr):
         _reconfigure(encoding="utf-8", errors="replace")
 
 # The PDF to audit, as a path relative to the folder you run this from.
-PDF_FILE = "example-manuscript-1.pdf"
+PDF_FILE = "Example material\Example papers\example-manuscript-1.pdf"
 
 # Where to write the report, also relative to the folder you run this from.
 # Leave it empty to use [output] path in config.toml, which itself falls back to
 # writing the report next to the PDF. Missing folders are created for you. The
 # name is used exactly as written, so include the .txt extension.
-OUTPUT_FILE = ""
+OUTPUT_FILE = "Example material\Example papers output\output.txt"
 
 # Extra detail while the audit runs: the model priority order from config.toml,
 # which model answered each chunk, and every model switch with the reason for it.
