@@ -9,13 +9,19 @@ from pathlib import Path
 from typing import Any
 
 from . import config
+from .books import OpenLibraryResolver
 from .config import ModelTarget, Settings
 from .errors import ModelRequestError, OutputError
 from .model_router import ModelRouter
-from .models import CitationList, RawCitation, ResolvedCitation
+from .models import CitationList, RawCitation, Resolution, ResolvedCitation
 from .pdf_text import chunk_pages, estimate_tokens, extract_pages, render_pages
 from .report import render_report
-from .resolve import CrossrefResolver, citation_key
+from .resolve import (
+    CrossrefResolver,
+    citation_key,
+    looks_like_book,
+    normalize_text,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +114,76 @@ def merge_citations(groups: list[list[RawCitation]]) -> list[RawCitation]:
 def default_output_path(pdf_path: str | Path) -> Path:
     path = Path(pdf_path).expanduser()
     return path.with_name(f"{path.stem}_citations.txt")
+
+
+def _resolve_one(
+    citation: RawCitation,
+    link_resolver: CrossrefResolver,
+    book_resolver: OpenLibraryResolver | None,
+) -> Resolution:
+    """Resolve one citation, trying the right source first.
+
+    Books go to OpenLibrary before Crossref. A Crossref search for a book title
+    returns journal articles and chapters about the book, and those match on title
+    and year closely enough to look like a verified hit, so asking Crossref first
+    produces confidently wrong links for exactly the references that need the most
+    care.
+    """
+    if book_resolver is not None and looks_like_book(citation):
+        resolution = book_resolver.resolve(citation)
+        if resolution.linked:
+            return resolution
+        # The catalogue had nothing usable. A book chapter or an edition with its own
+        # DOI can still be the right record, so Crossref gets a turn, but only a
+        # confident one. Its forgiving second pass will always return *something* for
+        # a book title, and that something is usually an article about the book:
+        # "Extreme Programming Explained" came back as a Springer lecture-notes
+        # chapter, which a reader would have no reason to doubt.
+        article = link_resolver.resolve(citation)
+        if article.linked and "relaxed" not in article.resolved_via:
+            return article
+        return resolution
+
+    return link_resolver.resolve(citation)
+
+
+def _flag_shared_dois(resolved: list[ResolvedCitation]) -> None:
+    """Catch two different references that resolved to the same DOI.
+
+    Only one of them can be right. This happens when a reference list cites both a
+    conference paper and a journal version of the same work: the titles differ by a
+    word, so the weaker match takes the stronger match's DOI and is reported at
+    full confidence. The lower-scoring one is marked as a guess and told which
+    reference it collided with, so a wrong link is never presented as verified.
+    """
+    by_doi: dict[str, list[ResolvedCitation]] = {}
+    for item in resolved:
+        doi = item.resolution.doi
+        if doi and not item.resolution.is_guess:
+            by_doi.setdefault(doi, []).append(item)
+
+    for doi, group in by_doi.items():
+        if len(group) < 2:
+            continue
+        # A reference list that lists the same work twice is legitimate. Titles are
+        # compared exactly rather than by similarity on purpose: a journal paper and
+        # its conference version differ by a single word, and that is exactly the
+        # pair that must be caught. Erring towards flagging is the safe direction,
+        # since the alternative is a wrong link presented as verified.
+        same_work = len({normalize_text(item.raw.title) for item in group}) == 1
+        if same_work:
+            continue
+        keeper = max(group, key=lambda item: item.resolution.confidence)
+        for item in group:
+            if item is keeper:
+                continue
+            item.resolution.is_guess = True
+            item.resolution.note = (
+                f"Another reference in this document, [{keeper.label}], also resolves to "
+                f"DOI {doi}. Two different works cannot share one DOI, so this link is "
+                "probably the wrong one and is shown as a guess. Check the title, "
+                "authors and year before relying on it."
+            )
 
 
 def audit_pdf(
@@ -210,18 +286,21 @@ def audit_pdf(
         openalex_api_key=cfg.openalex_key,
         threshold=cfg.match_threshold,
     )
+    book_resolver = OpenLibraryResolver() if cfg.books_enabled else None
 
     resolved: list[ResolvedCitation] = []
     for position, citation in enumerate(citations, start=1):
         log(f"  resolving {position}/{len(citations)}: {_brief(citation)}")
         try:
-            resolution = link_resolver.resolve(citation)
+            resolution = _resolve_one(citation, link_resolver, book_resolver)
         except Exception as exc:
             logger.warning("Resolution failed for %r: %s", citation.title, exc)
             resolution = _failed_resolution(str(exc))
         resolved.append(
             ResolvedCitation(index=position, raw=citation, resolution=resolution)
         )
+
+    _flag_shared_dois(resolved)
 
     if router.switched:
         log(f"Note: the model changed during this run ({len(router.switches)} switch(es)).")
