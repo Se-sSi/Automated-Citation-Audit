@@ -142,31 +142,6 @@ def render_report(
     lines.append("Match column: yes = verified, GUESS = best effort, NO = not found.")
     lines.append("")
 
-    if guessed:
-        lines.append(f"GUESSED MATCHES ({len(guessed)})")
-        lines.append(RULE)
-        lines.append(
-            "These were matched by a deliberately forgiving second pass, because the"
-        )
-        lines.append(
-            "strict pass rejected them. Each one is our best guess at the paper the"
-        )
-        lines.append(
-            "author meant, NOT a confirmed match. Verify the title, authors and year"
-        )
-        lines.append("yourself before you rely on the link.")
-        lines.append("")
-        for item in guessed:
-            resolution = item.resolution
-            title = _clean(item.raw.title) or "(untitled)"
-            lines.append(f"[{item.index}] {title}")
-            lines.append(_line("", f"guessed DOI: {resolution.doi or '(none)'}"))
-            if resolution.doi_url:
-                lines.append(_line("", f"link: {resolution.doi_url}"))
-            lines.append(_line("", f"confidence: {resolution.confidence:.2f}"))
-            lines.append(_line("", f"why: {resolution.note}"))
-            lines.append("")
-
     lines.append(f"RESOLVED REFERENCES ({len(verified)})")
     lines.append(RULE)
     if not verified:
@@ -203,6 +178,31 @@ def render_report(
         if _clean(raw.raw_reference_text):
             lines.append(_line("As printed:", _clean(raw.raw_reference_text)))
         lines.append("")
+
+    if guessed:
+        lines.append(f"GUESSED MATCHES ({len(guessed)})")
+        lines.append(RULE)
+        lines.append(
+            "These were matched by a deliberately forgiving second pass, because the"
+        )
+        lines.append(
+            "strict pass rejected them. Each one is our best guess at the paper the"
+        )
+        lines.append(
+            "author meant, NOT a confirmed match. Verify the title, authors and year"
+        )
+        lines.append("yourself before you rely on the link.")
+        lines.append("")
+        for item in guessed:
+            resolution = item.resolution
+            title = _clean(item.raw.title) or "(untitled)"
+            lines.append(f"[{item.index}] {title}")
+            lines.append(_line("", f"guessed DOI: {resolution.doi or '(none)'}"))
+            if resolution.doi_url:
+                lines.append(_line("", f"link: {resolution.doi_url}"))
+            lines.append(_line("", f"confidence: {resolution.confidence:.2f}"))
+            lines.append(_line("", f"why: {resolution.note}"))
+            lines.append("")
 
     lines.append(f"UNRESOLVED REFERENCES ({len(unresolved)})")
     lines.append(RULE)
