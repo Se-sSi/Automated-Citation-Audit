@@ -28,7 +28,7 @@
 #     error, because that is always a mistake.
 #   * Keys for local tools are not really secrets, but Ollama still wants
 #     something, so any non-empty text works.
-#   * Order of blocks and order inside models = are both priority order.
+#   * Order of blocks and the order inside models are both priority order.
 #   * Groq is OpenAI-compatible: base_url = "https://api.groq.com/openai/v1".
 #   * Ollama runs locally: base_url = "http://localhost:11434/v1", start it with
 #     "ollama serve" and pull a model with "ollama pull llama3.1" first.
@@ -44,30 +44,46 @@ key = ""
 models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 
 # [[providers]]
-# # Groq, free tier. Key: https://console.groq.com/keys
-# # Leave key = "" to keep this block here without using it.
+# Groq, free tier. Key: https://console.groq.com/keys
 # name = "groq"
 # base_url = "https://api.groq.com/openai/v1"
 # key = ""
 # models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
 
 # [[providers]]
-# # Ollama on this computer. No account, no key, no cost.
-# # Start it with: ollama serve
-# # Then fetch a model once: ollama pull llama3.1
-# # A local model never rate limits, which makes it a good last resort.
+# Ollama on this computer. No account, no key, no cost.
+# Start it with: ollama serve
+# Then fetch a model once: ollama pull llama3.1
+# A local model never rate limits, which makes it a good last resort.
 # name = "ollama"
 # base_url = "http://localhost:11434/v1"
 # key = "ollama"
 # models = ["llama3.1", "qwen2.5:7b"]
 
 # [[providers]]
-# # OpenAI, paid. Key: https://platform.openai.com/api-keys
-# # Any OpenAI-compatible service works the same way: paste its base_url.
+# OpenAI, paid. Key: https://platform.openai.com/api-keys
+# Any OpenAI-compatible service works the same way: paste its base_url.
 # name = "openai"
 # base_url = "https://api.openai.com/v1"
 # key = ""
 # models = ["gpt-4o-mini"]
+
+# ---------------------------------------------------------------------------
+# WHERE THE REPORT GOES
+# ---------------------------------------------------------------------------
+# Leave path empty to write the report next to the PDF, named after it:
+# example-manuscript-1.pdf becomes example-manuscript-1_citations.txt.
+#
+# Set path to send it somewhere else instead. Relative paths are resolved from
+# the folder you run python from, and any missing folders are created for you.
+#
+#     path = "reports/thesis_citations.txt"
+#     path = "C:/Users/you/Documents/thesis report.txt"
+#
+# main.py has an OUTPUT_FILE setting that overrides this when it is not empty.
+
+[output]
+path = ""
 
 [prompt]
 # Sent as the system message. Tells the model how to answer.
