@@ -26,9 +26,9 @@ POLITE_POOL_INTERVAL = 0.34
 MAX_BACKOFF_SECONDS = 30.0
 USER_AGENT = "AutomatedCitationAudit/1.0 (student project)"
 
-# How many candidates to ask Crossref for. Three was too few: when a venue string
-# competes with the title in the query, the right record often sits below the first
-# few rows, so the strict pass never saw it.
+# How many candidates to ask Crossref for. A small row count is not enough: when a
+# venue string competes with the title in the query, the right record often sits
+# below the first few rows, so a strict pass over a short list never sees it.
 CROSSREF_MAX_CANDIDATES = 10
 
 # Second pass, used only when the strict pass finds nothing good enough. Reference
@@ -82,9 +82,9 @@ AMBIGUITY_DELTA = 0.02
 # A candidate published somewhere the reference list never mentions is evidence
 # against it. Two references by the same team, one year apart, share their title's
 # main clause and their author list, and title similarity actually ranks the wrong
-# one of the pair higher. The venue is what tells them apart: "Empirical Software
-# Engineering" against a record in "Journal of Software: Evolution and Process"
-# shares only the word "software".
+# one of the pair higher. The venue is what tells them apart: a citation printing
+# "Empirical Software Engineering" against a record in "Journal of Software:
+# Evolution and Process" shares only the word "software".
 #
 # So a low overlap between the printed venue and the record's own container-title
 # demotes a match to a guess. It never discards the candidate, because the venue
@@ -487,11 +487,10 @@ class CrossrefResolver:
     def _candidates(self, citation: RawCitation, *, relaxed: bool = False) -> list[dict[str, Any]]:
         """Ask Crossref for records that might be the cited work.
 
-        The title leads the query. A venue such as "Proceedings of the 55th ACM
-        Technical Symposium on Computer Science Education (SIGCSE 2024)" is a long
-        string of its own, and letting it into the query alongside the title
-        pushed the correct record out of the results entirely on several
-        references. It is added only when the title is too short to search on.
+        The title leads the query. A conference venue is a long string of its own,
+        so letting it into the query alongside the title pushes the correct record
+        out of the results entirely. It is added only when the title is too short to
+        search on.
         """
         parts = [citation.title, " ".join(citation.authors[:3])]
         if len(normalize_text(citation.title)) < 25:

@@ -77,13 +77,14 @@ def _read_ligature_maps(path: Path) -> dict[str, dict[int, str]]:
 
     A Type1 font often draws "fi" and "fl" as single glyphs and gives them their own
     character codes through an encoding /Differences array. An extractor that decodes
-    those codes with the font's base encoding, MacRoman here, produces punctuation
-    instead: this document comes out with "bene!ts" and "re#exive".
+    those codes with the font's base encoding, MacRoman for many academic PDFs,
+    produces punctuation instead: ligatures come out as "bene!ts" and "re#exive".
 
     The meaning of a code is per font, not fixed, which is why no substitution table
-    can be applied to the extracted text afterwards. Here code 33 is "fi" in the
-    roman face and "ff" in the italic one, so "bene!ts" and "a!ect" are both correct
-    as extracted. Reading each font's own array gives the right answer for both.
+    can be applied to the extracted text afterwards. Code 33 may be "fi" in one
+    typeface and "ff" in the italic of the same document, so "bene!ts" and "a!ect"
+    are both correct as extracted. Reading each font's own array gives the right
+    answer for both.
     """
     import pymupdf
 
@@ -104,8 +105,8 @@ def _read_ligature_maps(path: Path) -> dict[str, dict[int, str]]:
             if match is None:
                 continue
             base = _BASEFONT_PATTERN.search(obj)
-            # xref objects carry a subset prefix such as "AAAAAE+"; the name a span
-            # reports does not, so the unprefixed name is the one worth keying on.
+            # xref objects carry a subset prefix such as "AAAAAE+", which a span's
+            # reported font name does not, so the unprefixed name is what to key on.
             name = base.group(1).split("+")[-1] if base else ""
             found: dict[int, str] = {}
             code = 0
@@ -197,15 +198,15 @@ def _repair_tokens(
                 # More than one reading is a real word, so keep the shortest, which is
                 # the ligature reading, rather than inventing a third possibility.
                 run = min(known, key=len)
-        # `out` holds exactly text[:index], and the word's leading letters were copied
-        # out one at a time on the way here. Trim them off by position, or the word is
-        # written twice: "bene!ts" would come out as "benebenefits".
+        # `out` holds exactly text[:index], so the word's leading letters were already
+        # copied out one character at a time on the way here. Trim them off by
+        # position, or the word is emitted twice: "bene!ts" becomes "benebenefits".
         out = ["".join(out)[:start]]
-        # A word with two damaged codes is left as extracted: guessing twice over is
+        # A word with two damaged codes is left as extracted. Guessing twice over is
         # worse than leaving one word wrong, and no such word occurs in practice.
         out.append(run)
-        # A repaired word is longer than it was, so advance by where the input's word
-        # ended rather than by the length of what was just written.
+        # Advance by where the input's word ended rather than by the length of what was
+        # just written, since a repaired word is longer than the one it replaces.
         index = end + 1
     return "".join(out)
 
@@ -250,7 +251,7 @@ def _repair_page_ligatures(path: Path, pages: list[Page]) -> list[Page]:
     Repairing the converted text rather than replacing it keeps the headings, tables
     and emphasis the converter produced. Only a code that sits between two letters is
     touched, so real punctuation is left alone: "#" opening a heading and "|" holding
-    a table together are not ligatures.
+    a table together are not ligatures, because neither has a letter beside it.
     """
     import pymupdf
 

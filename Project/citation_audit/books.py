@@ -95,12 +95,12 @@ def score_book(citation: RawCitation, doc: dict[str, Any]) -> tuple[float, list[
 
 
 def main_title(title: str) -> str:
-    """Drop a trailing subtitle, leaving "Extreme Programming Explained".
+    """Drop a trailing subtitle, leaving only the main title.
 
     OpenLibrary matches the title field as a phrase, so a record whose own title has
-    no subtitle is not found when the reference list supplies one. A search for
-    "Extreme Programming Explained: Embrace Change" returns nothing at all, while the
-    same book is the first hit for "Extreme Programming Explained".
+    no subtitle is not found when the reference list supplies one. The full title
+    with its subtitle can return nothing at all, while the main title alone is a
+    reliable search.
     """
     for separator in (":", " - ", "\u2013 "):
         head, found, _tail = title.partition(separator)

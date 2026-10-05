@@ -136,9 +136,9 @@ def _resolve_one(
         # The catalogue had nothing usable. A book chapter or an edition with its own
         # DOI can still be the right record, so Crossref gets a turn, but only a
         # confident one. Its forgiving second pass will always return *something* for
-        # a book title, and that something is usually an article about the book:
-        # "Extreme Programming Explained" came back as a Springer lecture-notes
-        # chapter, which a reader would have no reason to doubt.
+        # a book title, and that something is usually an article about the book or a
+        # lecture-notes chapter covering it, which a reader would have no reason to
+        # doubt.
         article = link_resolver.resolve(citation)
         if article.linked and "relaxed" not in article.resolved_via:
             return article
