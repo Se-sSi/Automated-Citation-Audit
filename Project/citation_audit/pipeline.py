@@ -125,9 +125,9 @@ def _resolve_one(
 
     Books go to OpenLibrary before Crossref. A Crossref search for a book title
     returns journal articles and chapters about the book, and those match on title
-    and year closely enough to look like a verified hit, so asking Crossref first
-    produces confidently wrong links for exactly the references that need the most
-    care.
+    and year closely enough to look like a verified hit. Asking Crossref first
+    therefore produces confidently wrong links for exactly the references that need
+    the most care.
     """
     if book_resolver is not None and looks_like_book(citation):
         resolution = book_resolver.resolve(citation)
@@ -137,8 +137,7 @@ def _resolve_one(
         # DOI can still be the right record, so Crossref gets a turn, but only a
         # confident one. Its forgiving second pass will always return *something* for
         # a book title, and that something is usually an article about the book or a
-        # lecture-notes chapter covering it, which a reader would have no reason to
-        # doubt.
+        # lecture-notes chapter covering it, which a reader has no reason to doubt.
         article = link_resolver.resolve(citation)
         if article.linked and "relaxed" not in article.resolved_via:
             return article
@@ -165,11 +164,11 @@ def _flag_shared_dois(resolved: list[ResolvedCitation]) -> None:
     for doi, group in by_doi.items():
         if len(group) < 2:
             continue
-        # A reference list that lists the same work twice is legitimate. Titles are
-        # compared exactly rather than by similarity on purpose: a journal paper and
-        # its conference version differ by a single word, and that is exactly the
-        # pair that must be caught. Erring towards flagging is the safe direction,
-        # since the alternative is a wrong link presented as verified.
+        # A reference list that lists the same work twice is legitimate, so titles are
+        # compared exactly rather than by similarity. A journal paper and its
+        # conference version differ by a single word, and that is exactly the pair
+        # that must be caught, so erring towards flagging is the safe direction: the
+        # alternative is a wrong link presented as verified.
         same_work = len({normalize_text(item.raw.title) for item in group}) == 1
         if same_work:
             continue
@@ -201,16 +200,17 @@ def audit_pdf(
 ) -> Path:
     """Extract citations from a PDF, resolve their links, and write a text report.
 
-    Everything not passed in comes from config.toml.
+    Settings not passed in are read from config.toml.
 
     Args:
         pdf_path: Relative or absolute path to the PDF to audit.
         prompt: Instruction sent to the model with the document text. Defaults to
             [prompt] task in config.toml.
         api_key: Model provider key. Defaults to [model] key in config.toml.
-        settings: Pre-loaded configuration. Normally left alone.
-        model: Model identifier. Overrides the configured model order, so the whole
-            list becomes this single model.
+        settings: Pre-loaded configuration, for callers that want to reuse one parsed
+            config across several calls. Normally left unset.
+        model: Model identifier. Replaces the configured model order entirely, so only
+            this single model is used.
         base_url: Override for the provider's OpenAI-compatible endpoint.
         output_path: Where to write the report. Defaults to [output] path in
             config.toml, and failing that to the PDF's own directory.

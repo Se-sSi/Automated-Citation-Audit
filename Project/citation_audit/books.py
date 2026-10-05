@@ -181,8 +181,8 @@ class OpenLibraryResolver:
         return resolution
 
     def _resolve_uncached(self, citation: RawCitation) -> Resolution:
-        # An ISBN printed in the entry is the strongest signal a book reference
-        # gives us, so it wins outright over anything inferred from the title.
+        # An ISBN printed in the entry is the strongest signal a book reference gives,
+        # so it wins outright over any ISBN inferred from a catalogue record.
         printed_isbn = normalize_isbn(citation.raw_reference_text)
 
         ranked: list[tuple[float, list[str], dict[str, Any]]] = []
@@ -206,8 +206,9 @@ class OpenLibraryResolver:
                         "reliable to link to."
                     ),
                 )
-            # OpenLibrary's /isbn/ page resolves to the right edition and offers
-            # lending, which a bare title search result cannot.
+            # Link through OpenLibrary's /isbn/ page rather than a title search
+            # result: it resolves to the specific edition and offers lending, which
+            # a search result page does not.
             landing = f"https://openlibrary.org/isbn/{isbn}"
             return Resolution(
                 isbn=isbn,

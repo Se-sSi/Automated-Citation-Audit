@@ -57,8 +57,9 @@ class RawCitation(BaseModel):
 
         The model copies the number as it appears in the PDF, so brackets and
         trailing punctuation are decoration around the number rather than part of
-        it. Both ends are stripped until only the number is left. Anything longer
-        than a label is a sentence that was misread as a number.
+        it. Both ends are stripped until only the number is left. A value too long
+        to be a label is a sentence that was misread as a number, so it is dropped
+        and the positional fallback is used instead.
         """
         text = (value or "").strip()
         while text and text[0] in _NUMBER_DECORATION:
@@ -110,8 +111,8 @@ class ResolvedCitation(BaseModel):
     def label(self) -> str:
         """How the reference is numbered in the report.
 
-        The number printed in the PDF, so a reader can find the entry in the
-        reference list. Position in our own output is only a fallback, for
-        references the model could not read a number for.
+        Use the number printed in the PDF, so a reader can find the entry in the
+        document's own reference list. Position in the report is a fallback for
+        references with no readable printed number.
         """
         return self.raw.reference_number or str(self.index)

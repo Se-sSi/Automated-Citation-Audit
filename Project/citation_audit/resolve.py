@@ -295,9 +295,10 @@ def venue_conflict(citation_venue: str, candidate_venue: str) -> bool:
     found = _venue_tokens(candidate_venue)
     if len(wanted) < VENUE_MIN_TOKENS or len(found) < VENUE_MIN_TOKENS:
         return False
-    # An abbreviated venue cannot be compared honestly. "J. Softw. Evol. Proc."
-    # shares no whole word with "Journal of Software: Evolution and Process", so it
-    # would read as a conflict and quietly downgrade a correct match.
+    # An abbreviated venue cannot be compared honestly. A citation printing "J. Softw.
+    # Evol. Proc." shares no whole word with the record's "Journal of Software:
+    # Evolution and Process", so it would read as a conflict and quietly downgrade a
+    # correct match.
     if all(len(token) <= ABBREVIATED_TOKEN_MAX for token in wanted):
         return False
     containment = len(wanted & found) / len(wanted)
@@ -649,8 +650,9 @@ class CrossrefResolver:
         )
 
         # A record from the wrong venue is not the cited work, however well its title
-        # and authors line up. The link is kept because this is still the closest
-        # record available, but it is demoted to a guess and the mismatch is named.
+        # and authors line up. Keep the link, since this is still the closest record
+        # available, but demote it to a guess and name the mismatch so the weakened
+        # claim is visible rather than silent.
         record_venue = _first(best_item.get("container-title"))
         if citation.venue and venue_conflict(citation.venue, record_venue):
             resolution.confidence = round(best_score * VENUE_CONFLICT_DISCOUNT, 4)

@@ -13,26 +13,26 @@ import sys
 
 from citation_audit import CitationAuditError, audit_pdf
 
-# Windows consoles default to a legacy encoding, which turns accented author names
-# and paper titles into mojibake while the audit runs. The report file is always
-# written as UTF-8 regardless.
+# Windows consoles default to a legacy encoding, which renders accented author names
+# and paper titles as mojibake while the audit runs. The report file is always written
+# as UTF-8 regardless of this.
 for _stream in (sys.stdout, sys.stderr):
     _reconfigure = getattr(_stream, "reconfigure", None)
     if _reconfigure is not None:
         _reconfigure(encoding="utf-8", errors="replace")
 
-# The PDF to audit, as a path relative to the folder you run this from.
+# The PDF to audit, as a path relative to the folder this is run from.
 PDF_FILE = "Example material\Example papers\example-manuscript-1.pdf"
 
-# Where to write the report, also relative to the folder you run this from.
-# Leave it empty to use [output] path in config.toml, which itself falls back to
-# writing the report next to the PDF. Missing folders are created for you. The
-# name is used exactly as written, so include the .txt extension.
+# Where to write the report, also relative to the folder this is run from.
+# Leave empty to fall back to [output] path in config.toml, which itself falls back
+# to writing the report next to the PDF. Missing folders are created automatically.
+# The name is used exactly as written, so include the .txt extension.
 OUTPUT_FILE = "Example material\Example papers output\output.txt"
 
-# Extra detail while the audit runs: the model priority order from config.toml,
-# which model answered each chunk, and every model switch with the reason for it.
-# The report itself always records any switch, so this only affects the console.
+# Print extra detail while the audit runs: the model priority order from config.toml,
+# which model answered each chunk, and every model switch with its reason. The report
+# always records any switch, so this affects the console output only.
 DEBUG = True
 
 

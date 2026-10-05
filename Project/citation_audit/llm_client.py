@@ -35,9 +35,11 @@ _JSON_MODE_MARKERS = (
 # HTTP statuses that mean "try someone else": rate limited or temporarily overloaded.
 _RETRYABLE_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504})
 
-# Status codes are matched as whole numbers, never as loose text. A real Gemini
-# quota error carries "'retryDelay': '40346s'", and a plain substring search for
-# "403" finds it there and then refuses to fail over from a genuine 429.
+# Status codes are matched as whole numbers, never as loose text, because a provider
+# error body can contain an unrelated number that looks like one. A quota error
+# carrying a retry delay such as "'retryDelay': '40346s'" is otherwise read as a 403,
+# which classifies it as a configuration fault and refuses to fail over from a
+# genuine 429.
 _CAPACITY_STATUS_PATTERN = re.compile(
     r"\b(?:" + "|".join(str(code) for code in sorted(_RETRYABLE_STATUS)) + r")\b"
 )
@@ -56,7 +58,7 @@ _CAPACITY_MARKERS = (
     "timeout",
 )
 
-# Wording that means the target is misconfigured, so switching will not help.
+# Wording that means the target is misconfigured, so switching models cannot help.
 _CONFIGURATION_MARKERS = (
     "invalid_api_key",
     "invalid api key",
@@ -109,7 +111,7 @@ class OpenAIChatBackend:
     """Chat backend built on the OpenAI SDK.
 
     Works with OpenAI itself and with any OpenAI-compatible endpoint reached through
-    `base_url`, which is how Google's Gemini models are used.
+    `base_url`, which is how Google Gemini models are reached.
     """
 
     def __init__(
@@ -170,9 +172,9 @@ class OpenAIChatBackend:
         except BadRequestError as exc:
             if _looks_like_schema_rejection(exc):
                 raise _SchemaUnsupported(str(exc)) from exc
-            # Lead with what the provider actually said. Guessing at the cause
-            # first misleads: an invalid key also arrives as a 400, and the
-            # useful wording is in the detail.
+            # Lead with what the provider actually said rather than guessing at the
+            # cause, because an invalid key also arrives as a 400 and the specific
+            # wording in the detail is what identifies which one it was.
             raise ModelRequestError(
                 f"The provider rejected the request (HTTP 400): {exc}. "
                 f"Check that model '{self._model}' is correct and that the key is "

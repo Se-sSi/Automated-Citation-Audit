@@ -2,8 +2,9 @@
 
 config.toml lists providers and models in the order they should be used. This module
 walks that list. When a model reports that it is rate limited, out of quota or
-temporarily overloaded, the next model is tried, then the next provider, and so on.
-Every switch is recorded so the run can explain itself afterwards.
+unavailable, the next model is tried, then the next provider, and so on. Every switch
+is recorded, so a run that fell back to a different model can be told apart from one
+that did not.
 """
 
 from __future__ import annotations
@@ -26,7 +27,8 @@ T = TypeVar("T", bound=BaseModel)
 # Keeps the explanation readable when a provider returns a wall of text.
 _MAX_REASON_CHARS = 160
 
-# Providers bury the useful sentence inside a JSON error blob. This finds it.
+# Providers bury the useful sentence inside a JSON error blob, so extract it rather
+# than echoing the whole body into the report.
 _MESSAGE_PATTERN = re.compile(r"""['"]message['"]:\s*['"](.+?)['"]""")
 
 
