@@ -39,8 +39,11 @@ Get a free Gemini key at <https://aistudio.google.com/apikey>.
 Open `main.py` and point `PDF_FILE` at the document you want:
 
 ```python
-PDF_FILE = Path(__file__).parent / "example-manuscript-1.pdf"
+PDF_FILE = "thesis.pdf"
 ```
+
+The path is relative to the folder you run from, so `PDF_FILE = "thesis.pdf"`
+means the PDF in that folder. Put the path in if it lives somewhere else.
 
 Then run it:
 

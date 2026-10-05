@@ -9,3 +9,6 @@ config.toml
 .pytest_cache/
 .ruff_cache/
 *_citations.txt
+
+# The example PDF and any reports made from it. Yours to keep local.
+Example material/
