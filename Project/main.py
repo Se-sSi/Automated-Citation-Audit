@@ -1,64 +1,40 @@
-"""Read a PDF, list the works it cites, and write verified links for each one.
+"""Audit the citations in one PDF.
 
-    python main.py papers/thesis.pdf
+Change PDF_FILE to the document you want to check, then run:
 
-Settings and the API key come from config.toml, next to this file. The report is
-written next to the PDF as <name>_citations.txt.
+    python main.py
 
-To use it as a library instead:
-
-    from citation_audit import audit_pdf
-
-    report = audit_pdf("papers/thesis.pdf")
+Everything else comes from config.toml.
 """
 
 from __future__ import annotations
 
-import argparse
 import sys
+from pathlib import Path
 
-from citation_audit import CitationAuditError, audit_pdf, config
+from citation_audit import CitationAuditError, audit_pdf
+
+# Windows consoles default to a legacy encoding, which turns accented author names
+# and paper titles into mojibake while the audit runs. The report file is always
+# written as UTF-8 regardless.
+for _stream in (sys.stdout, sys.stderr):
+    _reconfigure = getattr(_stream, "reconfigure", None)
+    if _reconfigure is not None:
+        _reconfigure(encoding="utf-8", errors="replace")
+
+# The PDF to audit. Any path works. This one ships with the project, and
+# Path(__file__).parent means it is found no matter where you run from.
+PDF_FILE = Path(__file__).parent / "example-manuscript-1.pdf"
 
 
-def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
-        prog="main.py",
-        description="Find every work a PDF cites and where to download each one.",
-    )
-    parser.add_argument("pdf", help="Path to the PDF.")
-    parser.add_argument(
-        "-o",
-        "--output",
-        default=None,
-        help="Where to write the report. Default: next to the PDF.",
-    )
-    parser.add_argument(
-        "--max-pages",
-        type=int,
-        default=None,
-        help="Only read the first N pages. Default: the whole document.",
-    )
-    parser.add_argument(
-        "-q", "--quiet", action="store_true", help="Only print the report path."
-    )
-    args = parser.parse_args(argv)
-
+def main() -> None:
+    """Audit PDF_FILE and print where the report was written."""
     try:
-        settings = config.load()
-        report = audit_pdf(
-            args.pdf,
-            settings=settings,
-            output_path=args.output,
-            max_pages=args.max_pages,
-            progress=not args.quiet,
-        )
+        report = audit_pdf(PDF_FILE, progress=True)
     except CitationAuditError as exc:
-        print(f"error: {exc}", file=sys.stderr)
-        return 1
-
-    print(report)
-    return 0
+        sys.exit(f"error: {exc}")
+    print(f"\nReport written to: {report}")
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    main()

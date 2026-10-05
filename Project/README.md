@@ -5,10 +5,11 @@ Crossref, and writes a plain-text report saying which references it could verify
 and which it could not.
 
 ```
-python main.py thesis.pdf
+python main.py
 ```
 
-The report lands next to the PDF as `thesis_citations.txt`.
+Set `PDF_FILE` at the top of `main.py` first. The report lands next to the PDF
+as `thesis_citations.txt`.
 
 ## Install
 
@@ -34,23 +35,37 @@ key at <https://aistudio.google.com/apikey>.
 
 ## Use it
 
-From the command line:
+Open `main.py` and point `PDF_FILE` at the document you want:
 
-```bash
-python main.py thesis.pdf                 # the whole document
-python main.py thesis.pdf --max-pages 3   # quick trial run
-python main.py thesis.pdf -o out.txt      # choose where the report goes
-python main.py thesis.pdf -q              # only print the report path
+```python
+PDF_FILE = Path(__file__).parent / "example-manuscript-1.pdf"
 ```
 
-From Python, if you want to call it as a function:
+Then run it:
+
+```bash
+python main.py
+```
+
+That is the whole program. `main.py` calls `audit_pdf` and prints where the
+report was written, next to the PDF as `<name>_citations.txt`.
+
+Anything you would otherwise pass on a command line is an argument to
+`audit_pdf`:
 
 ```python
 from citation_audit import audit_pdf
 
-report = audit_pdf("thesis.pdf")
-print(report)
+report = audit_pdf(
+    "thesis.pdf",
+    output_path="out.txt",   # where to write the report
+    max_pages=3,             # quick trial run on a long document
+    model="gemini-3.5-flash-lite",  # cheaper model, just for this call
+)
 ```
+
+Anything you would otherwise put in an environment variable belongs in
+`config.toml` instead, and applies to every call.
 
 `audit_pdf` reads `config.toml` for everything. You can still override the model
 or the endpoint per call with `model=` and `base_url=`.
@@ -133,7 +148,7 @@ higher limits.
 ## How it fits together
 
 ```
-main.py                     command line entry point
+main.py                     sets PDF_FILE and calls audit_pdf
 config.toml                 your key, model, prompts and settings
 citation_audit/
     config.py               reads config.toml
