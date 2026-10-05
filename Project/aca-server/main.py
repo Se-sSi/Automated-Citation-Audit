@@ -2,7 +2,6 @@ from fastapi import FastAPI, UploadFile
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, UploadFile, File
-import pymupdf
 from functions import save_file
 
 # Setup
@@ -27,7 +26,7 @@ async def upload_file(files: list[UploadFile] = File(...)):
     for file in files:
         saved_name = save_file(file)
         filenames.append(saved_name)
-    return {"filenames": [file.filename for file in files]}
+    return {"filenames": [filenames]}
 
 # EXAMPLE FOR TESTING
 class ComputeRequest(BaseModel):
