@@ -59,6 +59,11 @@ class Resolution(BaseModel):
     matched_fields: list[str] = Field(default_factory=list)
     resolved_via: str = ""
     note: str = ""
+    is_guess: bool = False
+
+    @property
+    def linked(self) -> bool:
+        return bool(self.doi or self.oa_pdf_url)
 
 
 class ResolvedCitation(BaseModel):

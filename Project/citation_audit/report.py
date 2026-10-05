@@ -55,6 +55,7 @@ def render_report(
     stamp = (generated_at or datetime.now(UTC)).strftime("%Y-%m-%d %H:%M UTC")
     verified = [c for c in citations if c.verified]
     unresolved = [c for c in citations if not c.verified]
+    guessed = [c for c in verified if c.resolution.is_guess]
 
     lines: list[str] = []
     lines.append(RULE)
@@ -74,6 +75,14 @@ def render_report(
             f"{len(unresolved)} unresolved",
         )
     )
+    if guessed:
+        lines.append(
+            _line(
+                "Guesses:",
+                f"{len(guessed)} of the resolved ones are a GUESS, not a verified "
+                "match (see GUESSED MATCHES below)",
+            )
+        )
     if chunk_count > 1:
         lines.append("")
         lines.append(
@@ -91,16 +100,47 @@ def render_report(
 
     lines.append("SUMMARY")
     lines.append(THIN_RULE)
-    lines.append(f"{'#':<4}{'Resolved':<10}{'Year':<7}{'Title'}")
+    lines.append(f"{'#':<4}{'Match':<9}{'Year':<7}{'Title'}")
     for item in citations:
         resolution = item.resolution
-        mark = "yes" if item.verified else "NO"
+        if not item.verified:
+            mark = "NO"
+        elif resolution.is_guess:
+            mark = "GUESS"
+        else:
+            mark = "yes"
         title = _clean(item.raw.title) or _clean(item.raw.raw_reference_text)[:60]
         title = title[:58] if len(title) > 58 else title
-        lines.append(
-            f"{item.index:<4}{mark:<10}{item.raw.year or '?'!s:<7}{title}"
-        )
+        lines.append(f"{item.index:<4}{mark:<9}{item.raw.year or '?'!s:<7}{title}")
     lines.append("")
+
+    lines.append("Match column: yes = verified, GUESS = best effort, NO = not found.")
+    lines.append("")
+
+    if guessed:
+        lines.append(f"GUESSED MATCHES ({len(guessed)})")
+        lines.append(RULE)
+        lines.append(
+            "These were matched by a deliberately forgiving second pass, because the"
+        )
+        lines.append(
+            "strict pass rejected them. Each one is our best guess at the paper the"
+        )
+        lines.append(
+            "author meant, NOT a confirmed match. Verify the title, authors and year"
+        )
+        lines.append("yourself before you rely on the link.")
+        lines.append("")
+        for item in guessed:
+            resolution = item.resolution
+            title = _clean(item.raw.title) or "(untitled)"
+            lines.append(f"[{item.index}] {title}")
+            lines.append(_line("", f"guessed DOI: {resolution.doi or '(none)'}"))
+            if resolution.doi_url:
+                lines.append(_line("", f"link: {resolution.doi_url}"))
+            lines.append(_line("", f"confidence: {resolution.confidence:.2f}"))
+            lines.append(_line("", f"why: {resolution.note}"))
+            lines.append("")
 
     lines.append(f"RESOLVED REFERENCES ({len(verified)})")
     lines.append(RULE)
@@ -130,6 +170,8 @@ def render_report(
                 f"; via {resolution.resolved_via})",
             )
         )
+        if resolution.is_guess:
+            lines.append(_line("Match:", "GUESS - not a verified match, see the note"))
         lines.append(_line("Cited on:", _page_span(raw.cited_on_pages)))
         if resolution.note:
             lines.append(_line("Note:", resolution.note))

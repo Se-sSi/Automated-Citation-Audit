@@ -115,9 +115,11 @@ PDF CITATION AUDIT
 
 SUMMARY
 ------------------------------------------------------------------------------
-#   Resolved  Year   Title
-1   yes       2016   Deep Residual Learning
-2   NO        2017   Attention Is All You Need
+#   Match    Year   Title
+1   yes      2016   Deep Residual Learning
+2   NO       2017   Attention Is All You Need
+
+Match column: yes = verified, GUESS = best effort, NO = not found.
 
 RESOLVED REFERENCES (1)
 ==============================================================================
@@ -137,6 +139,24 @@ UNRESOLVED REFERENCES (1)
 
 Being listed as unresolved is the normal, correct outcome for anything the tool
 cannot verify. It never invents a link, because a wrong link is worse than none.
+
+## Guessed matches
+
+Reference lists are often typed from memory, so a citation can misspell a title or
+print the wrong year. When the strict pass rejects every candidate, the tool makes
+one deliberately forgiving second attempt: a larger candidate pool, a lower
+confidence bar, and a much wider tolerance for year disagreements.
+
+Anything that forgiving pass finds is reported as a **guess**, never as a verified
+match:
+
+- the summary `Match` column reads `GUESS` instead of `yes`
+- a `GUESSES` line in the header counts them
+- a dedicated `GUESSED MATCHES` section repeats each one with its DOI, confidence
+  and the reason it is only a guess
+- the entry in `RESOLVED REFERENCES` carries `Match: GUESS`
+
+A guess is a starting point for your own search, not something to cite directly.
 
 ## Cost
 
@@ -182,6 +202,16 @@ you pasted the whole thing with no spaces, and that `base_url` is Google's.
 **Everything is unresolved** — normal for older or non-indexed venues. Lower
 `[limits] match_threshold` to accept weaker matches, at the cost of some wrong
 matches.
+
+**Accents are missing from a few words** — Google's OpenAI-compatible endpoint
+intermittently returns a NUL character where an accented letter belongs, so the
+letter is lost before the tool ever sees it. Damaged characters are stripped so the
+report stays readable, and the run reports how many were dropped. Re-running is
+usually enough, since it is intermittent. Names are read from the PDF by the model,
+so accents are otherwise preserved correctly.
+
+**`HTTP 429 ... quota`** — you hit Gemini's free daily request limit (20 per day
+per model). Wait for the limit to reset or switch to `gemini-3.5-flash-lite`.
 
 ## Not in scope
 

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import re
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -33,6 +34,39 @@ For each reference, report:
 Extract the reference list and the in-text citation markers. Do not follow or resolve
 any link, and do not guess a DOI that is not printed in the text.
 """
+
+
+_CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+_TEXT_FIELDS = ("title", "venue", "raw_reference_text")
+
+
+def _strip_control_chars(value: str) -> str:
+    """Drop control characters that cannot occur in real bibliographic text."""
+    return _CONTROL_CHARS.sub("", value)
+
+
+def _repair_citation(citation: RawCitation) -> int:
+    """Strip damaged characters from every text field, returning how many were dropped.
+
+    The OpenAI-compatible endpoint intermittently returns a NUL where an accented
+    character belongs, so the character is lost before we ever see it. Removing it
+    keeps the report readable instead of printing a NUL glyph.
+    """
+    dropped = 0
+    for field in _TEXT_FIELDS:
+        value = getattr(citation, field, "") or ""
+        fixed = _strip_control_chars(value)
+        if fixed != value:
+            dropped += len(value) - len(fixed)
+            setattr(citation, field, fixed)
+    if citation.authors:
+        authors: list[str] = []
+        for author in citation.authors:
+            fixed = _strip_control_chars(author)
+            dropped += len(author) - len(fixed)
+            authors.append(fixed)
+        citation.authors = authors
+    return dropped
 
 
 def merge_citations(groups: list[list[RawCitation]]) -> list[RawCitation]:
@@ -140,6 +174,11 @@ def audit_pdf(
         log(f"      found {len(found)} reference(s)")
 
     citations = merge_citations(batches)
+
+    dropped = sum(_repair_citation(citation) for citation in citations)
+    if dropped:
+        log(f"      dropped {dropped} damaged character(s) the model returned as NUL.")
+
     if not citations:
         log("No references were found in the extracted text.")
 

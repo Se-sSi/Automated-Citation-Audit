@@ -26,6 +26,14 @@ POLITE_POOL_INTERVAL = 0.34
 MAX_BACKOFF_SECONDS = 30.0
 USER_AGENT = "AutomatedCitationAudit/1.0 (student project)"
 
+# Second pass, used only when the strict pass finds nothing good enough. Reference
+# lists are often mistyped, so a second, deliberately forgiving attempt finds papers
+# the strict pass rejects. Anything it produces is reported as a guess, never as a
+# verified match.
+RELAXED_MATCH_THRESHOLD = 0.55
+RELAXED_MAX_CANDIDATES = 10
+RELAXED_YEAR_CONFLICT_GAP = 8
+
 _DOI_PATTERN = re.compile(r"10\.\d{4,9}/[^\s\"'<>,;]+", re.IGNORECASE)
 _NON_WORD_PATTERN = re.compile(r"[^a-z0-9\s]+")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
@@ -118,7 +126,7 @@ def year_agreement(wanted: int | None, found: int | None) -> float:
     return 0.6 if abs(wanted - found) == 1 else 0.0
 
 
-def year_conflict(wanted: int | None, found: int | None) -> bool:
+def year_conflict(wanted: int | None, found: int | None, gap: int = YEAR_CONFLICT_GAP) -> bool:
     """True when two known years are too far apart to be the same work.
 
     A weighted score cannot express this. Year is worth at most YEAR_WEIGHT, so
@@ -126,10 +134,13 @@ def year_conflict(wanted: int | None, found: int | None) -> bool:
     own while the record is from a completely different decade. Linking a 2017
     paper to a 2025 record is worse than reporting nothing, so treat a large gap
     as disqualifying rather than merely costing points.
+
+    The relaxed pass widens `gap`, because a mistyped year in a reference list is
+    common and should not rule the paper out.
     """
     if wanted is None or found is None:
         return False
-    return abs(wanted - found) >= YEAR_CONFLICT_GAP
+    return abs(wanted - found) >= gap
 
 
 def score_match(
@@ -151,6 +162,25 @@ def score_match(
     if year >= 0.6:
         matched.append("year")
     return round(score, 4), matched
+
+
+def _guess_note(citation: RawCitation, resolution: Resolution) -> str:
+    """Say plainly that this is a guess, and exactly what was wrong with the match."""
+    problems: list[str] = []
+    if citation.year and "year" not in resolution.matched_fields:
+        problems.append(f"the printed year ({citation.year}) is not this record's year")
+    if "title" not in resolution.matched_fields:
+        problems.append("the title only resembles the record")
+    if citation.authors and "authors" not in resolution.matched_fields:
+        problems.append("the author list does not match")
+    detail = "; ".join(problems) or (
+        "no record matched closely enough to call verified, and this one only "
+        f"scored {resolution.confidence:.2f}"
+    )
+    return (
+        f"GUESS, not a verified match, because {detail}. This is our best guess at the "
+        "paper you meant, so check the title, authors and year before you rely on it."
+    )
 
 
 def _first(value: Any) -> str:
@@ -279,23 +309,24 @@ class CrossrefResolver:
         item = payload.get("message")
         return (None, item) if not isinstance(item, dict) else (Resolution(), item)
 
-    def _candidates(self, citation: RawCitation) -> list[dict[str, Any]]:
-        query = " ".join(
-            part
-            for part in (
-                citation.title,
-                " ".join(citation.authors[:3]),
-                str(citation.year or ""),
-                citation.venue,
-            )
-            if part
-        ).strip()
+    def _candidates(self, citation: RawCitation, *, relaxed: bool = False) -> list[dict[str, Any]]:
+        parts = [citation.title, " ".join(citation.authors[:3]), citation.venue]
+        if not relaxed:
+            # A year the citation got wrong actively pushes the right record down
+            # Crossref's ranking, so only the strict pass sends one.
+            parts.append(str(citation.year or ""))
+        query = " ".join(part for part in parts if part).strip()
         if not query:
             query = normalize_text(citation.raw_reference_text)[:400]
         if not query:
             return []
         params = self._base_params()
-        params.update({"query.bibliographic": query, "rows": str(self._max_candidates)})
+        params.update(
+            {
+                "query.bibliographic": query,
+                "rows": str(RELAXED_MAX_CANDIDATES if relaxed else self._max_candidates),
+            }
+        )
         payload = self._get(CROSSREF_WORKS_URL, params)
         if not isinstance(payload, dict):
             return []
@@ -334,7 +365,7 @@ class CrossrefResolver:
         return resolution
 
     def _rank(
-        self, citation: RawCitation
+        self, citation: RawCitation, *, relaxed: bool = False
     ) -> tuple[list[tuple[float, list[str], dict[str, Any]]], set[int | None]]:
         """Score every candidate, best first, plus the years that were rejected.
 
@@ -344,8 +375,9 @@ class CrossrefResolver:
         best_by_doi: dict[str, tuple[float, list[str], dict[str, Any]]] = {}
         without_doi: list[tuple[float, list[str], dict[str, Any]]] = []
         conflict_years: set[int | None] = set()
+        gap = RELAXED_YEAR_CONFLICT_GAP if relaxed else YEAR_CONFLICT_GAP
 
-        for candidate in self._candidates(citation):
+        for candidate in self._candidates(citation, relaxed=relaxed):
             year = _crossref_year(candidate)
             score, fields = score_match(
                 citation,
@@ -353,7 +385,7 @@ class CrossrefResolver:
                 _crossref_authors(candidate),
                 year,
             )
-            if year_conflict(citation.year, year):
+            if year_conflict(citation.year, year, gap):
                 conflict_years.add(year)
                 continue
             entry = (score, fields, candidate)
@@ -370,81 +402,94 @@ class CrossrefResolver:
         )
         return ranked, conflict_years
 
+    def _resolve_by_search(self, citation: RawCitation, *, relaxed: bool) -> Resolution:
+        """Run one matching pass, returning an unresolved result if nothing clears it."""
+        threshold = RELAXED_MATCH_THRESHOLD if relaxed else self._threshold
+        ranked, conflicts = self._rank(citation, relaxed=relaxed)
+        if not ranked:
+            if conflicts:
+                years = sorted({str(c) for c in conflicts})
+                return Resolution(
+                    confidence=0.0,
+                    note=(
+                        "Every candidate has the wrong publication year "
+                        f"(record years: {', '.join(years)}, citation "
+                        f"says {citation.year}). No link is shown because an "
+                        "unverified link is worse than none."
+                    ),
+                )
+            return Resolution(
+                confidence=0.0,
+                note="Crossref returned no candidates.",
+            )
+
+        best_score, best_fields, best_item = ranked[0]
+        if best_score < threshold:
+            return Resolution(
+                confidence=round(best_score, 4),
+                matched_fields=best_fields,
+                note=(f"No candidate cleared the confidence threshold ({threshold:.2f})."),
+            )
+
+        rivals = [
+            candidate
+            for score, _fields, candidate in ranked[1:]
+            if score >= best_score - AMBIGUITY_DELTA
+        ]
+        rival_dois = {normalize_doi(str(candidate.get("DOI") or "")) for candidate in rivals}
+        best_doi = normalize_doi(str(best_item.get("DOI") or ""))
+        if rival_dois - {best_doi}:
+            return Resolution(
+                confidence=round(best_score, 4),
+                matched_fields=best_fields,
+                note=(
+                    f"{len(rival_dois) + 1} different records score equally well "
+                    "and disagree on the DOI, so none of them can be trusted. "
+                    "Look this one up by hand."
+                ),
+            )
+
+        found_doi = normalize_doi(str(best_item.get("DOI") or ""))
+        resolution = Resolution(
+            doi=found_doi,
+            doi_url=f"https://doi.org/{found_doi}" if found_doi else "",
+            landing_url=str(best_item.get("URL") or ""),
+            oa_pdf_url="",
+            confidence=round(best_score, 4),
+            matched_fields=best_fields,
+            resolved_via=(
+                "crossref-bibliographic-relaxed" if relaxed else "crossref-bibliographic"
+            ),
+        )
+        self._enrich_from_openalex(resolution)
+        return resolution
+
     def _resolve_uncached(self, citation: RawCitation) -> Resolution:
         doi = normalize_doi(citation.doi)
-        item: dict[str, Any] | None = None
-
         if doi:
             _, item = self._resolve_by_doi(doi)
             if item is None:
                 return Resolution(note="DOI not found in Crossref.")
+            found_doi = normalize_doi(str(item.get("DOI") or ""))
+            resolution = Resolution(
+                doi=found_doi,
+                doi_url=f"https://doi.org/{found_doi}" if found_doi else "",
+                landing_url=str(item.get("URL") or ""),
+                confidence=1.0,
+                matched_fields=["doi"],
+                resolved_via="crossref-doi",
+            )
+            self._enrich_from_openalex(resolution)
+            return resolution
 
-        if item is None:
-            ranked, conflicts = self._rank(citation)
-            if not ranked:
-                if conflicts:
-                    years = sorted({str(c) for c in conflicts})
-                    return Resolution(
-                        confidence=0.0,
-                        note=(
-                            "Every candidate has the wrong publication year "
-                            f"(record years: {', '.join(years)}, citation "
-                            f"says {citation.year}). No link is shown because an "
-                            "unverified link is worse than none."
-                        ),
-                    )
-                return Resolution(
-                    confidence=0.0,
-                    note="Crossref returned no candidates.",
-                )
+        strict = self._resolve_by_search(citation, relaxed=False)
+        if strict.linked:
+            return strict
 
-            best_score, best_fields, best_item = ranked[0]
-            if best_score < self._threshold:
-                return Resolution(
-                    confidence=round(best_score, 4),
-                    matched_fields=best_fields,
-                    note=(
-                        "No candidate cleared the confidence threshold "
-                        f"({self._threshold:.2f})."
-                    ),
-                )
+        relaxed = self._resolve_by_search(citation, relaxed=True)
+        if relaxed.linked:
+            relaxed.is_guess = True
+            relaxed.note = _guess_note(citation, relaxed)
+            return relaxed
 
-            rivals = [
-                candidate
-                for score, _fields, candidate in ranked[1:]
-                if score >= best_score - AMBIGUITY_DELTA
-            ]
-            rival_dois = {
-                normalize_doi(str(candidate.get("DOI") or "")) for candidate in rivals
-            }
-            best_doi = normalize_doi(str(best_item.get("DOI") or ""))
-            if rival_dois - {best_doi}:
-                return Resolution(
-                    confidence=round(best_score, 4),
-                    matched_fields=best_fields,
-                    note=(
-                        f"{len(rival_dois) + 1} different records score equally well "
-                        "and disagree on the DOI, so none of them can be trusted. "
-                        "Look this one up by hand."
-                    ),
-                )
-
-            item = best_item
-            resolved_via = "crossref-bibliographic"
-            confidence, matched_fields = best_score, best_fields
-        else:
-            resolved_via = "crossref-doi"
-            confidence, matched_fields = 1.0, ["doi"]
-
-        found_doi = normalize_doi(str(item.get("DOI") or ""))
-        resolution = Resolution(
-            doi=found_doi,
-            doi_url=f"https://doi.org/{found_doi}" if found_doi else "",
-            landing_url=str(item.get("URL") or ""),
-            oa_pdf_url="",
-            confidence=round(confidence, 4),
-            matched_fields=matched_fields,
-            resolved_via=resolved_via,
-        )
-        self._enrich_from_openalex(resolution)
-        return resolution
+        return strict

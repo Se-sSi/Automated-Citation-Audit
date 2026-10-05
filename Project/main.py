@@ -10,7 +10,6 @@ Everything else comes from config.toml.
 from __future__ import annotations
 
 import sys
-from pathlib import Path
 
 from citation_audit import CitationAuditError, audit_pdf
 
@@ -22,9 +21,8 @@ for _stream in (sys.stdout, sys.stderr):
     if _reconfigure is not None:
         _reconfigure(encoding="utf-8", errors="replace")
 
-# The PDF to audit. Any path works. This one ships with the project, and
-# Path(__file__).parent means it is found no matter where you run from.
-PDF_FILE = Path(__file__).parent / "example-manuscript-1.pdf"
+# The PDF to audit, as a path relative to the folder you run this from.
+PDF_FILE = "example-manuscript-1.pdf"
 
 
 def main() -> None:
