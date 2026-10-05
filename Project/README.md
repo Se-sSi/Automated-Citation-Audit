@@ -221,7 +221,7 @@ PDF CITATION AUDIT
 
 SUMMARY
 ------------------------------------------------------------------------------
-#   Match    Year   Title
+#    Match    Year   Title
 12   yes      2016   Deep Residual Learning
 13   NO       2017   Attention Is All You Need
 

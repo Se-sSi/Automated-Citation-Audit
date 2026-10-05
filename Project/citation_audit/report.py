@@ -125,7 +125,7 @@ def render_report(
 
     lines.append("SUMMARY")
     lines.append(THIN_RULE)
-    lines.append(f"{'#':<4}{'Match':<9}{'Year':<7}{'Title'}")
+    lines.append(f"{'#':<5}{'Match':<9}{'Year':<7}{'Title'}")
     for item in citations:
         resolution = item.resolution
         if not item.verified:
