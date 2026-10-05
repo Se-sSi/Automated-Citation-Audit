@@ -1,0 +1,173 @@
+# Development
+
+How to work on this project: run it, check a change, and follow the conventions the
+code already uses.
+
+For what the program does at runtime, see [`HOW-IT-WORKS.md`](HOW-IT-WORKS.md).
+
+## Requirements
+
+Python 3.11 or newer. `tomllib` is used for configuration and comes with the
+interpreter, so there is no dotenv dependency.
+
+```bash
+pip install -r requirements.txt
+```
+
+`requirements.txt` pins direct dependencies only. Transitive packages are left to
+pip, because a full freeze stops an upgrade from landing.
+
+## First-time setup
+
+```bash
+copy config.example.toml config.toml     # Windows
+cp config.example.toml config.toml       # macOS or Linux
+```
+
+Paste a provider key into the first `[[providers]]` block. A free Gemini key is at
+<https://aistudio.google.com/apikey>.
+
+`config.toml` is in `.gitignore`. Check `git status` before committing if you are
+unsure whether a file is tracked; never stage it.
+
+## Running
+
+```bash
+python main.py
+```
+
+Three settings at the top of `main.py` control a run:
+
+| Setting | Purpose |
+| --- | --- |
+| `PDF_FILE` | The document to audit, relative to the folder you run from. |
+| `OUTPUT_FILE` | Where the report goes. Empty falls back to `config.toml`, then to next to the PDF. |
+| `DEBUG` | Prints the model priority order, per-chunk progress, and every model switch. |
+
+`PDF_FILE` and `OUTPUT_FILE` are ordinary module-level constants. Editing them is the
+intended way to change what a run covers.
+
+From Python, `audit_pdf` takes everything as an argument instead:
+
+```python
+from citation_audit import audit_pdf
+
+report = audit_pdf(
+    "thesis.pdf",
+    output_path="out.txt",   # where to write the report
+    max_pages=3,             # trial run on a long document
+    debug=True,              # show model order and any switching
+)
+```
+
+## Checking a change
+
+Run these in order. Ruff and the parser are fast; the live run is not, so do it last.
+
+```bash
+python -m ruff check --isolated --line-length 100 --target-version py311 \
+    --select "E,F,I,UP,B,SIM,RUF" citation_audit main.py
+
+python -m compileall -q citation_audit
+
+python main.py
+```
+
+There is no repository test suite, so checks live as standalone scripts outside the
+working tree, under `%TEMP%\opencode\`. Each is a plain script that prints `passed`
+and `failed` counts, and each covers one area:
+
+| Script | Covers |
+| --- | --- |
+| `resolution_test.py` | DOI verification, venue demotion, ISBN handling, duplicate DOIs |
+| `ligature_test.py` | Per-font ligature repair against the example PDF |
+| `numbering_test.py` | Printed reference numbers and their fallbacks |
+| `column_test.py` | Summary column alignment in the report |
+| `section_order_test.py` | Section ordering and guess markers |
+| `output_test.py` | Output path resolution and directory creation |
+| `classifier_test.py` | Capacity versus configuration error classification |
+| `failover_test.py` | Model switching and switch reporting |
+| `router_test.py` | Priority order and exhaustion behaviour |
+| `guess_test.py` | The forgiving second pass |
+
+Each script is self-contained and fast. Run the ones matching the area you touched,
+then all of them before committing anything that changes resolution or extraction.
+
+Note that `router_test.py` prints an exhaustion message as part of its normal output.
+That is the expected case passing, not a failure.
+
+### Verifying a resolution change against a real reference
+
+`resolution_test.py` uses fake HTTP sessions, so it is deterministic and free. When a
+rule needs checking against real metadata, run the full audit and read the report for
+the specific reference:
+
+```bash
+python main.py
+```
+
+The example PDF yields 55 references, so a full run is the honest end-to-end check
+for anything touching extraction or resolution.
+
+## Conventions
+
+**Comments explain reasoning, not mechanics.** The code says what it does. A comment
+earns its place by explaining *why* a rule exists — the failure it prevents, the
+constraint it works around, the signal it relies on. Restating the line below it is
+noise.
+
+A comment that records why a constant took its value should state the general rule, not
+one worked example. "A candidate count that was too small" goes stale; "a short row
+count hides the right record when a venue competes with the title in the query" does
+not. Examples belong in tests, where they are executable.
+
+**Nothing time-dependent.** No comments or documentation claiming which models are
+currently available, which are overloaded, or what a run measured on a particular day.
+Providers rotate model versions, so such notes are wrong within weeks. Write the
+ordering principle and let `config.example.toml` hold the names.
+
+**Config file comments are instructions.** `config.example.toml` is read by whoever
+sets the tool up, so its comments say what to do and what happens if it is wrong.
+
+**One concern per module.** Each module owns a stage of the pipeline. `resolve.py`
+does not write reports; `report.py` does not call APIs. When a change seems to need a
+cross-module reach, that is usually a sign a new module is warranted.
+
+**Resolution rules are conservative by default.** When two options are available, the
+one that avoids presenting a wrong link as verified wins, even at the cost of leaving a
+reference unresolved. A user can look up an unresolved reference; they cannot easily
+undo a confident wrong link. Related constants: `MATCH_THRESHOLD`, `VENUE_CONFLICT_*`,
+`BOOK_MATCH_THRESHOLD`.
+
+**Errors name the fix.** An exception message should tell the user what to change,
+since every message here surfaces directly to the terminal.
+
+## Commit messages
+
+One logical change per commit, with the reasoning in the body rather than the subject.
+The subject states what the change does; the body explains why it was needed. For
+example:
+
+```
+Verify a printed DOI instead of trusting it
+
+Reference lists carry typos, and a DOI that resolves can still belong to a
+different paper. Compare the record with the citation before trusting it, and
+fall back to a search when they disagree.
+```
+
+A commit that fixes a bug should say what the bug was. That is often the only place
+the reasoning survives after the code changes again.
+
+## Dependencies
+
+Adding a module means adding it to `requirements.txt` in the same commit, pinned to
+the version installed locally. Prefer the standard library where it will do: `tomllib`
+replaced a dotenv library, and `urllib` would cover a simple request.
+
+## Before finishing
+
+- Ruff passes on `citation_audit` and `main.py`.
+- Every module still parses.
+- The relevant test scripts pass, and the full audit still runs.
+- `git status` shows only intended files, and `config.toml` is not among them.
