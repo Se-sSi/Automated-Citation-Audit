@@ -91,7 +91,29 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | `[limits] match_threshold` | Confidence needed to call a link verified. Default `0.75`. |
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
 | `[resolution] openalex_key` | Optional. Adds open-access PDF links. |
+| `[resolution] books` | Resolve books through OpenLibrary. Default `true`. |
 | `[output] path` | Where to write the report. Empty means next to the PDF. |
+
+## How a reference gets its link
+
+Resolution is deliberately picky, because a wrong link that looks right is worse than
+no link at all. A candidate has to agree with the citation on enough to be called
+verified, and anything less is reported as a guess or left unresolved.
+
+- **A printed DOI is checked, not trusted.** Reference lists carry typos, and a DOI
+  that resolves can still belong to a different paper. The record is compared with
+  the citation first; if it disagrees, the DOI is rejected with an explanation and
+  the search starts over.
+- **A DOI Crossref does not hold does not end the search.** The reference is still
+  looked up by title, author and year.
+- **Books go to OpenLibrary, not Crossref.** Crossref is built for articles, so
+  searching it for a book title tends to return an article *about* that book, which
+  matches on title and year and looks like a clean hit. Books get an ISBN instead.
+- **A record from the wrong venue is demoted.** Two papers by the same team a year
+  apart can share a title and an author list, and only the venue tells them apart.
+- **Two references cannot keep the same DOI.** If a conference paper and its journal
+  version both claim one DOI, the weaker match is flagged and told which reference it
+  collided with.
 
 ## Choosing where the report goes
 
@@ -277,6 +299,22 @@ match:
 
 A guess is a starting point for your own search, not something to cite directly.
 
+## Books
+
+A reference list citing a book is citing something Crossref is not built to describe.
+A Crossref search for "Naturalistic Inquiry" returns a 1985 journal article that
+reviews the book: same title, same year, wrong work entirely, and a confident-looking
+match on every field the resolver checks.
+
+Books are therefore resolved through [OpenLibrary](https://openlibrary.org) instead,
+and reported with an ISBN and a link to the right edition. A book is recognised by a
+publisher or edition word in its venue, or by an ISBN in the entry. If OpenLibrary has
+nothing, the reference is reported unresolved with the reason, rather than being
+allowed to pick up a plausible-looking article DOI.
+
+Turn it off with `[resolution] books = false` if you would rather everything went
+through Crossref.
+
 ## Cost
 
 Free. Gemini's free tier does not charge for input or output tokens; you are
@@ -295,6 +333,7 @@ citation_audit/
     pdf_text.py             reads the PDF and splits it into chunks
     llm_client.py           talks to the model, forces structured JSON back
     resolve.py              matches citations against Crossref and OpenAlex
+    books.py                resolves books through OpenLibrary, by ISBN
     report.py               writes the text report
     models.py               the data shapes
     errors.py               the error types
