@@ -1,8 +1,10 @@
 from fastapi import FastAPI, UploadFile
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi import FastAPI, UploadFile, Query, File
-from functions import get_results
+from fastapi import FastAPI, UploadFile, File, Query
+from functions import save_file, get_results
+from uvicorn import run
+import os
 
 # Setup
 SIG = "/api"
@@ -22,9 +24,11 @@ app.add_middleware(
 # API calls
 @app.post(SIG + "/upload")
 async def upload_file(files: list[UploadFile] = File(...)):
-    for file in files:
-        print(file.file)
-    return {"filenames": [file.filename for file in files]}
+    filenames = []
+    for file in files:        
+        saved_name = save_file(file)
+        filenames.append(saved_name)
+    return {"filenames": [filenames]}
 
 @app.get(SIG + "/check-status")
 def check_status(filenames: list[str] = Query(...)):
@@ -45,3 +49,11 @@ def compute(req: ComputeRequest):
     result = req.x ** req.y 
     return {"result": result}
 
+if __name__ == "__main__":
+    directory_name = "pdfs"
+    try:
+        os.mkdir(directory_name)
+        print(f"Directory '{directory_name}' created successfully.")
+    except FileExistsError:
+        print(f"Directory '{directory_name}' already exists.")
+    run(app, host="0.0.0.0", port=8000)
