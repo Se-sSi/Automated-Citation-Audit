@@ -28,7 +28,7 @@ const STATUS_LABELS = {
 
 
 // Upload file
-function UploadFile({ onFiles }) {
+function uploadFile({ onFiles }) {
   const inputRef = useRef(null); // File input reference
   const [isDragging, setIsDragging] = useState(false); // Check if user is draging file
 
@@ -103,6 +103,23 @@ function FileItem({ file }) {
 }
 
 
+async function checkStatus(filenames) {
+  const baseUrl = "http://localhost:8000/api/check-status"
+
+  const params = new URLSearchParams();
+  filenames.forEach((name) => params.append("filenames", name));
+
+  try {
+    const res = await fetch(`${baseUrl}?${params}`);
+    if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+    const data = await res.json();
+    console.log(data);
+  } catch (err) {
+    console.error("Fetch failed:", err);
+  }
+}
+
+
 // Saves files in a list
 export default function App() {
   const [files, setFiles] = useState([]); // files contain all the files such as their id, name and status
@@ -142,7 +159,7 @@ export default function App() {
   return (
     <div className="app">
       <h1 className="app-title">Audit Citation</h1>
-      <UploadFile onFiles={handleFiles} />
+      <uploadFile onFiles={handleFiles} />
       {files.length > 0 && (
         <ul className="file-list">
           {files.map((f) => (
