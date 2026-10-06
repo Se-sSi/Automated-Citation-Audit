@@ -28,7 +28,7 @@ const STATUS_LABELS = {
 
 
 // Upload file
-function uploadFile({ onFiles }) {
+function UploadFile({ onFiles }) {
   const inputRef = useRef(null); // File input reference
   const [isDragging, setIsDragging] = useState(false); // Check if user is draging file
 
@@ -103,6 +103,7 @@ function FileItem({ file }) {
 }
 
 
+// API function call for getting results back
 async function checkStatus(filenames) {
   const baseUrl = "http://localhost:8000/api/check-status"
 
@@ -159,7 +160,7 @@ export default function App() {
   return (
     <div className="app">
       <h1 className="app-title">Audit Citation</h1>
-      <uploadFile onFiles={handleFiles} />
+      <UploadFile onFiles={handleFiles} />
       {files.length > 0 && (
         <ul className="file-list">
           {files.map((f) => (

@@ -17,7 +17,7 @@ def get_results(filenames: list[str]) -> list[dict]:
 
     # Checks for existing files in result folder
     for file in files:
-        if file[:-len(END)] in filenames:
+        if file[:-len(END)] + ".pdf" in filenames:
             exist_files.append(file)
 
     # Reads the json file and adds to a list
