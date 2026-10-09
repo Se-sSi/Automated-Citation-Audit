@@ -27,7 +27,8 @@ async def upload_file(files: list[UploadFile] = File(...)):
     filenames = []
     for file in files:        
         saved_name = save_file(file)
-        filenames.append(saved_name)
+        if saved_name != "":
+            filenames.append(saved_name)
     return {"filenames": [filenames]}
 
 @app.get(SIG + "/check-status")
@@ -50,6 +51,10 @@ def compute(req: ComputeRequest):
     return {"result": result}
 
 if __name__ == "__main__":
+    try:
+        os.chdir("aca-server")
+    except:
+        pass
     directory_name = "pdfs"
     try:
         os.mkdir(directory_name)
