@@ -1,26 +1,51 @@
 {
     "name": "test1",
-    "citations": [
+    "references": [
         {
-            "id": "c1",
-            "text": "Recent studies suggest that students who sleep at least eight hours per night perform significantly better on memory-based exams than those who sleep fewer than six hours (Hartwell & Okafor, 2021)",
-            "reference": "Participants in the extended-sleep group (≥8 hours) scored an average of 17% higher on recall tasks than participants in the restricted-sleep group (<6 hours), a difference that remained statistically significant after controlling for age and prior academic performance.",
-            "correct": true,
-            "comment": "seems reasonable"
+            "id": "r1",
+            "metaData": 
+            {
+                "name": "Tidal Rhythms and Memory Consolidation: How Coastal Light Cycles Shape Sleep Quality in Urban Commuters",
+                "authors": "Adam Smith, Yellow Stone",
+                "correctAuthors": true, 
+                "year": "2014",
+                "correctYear": null,
+                "source": "https://arxiv.org/abs/2506.06941",
+                "foundSource": false
+            },
+            "genMetaData":
+            {
+                "name": "",
+                "authors": "",
+                "correctAuthors": null, 
+                "year": "",
+                "correctYear": null,
+                "source": "https://arxiv.org/abs/2506.06941",
+                "foundSource": null
+            }
         },
         {
-            "id": "c2",
-            "text": "Urban green spaces have been shown to reduce stress levels in city residents, particularly when they are accessible within a ten-minute walk of home",
-            "reference": "Residents living within 800 meters of a public park reported markedly lower perceived stress than those living farther away, suggesting that proximity, rather than park size alone, plays a central role in mental health outcomes.",
-            "correct": false,
-            "comment": "Makes no sense"
-        },
-        {
-            "id": "c3",
-            "text": "The introduction of remote work policies has been linked to higher employee retention, especially in industries where commuting times are long.",
-            "reference": "Companies that adopted flexible remote arrangements saw voluntary turnover fall by 22% over two years, with the strongest effects among employees whose daily commute exceeded 45 minutes.",
-            "correct": null,
-            "comment": "example comment"
+            "id": "r2",
+            "metaData": 
+            {
+                "name": "Soil Microbiome Diversity as a Predictor of Drought Resilience in Alpine Meadows",
+                "authors": "Ingrid Larsson, Marcus Feldt",
+                "correctAuthors": false, 
+                "year": "2019",
+                "correctYear": true,
+                "source": "https://doi.org/10.1234/example.2019.0457",
+                "foundSource": true
+            },
+            "genMetaData":
+            {
+                "name": "Soil Microbial Diversity and Drought Resistance in Alpine Grasslands",
+                "authors": "Ingrid Larsson, Marcus Feldt, Anna Kovac",
+                "correctAuthors": false, 
+                "year": "2019",
+                "correctYear": true,
+                "source": "https://doi.org/10.1234/example.2019.0457",
+                "foundSource": true
+            }
         }
     ]
 }

@@ -37,3 +37,11 @@ def save_file(file):
     with open(f"pdfs/{file.filename}", "wb") as f:
         f.write(data)
     return file.filename
+
+def save_files(files: list):
+    filenames = []
+    for file in files:        
+        saved_name = save_file(file)
+        if saved_name != "":
+            filenames.append(saved_name)
+    return {"filenames": [filenames]}

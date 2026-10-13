@@ -1,26 +1,51 @@
 {
     "name": "test2",
-    "citations": [
+    "references": [
         {
-            "id": "c1",
-            "text": "Regular aerobic exercise has been associated with a lower risk of cardiovascular disease in adults over 50 (Moreau et al., 2018).",
-            "reference": "Adults aged 50 and over who completed at least 150 minutes of moderate aerobic exercise per week had a 24% lower incidence of cardiovascular events than sedentary participants over a ten-year follow-up period.",
-            "correct": true,
-            "comment": "Claim matches the reference closely"
+            "id": "r1",
+            "metaData": 
+            {
+                "name": "Sparse Attention Mechanisms for Low-Latency Speech Recognition on Edge Devices",
+                "authors": "Elena Petrova, Jonas Berg",
+                "correctAuthors": true, 
+                "year": "2022",
+                "correctYear": true,
+                "source": "https://arxiv.org/abs/2203.04518",
+                "foundSource": true
+            },
+            "genMetaData":
+            {
+                "name": "Sparse Attention for Low-Latency Speech Recognition on Edge Hardware",
+                "authors": "Elena Petrova, Jonas Berg",
+                "correctAuthors": true, 
+                "year": "2022",
+                "correctYear": true,
+                "source": "https://arxiv.org/abs/2203.04518",
+                "foundSource": true
+            }
         },
         {
-            "id": "c2",
-            "text": "Electric vehicles produce no emissions over their entire lifecycle, making them a fully carbon-neutral transport option [1].",
-            "reference": "While electric vehicles produce no tailpipe emissions, manufacturing and electricity generation contribute to a lifecycle footprint that is typically 30-50% lower than that of comparable petrol vehicles.",
-            "correct": false,
-            "comment": "Overstates the finding: the reference says lower emissions, not zero"
-        },
-        {
-            "id": "c3",
-            "text": "Multilingual children tend to show stronger task-switching abilities than monolingual peers.²",
-            "reference": "Bilingual children outperformed monolingual peers on task-switching measures, although the effect was small and varied considerably across the different studies reviewed.",
-            "correct": null,
-            "comment": "Not reviewed yet"
+            "id": "r2",
+            "metaData": 
+            {
+                "name": "Thermal Fatigue in Recycled Aluminium Alloys Under Cyclic Loading",
+                "authors": "Henrik Aaltonen, Sofia Marquez",
+                "correctAuthors": null, 
+                "year": "2017",
+                "correctYear": false,
+                "source": "https://doi.org/10.5678/example.2017.0132",
+                "foundSource": false
+            },
+            "genMetaData":
+            {
+                "name": "",
+                "authors": "",
+                "correctAuthors": null, 
+                "year": "",
+                "correctYear": null,
+                "source": "https://doi.org/10.5678/example.2017.0132",
+                "foundSource": null
+            }
         }
     ]
 }

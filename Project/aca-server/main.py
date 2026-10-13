@@ -2,7 +2,7 @@ from fastapi import FastAPI, UploadFile
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, UploadFile, File, Query
-from functions import save_file, get_results
+from functions import save_files, get_results
 from uvicorn import run
 import os
 
@@ -24,12 +24,8 @@ app.add_middleware(
 # API calls
 @app.post(SIG + "/upload")
 async def upload_file(files: list[UploadFile] = File(...)):
-    filenames = []
-    for file in files:        
-        saved_name = save_file(file)
-        if saved_name != "":
-            filenames.append(saved_name)
-    return {"filenames": [filenames]}
+    result = save_files(files)
+    return result
 
 @app.get(SIG + "/check-status")
 def check_status(filenames: list[str] = Query(...)):
