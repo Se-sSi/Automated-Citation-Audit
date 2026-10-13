@@ -27,8 +27,8 @@ async def upload_file(files: list[UploadFile] = File(...)):
     result = save_files(files)
     return result
 
-@app.get(SIG + "/check-status")
-def check_status(filenames: list[str] = Query(...)):
+@app.get(SIG + "/check-results")
+def check_results(filenames: list[str] = Query(...)):
     result = get_results(filenames)
     return result
 

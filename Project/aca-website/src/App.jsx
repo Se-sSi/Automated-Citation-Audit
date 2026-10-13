@@ -104,8 +104,8 @@ function FileItem({ file }) {
 
 
 // API function call for getting results back
-async function checkStatus(filenames) {
-  const baseUrl = "http://localhost:8000/api/check-status"
+async function checkResults(filenames) {
+  const baseUrl = "http://localhost:8000/api/check-results"
 
   const params = new URLSearchParams();
   filenames.forEach((name) => params.append("filenames", name));
