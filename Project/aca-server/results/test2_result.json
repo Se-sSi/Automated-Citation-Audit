@@ -1,5 +1,7 @@
 {
     "name": "test2",
+    "refValidated": true,
+    "amountRefValidated": 1,
     "references": [
         {
             "id": "r1",
