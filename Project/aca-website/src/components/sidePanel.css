@@ -19,6 +19,7 @@
     border-style: solid;
     border-width: 0px 1px 0px 0px;
     border-color: black;
+    background-color: var(--bg);
 }
 
 .side-panel-title-container {
@@ -69,6 +70,7 @@
     border-width: 1px 1px 1px 0;
     border-style: solid;
     border-color: black;
+    background-color: var(--bg);
 }
 
 .side-panel-icon-image {
