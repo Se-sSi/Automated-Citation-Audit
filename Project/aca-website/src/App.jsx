@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import './App.css';
+import ReferencesOutput from "./components/referencesOutput.jsx"
 
 // Sends data to backend
 async function sendData() {
@@ -159,6 +160,7 @@ export default function App() {
   // Render App to the screen
   return (
     <div className="app">
+      <ReferencesOutput/>
       <h1 className="app-title">Audit Citation</h1>
       <UploadFile onFiles={handleFiles} />
       {files.length > 0 && (
