@@ -160,7 +160,7 @@ export default function App() {
   // Render App to the screen
   return (
     <>
-      <SidePanel/>
+      <SidePanel title="Unprocessed PDFs" content={["", ""]}/>
       <div className="app">
         <h1 className="app-title">Audit Citation</h1>
         <UploadFile onFiles={handleFiles} />
