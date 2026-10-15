@@ -1,0 +1,49 @@
+.panel-pdf-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    flex-shrink: 0;
+
+    width: 255px;
+    height: 50px;
+    margin: 10px;
+
+    border-style: solid;
+    border-width: 1px;
+    border-color: black;
+    border-radius: 5px;
+}
+
+.panel-pdf-name-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    padding: 10px;
+    width: 50%;
+    height: 100%;
+
+}
+
+.panel-pdf-name-container p {
+    font-family: var(--font-ui);
+    font-size: 14px;
+
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.panel-pdf-status-container {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+
+    width: 50%;
+    height: 100%;
+}
+
+.panel-pdf-status-container p {
+    font-family: var(--font-ui);
+    font-size: 14px;
+}

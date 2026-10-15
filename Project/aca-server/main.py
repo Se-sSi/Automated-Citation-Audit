@@ -32,6 +32,13 @@ def check_results(filenames: list[str] = Query(...)):
     result = get_results(filenames)
     return result
 
+@app.get(SIG + "/check-status")
+def check_results():
+    import json
+    with open("./test/teststatus.json") as fh:
+        result = json.load(fh)
+    return result
+
 # EXAMPLE FOR TESTING
 class ComputeRequest(BaseModel):
     x: float

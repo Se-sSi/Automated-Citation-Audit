@@ -1,52 +1,65 @@
 import "./sidePanel.css"
-import { useState } from "react"
+import { useState, useEffect } from "react"
+import PDFItem from "./PDFItem.jsx"
 import wrench_img from "../assets/wrench.png"
 import checkmark_img from "../assets/checkmark.png"
 
-// TEST PURPOSES ONLY
-function TestContainer() {
-    const style = {
-        display: "flex",
-        justifyContent: "center",
-        alignItems: "center",
-        flexShrink: "0",
+// GET API call to the backend to check status
+async function checkStatus() {
+  const baseUrl = "http://localhost:8000/api/check-status"
 
-        width: "250px",
-        height: "50px",
-        marginTop: "10px",
-
-        borderStyle: "solid",
-        borderWidth: "1px",
-        borderColor: "black",
-    }
-
-    const styleh = {
-        fontSize: "20px",
-        margin: "0px",
-        fontFamily: "var(--font-ui)",
-    }
-
-    return(
-        <div style={style}>
-            <h3 style={styleh}>TEST CONTAINER</h3>
-        </div>
-    )
+  try {
+    const res = await fetch(baseUrl);
+    if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+    const data = await res.json();
+    return data;
+  } catch (err) {
+    console.error("Fetch failed:", err);
+    return;
+  }
 }
 
 function sidePanel() {
-    const [content, setContent] = useState(["", "", ""])
+    const [content, setContent] = useState([{name: "loading...", status: "loading..", statusColor: "red", complete: false}])
     const [title, setTitle] = useState("Unprocessed PDFs")
+    const [showComplete, setShowComplete] = useState(false)
 
+    // useEffect that checks for status update every 10s. // NOTE: Created by AI
+    useEffect(() => {
+        let cancelled = false;
+        let timeoutId;
+
+        async function poll() {
+            const data = await checkStatus();
+            if (!cancelled && data) {
+                setContent(data);
+            }
+            if (!cancelled) {
+                timeoutId = setTimeout(poll, 10000);
+            }
+        }
+
+        poll();
+
+        return () => {
+            cancelled = true;
+            clearTimeout(timeoutId);
+        };
+    }, []);
+
+
+    // function to change sidepanel page
     function changePage(newTitle) {
-        if (newTitle=="Unproccessed PDFs") {
-            setTitle("Unproccessed PDFs")
-            setContent(["", "", "", ""]) // Should be updated with the correct contents
+        if (newTitle=="Unprocessed PDFs") {
+            setTitle("Unprocessed PDFs")
+            setShowComplete(false)
         } else if (newTitle=="Processed PDFs") {
             setTitle("Processed PDFs")
-            setContent(["", ""]) // Should be updated with the correct contents
+            setShowComplete(true)
         }
     }
 
+    // SidePanel jsx object
     return(
         <div className="side-panel-container">
             <div className="side-panel-main-container">
@@ -54,13 +67,22 @@ function sidePanel() {
                     <h1>{title}</h1>
                 </div>
                 <div className="side-panel-content-container">
-                    {content.map((index, item) => {
-                        return(<TestContainer key={index}/>) // SHOULD BE CHANGED WITH THE CORRECT COMPONENT
+                    {content
+                        .filter(item => item.complete === showComplete)
+                        .map((item) => {
+                        return (
+                            <PDFItem
+                            key={item.name}
+                            name={item.name}
+                            status={item.status}
+                            statusColor={item.statusColor}
+                            />
+                        ) 
                     })}
                 </div>
             </div>
             <div className="side-panel-icon-container">
-                <button className="side-panel-icon-button" onClick={() => changePage("Unproccessed PDFs")}>
+                <button className="side-panel-icon-button" onClick={() => changePage("Unprocessed PDFs")}>
                     <img className="side-panel-icon-image" src={wrench_img} alt="" />
                 </button>
                 <button className="side-panel-icon-button" onClick={() => changePage("Processed PDFs")}>
