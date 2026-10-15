@@ -18,10 +18,26 @@ async function checkResults(filenames) {
     }
 }
 
-function ReferenceItem(){
+function ReferenceItem(
+    {
+        id = "r0", 
+        name = "No name", 
+        source = "-", 
+        author = "-", 
+        correctAuthor = false, 
+        year = "-",
+        correctYear = false
+    }){
     return(
-        <div>
-
+        <div className="reference-output-container">
+            <div className="reference-output-name-container">
+                <p>{id}: {name}</p>
+            </div>
+            <div className="reference-output-metadata-container">
+                <p><strong style={{color: (source == "-" ? "red": "green")}}>Source</strong>: {source}</p>
+                <p><strong style={{color: (correctAuthor ? "green": "red")}}>Author</strong>: {author}</p>
+                <p><strong style={{color: (correctYear ? "green": "red")}}>Year</strong>: {year}</p>
+            </div>
         </div>
     )
 }
@@ -41,6 +57,7 @@ function ReferencesOutput({filename = "No_name.pdf", status="0/0"}) {
                     <p>{status}</p>
                 </div>
                 <div className="references-content-container">
+                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
                 </div>
             </div>
         </div>
