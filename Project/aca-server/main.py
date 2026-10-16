@@ -2,7 +2,7 @@ from fastapi import FastAPI, UploadFile
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, UploadFile, File, Query
-from functions import save_files, get_results
+from functions import save_files, get_results, get_status
 from uvicorn import run
 import os
 
@@ -30,6 +30,11 @@ async def upload_file(files: list[UploadFile] = File(...)):
 @app.get(SIG + "/check-results")
 def check_results(filenames: list[str] = Query(...)):
     result = get_results(filenames)
+    return result
+
+@app.get(SIG + "/check-status")
+def check_results():
+    result = get_status()
     return result
 
 # EXAMPLE FOR TESTING
