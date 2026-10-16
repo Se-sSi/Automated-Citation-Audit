@@ -44,7 +44,7 @@ def get_status() -> list[dict]:
             result_list.append({"name": file, "status":"Waiting to start...", "statusColor": "red", "complete": False})
             continue
 
-        with open(f"{RESULT_DIR}/{file[:-len(END)] + "_result.json"}", "r") as fh:
+        with open(f"{RESULT_DIR}/{file[:-len(END)] + '_result.json'}", "r") as fh:
             data = json.load(fh)
             # If the file is uploaded and has _result.json, and has refValidated true, then the references have been validated
             if data["refValidated"]:
