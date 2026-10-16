@@ -1,0 +1,20 @@
+[
+    {
+        "name": "test1adsadassdasdadasdss.pdf",
+        "status": "working through citations...",
+        "statusColor": "orange",
+        "complete": false
+    },
+    {
+        "name": "test2.pdf",
+        "status": "waiting to start...",
+        "statusColor": "red",
+        "complete": false
+    },
+    {
+        "name": "test3.pdf",
+        "status": "34/55",
+        "statusColor": "black",
+        "complete": true
+    }
+]

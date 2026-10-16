@@ -1,5 +1,6 @@
 import { useState, useCallback, useRef } from 'react';
 import './App.css';
+import SidePanel from "./components/sidePanel.jsx"
 
 // Sends data to backend
 async function sendData() {
@@ -158,16 +159,19 @@ export default function App() {
 
   // Render App to the screen
   return (
-    <div className="app">
-      <h1 className="app-title">Audit Citation</h1>
-      <UploadFile onFiles={handleFiles} />
-      {files.length > 0 && (
-        <ul className="file-list">
-          {files.map((f) => (
-            <FileItem key={f.id} file={f} />
-          ))}
-        </ul>
-      )}
-    </div>
+    <>
+      <SidePanel title="Unprocessed PDFs" content={["", ""]}/>
+      <div className="app">
+        <h1 className="app-title">Audit Citation</h1>
+        <UploadFile onFiles={handleFiles} />
+        {files.length > 0 && (
+          <ul className="file-list">
+            {files.map((f) => (
+              <FileItem key={f.id} file={f} />
+            ))}
+          </ul>
+        )}
+      </div>
+    </>
   );
 }
