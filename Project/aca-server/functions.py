@@ -41,18 +41,33 @@ def get_status() -> list[dict]:
     for file in uploaded_files:
         # If the file is uploaded but no _result.json for that file has been created, it does not have a reference list
         if file[:-len(END)] + "_result.json" not in result_files:
-            result_list.append({"name": file, "status":"Waiting to start...", "statusColor": "red", "complete": False})
+            result_list.append({
+                    "name": file,
+                    "status":"Waiting to start...",
+                    "statusColor": "red",
+                    "complete": False
+                })
             continue
 
         with open(f"{RESULT_DIR}/{file[:-len(END)] + '_result.json'}", "r") as fh:
             data = json.load(fh)
             # If the file is uploaded and has _result.json, and has refValidated true, then the references have been validated
             if data["refValidated"]:
-                result_list.append({"name": file, "status": f"{data["amountRefValidated"]}/{len(data["references"])}", "statusColor": "black", "complete": True})
+                result_list.append({
+                    "name": file,
+                    "status": f"{data['amountRefValidated']}/{len(data['references'])}",
+                    "statusColor": "black",
+                    "complete": True,
+                })
 
             # If the file is uploaded and has _result.json, but has refValidated false, then the references have not been validated
             else:
-                result_list.append({"name": file, "status": "Has created the reference list...", "statusColor": "orange", "complete": False})
+                result_list.append({
+                    "name": file,
+                    "status": "Has created the reference list...",
+                    "statusColor": "orange",
+                    "complete": False
+                })
 
     return result_list
 
