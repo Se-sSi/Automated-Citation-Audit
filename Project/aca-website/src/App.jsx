@@ -1,6 +1,5 @@
 import { useState, useCallback, useRef } from 'react';
 import './App.css';
-import ReferencesOutput from "./components/referencesOutput.jsx"
 import SidePanel from "./components/sidePanel.jsx"
 
 // Sends data to backend
@@ -145,7 +144,6 @@ export default function App() {
     <>
       <SidePanel title="Unprocessed PDFs" content={["", ""]}/>
       <div className="app">
-        <ReferencesOutput/>
         <h1 className="app-title">Audit Citation</h1>
         <UploadFile onFiles={handleFiles} />
         {files.length > 0 && (
