@@ -12,8 +12,7 @@
                 "correctAuthors": true, 
                 "year": "2014",
                 "correctYear": null,
-                "source": "https://arxiv.org/abs/2506.06941",
-                "foundSource": false
+                "source": "https://arxiv.org/abs/2506.06941"
             },
             "genMetaData":
             {
@@ -22,31 +21,28 @@
                 "correctAuthors": null, 
                 "year": "",
                 "correctYear": null,
-                "source": "https://arxiv.org/abs/2506.06941",
-                "foundSource": null
+                "source": ""
             }
         },
         {
             "id": "r2",
             "metaData": 
             {
-                "name": "Soil Microbiome Diversity as a Predictor of Drought Resilience in Alpine Meadows",
-                "authors": "Ingrid Larsson, Marcus Feldt",
-                "correctAuthors": false, 
-                "year": "2019",
-                "correctYear": true,
-                "source": "https://doi.org/10.1234/example.2019.0457",
-                "foundSource": true
+                "name": "",
+                "authors": "",
+                "correctAuthors": null, 
+                "year": "",
+                "correctYear": null,
+                "source": ""
             },
             "genMetaData":
             {
                 "name": "Soil Microbial Diversity and Drought Resistance in Alpine Grasslands",
                 "authors": "Ingrid Larsson, Marcus Feldt, Anna Kovac",
-                "correctAuthors": false, 
+                "correctAuthors": null, 
                 "year": "2019",
-                "correctYear": true,
-                "source": "https://doi.org/10.1234/example.2019.0457",
-                "foundSource": true
+                "correctYear": null,
+                "source": ""
             }
         }
     ]

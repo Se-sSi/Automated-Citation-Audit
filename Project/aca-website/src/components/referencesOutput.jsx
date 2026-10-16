@@ -1,5 +1,5 @@
 import "./referencesOutput.css"
-import { useState } from "react"
+import { useState, useEffect } from "react"
 import x_img from "../assets/x.svg"
 
 // API function call for getting results back
@@ -13,15 +13,15 @@ async function checkResults(filenames) {
         const res = await fetch(`${baseUrl}?${params}`);
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         const data = await res.json();
-        console.log(data);
+        return data;
     } catch (err) {
         console.error("Fetch failed:", err);
     }
 }
 
-function getStatusTitleColor(source, correctAuthor, correctYear) {
+function getStatusTitleColor(source, correctAuthors, correctYear) {
     if (source === "-") return "red";
-    if (correctAuthor && correctYear) return "var(--accent)";
+    if (correctAuthors && correctYear) return "var(--accent)";
     return "orange";
 }
 
@@ -31,18 +31,19 @@ function ReferenceItem(
         name = "No name", 
         source = "-", 
         author = "-", 
-        correctAuthor = false, 
+        correctAuthors = false, 
         year = "-",
         correctYear = false
     }){
+
     return(
         <div className="reference-output-container">
             <div className="reference-output-name-container">
-                <p><strong style={{color: getStatusTitleColor(source, correctAuthor, correctYear)}}>{id}</strong>: {name}</p>
+                <p><strong style={{color: getStatusTitleColor(source, correctAuthors, correctYear)}}>{id}</strong>: {name}</p>
             </div>
             <div className="reference-output-metadata-container">
                 <p><strong style={{color: (source == "-" ? "red": "green")}}>Source</strong> : {source}</p>
-                <p><strong style={{color: (correctAuthor ? "green": "red")}}>Author</strong> : {author}</p>
+                <p><strong style={{color: (correctAuthors ? "green": "red")}}>Author</strong> : {author}</p>
                 <p><strong style={{color: (correctYear ? "green": "red")}}>Year</strong> : {year}</p>
             </div>
         </div>
@@ -50,36 +51,53 @@ function ReferenceItem(
 }
 
 
-function ReferencesOutput({filename = "No_name.pdf", status="0/0", exit_func}) {
-    const [content, setContent] = useState("")
+function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
+    const [content, setContent] = useState([])
+    const [status, setStatus] = useState("0/0")
+
+    useEffect(() => {
+        let cancelled = false;
+        checkResults([filename]).then((result) => {
+            console.log(result)
+            if (!cancelled && result?.length > 0) {
+                setContent(result[0].references);
+                setStatus(`${result[0].amountRefValidated}/${result[0].references.length}`)
+            } else if (result?.length == 0) {
+                setMessage("No reference list has been created")
+            }
+        });
+        return () => { cancelled = true; };
+    }, [filename]);
 
     return(
         <div className="references-blur-container">
             <div className="references-container references-container-bg">
-                <div className="references-title-container"/>
+                <div className="references-titlebar-container"/>
             </div>
             <div className="references-container">
-                <div className="references-title-container">
-                    <p>{filename}</p>
+                <div className="references-titlebar-container">
+                    <div className="references-title-container">
+                        <p>{filename}</p>
+                    </div>
                     <div className="right-corner-container">
                         <p>{status}</p>
                         <button className="references-close-button" onClick={exit_func}>
                             <img src={x_img} alt="" />
                         </button>
                     </div>
-                    
                 </div>
                 <div className="references-content-container">
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    <ReferenceItem name="The Illusion of Thinking: Understanding the Strengths and Limitations of Reasoning Models via the Lens of Problem Complexity."/>
-                    
+                    {content.map((item) => (
+                        <ReferenceItem 
+                        key={item.id}
+                        id={item.id}
+                        name={item.metaData.name || item.genMetaData.name || undefined}
+                        source={item.metaData.source || item.genMetaData.source || undefined}
+                        author={item.metaData.authors || item.genMetaData.authors || undefined}
+                        year={item.metaData.year || item.genMetaData.year || undefined}
+                        correctAuthors={item.metaData.correctAuthors || item.genMetaData.correctAuthors || undefined}
+                        correctYear={item.metaData.correctYear || item.genMetaData.correctYear || undefined}
+                        />))}
                 </div>
             </div>
         </div>

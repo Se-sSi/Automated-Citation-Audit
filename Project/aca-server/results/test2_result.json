@@ -12,8 +12,7 @@
                 "correctAuthors": true, 
                 "year": "2022",
                 "correctYear": true,
-                "source": "https://arxiv.org/abs/2203.04518",
-                "foundSource": true
+                "source": "https://arxiv.org/abs/2203.04518"
             },
             "genMetaData":
             {
@@ -22,8 +21,7 @@
                 "correctAuthors": true, 
                 "year": "2022",
                 "correctYear": true,
-                "source": "https://arxiv.org/abs/2203.04518",
-                "foundSource": true
+                "source": "https://arxiv.org/abs/2203.04518"
             }
         },
         {
@@ -35,8 +33,7 @@
                 "correctAuthors": null, 
                 "year": "2017",
                 "correctYear": false,
-                "source": "https://doi.org/10.5678/example.2017.0132",
-                "foundSource": false
+                "source": "https://doi.org/10.5678/example.2017.0132"
             },
             "genMetaData":
             {
@@ -45,8 +42,7 @@
                 "correctAuthors": null, 
                 "year": "",
                 "correctYear": null,
-                "source": "https://doi.org/10.5678/example.2017.0132",
-                "foundSource": null
+                "source": "https://doi.org/10.5678/example.2017.0132"
             }
         }
     ]
