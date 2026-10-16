@@ -2,6 +2,7 @@ import "./referencesOutput.css"
 import { useState, useEffect } from "react"
 import x_img from "../assets/x.svg"
 
+
 // API function call for getting results back
 async function checkResults(filenames) {
     const baseUrl = "http://localhost:8000/api/check-results"
@@ -19,12 +20,16 @@ async function checkResults(filenames) {
     }
 }
 
+
+// Helper function that decides the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
     if (source === "-") return "red";
     if (correctAuthors && correctYear) return "var(--accent)";
     return "orange";
 }
 
+
+// This is a reference jsx object inside the references window
 function ReferenceItem(
     {
         id = "r0", 
@@ -51,10 +56,12 @@ function ReferenceItem(
 }
 
 
+// This is the jsx component for the references window
 function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
     const [content, setContent] = useState([])
     const [status, setStatus] = useState("0/0")
 
+    // function to fetch content on initial run
     useEffect(() => {
         let cancelled = false;
         checkResults([filename]).then((result) => {

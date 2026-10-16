@@ -4,6 +4,7 @@ import PDFItem from "./PDFItem.jsx"
 import wrench_img from "../assets/wrench.png"
 import checkmark_img from "../assets/checkmark.png"
 
+
 // GET API call to the backend to check status
 async function checkStatus() {
   const baseUrl = "http://localhost:8000/api/check-status"
@@ -18,6 +19,7 @@ async function checkStatus() {
     return;
   }
 }
+
 
 function sidePanel() {
     const [content, setContent] = useState([{name: "loading...", status: "loading..", statusColor: "red", complete: false}])
@@ -47,7 +49,7 @@ function sidePanel() {
         };
     }, []);
 
-
+    
     // function to change sidepanel page
     function changePage(newTitle) {
         if (newTitle=="Unprocessed PDFs") {
@@ -58,6 +60,7 @@ function sidePanel() {
             setShowComplete(true)
         }
     }
+
 
     // SidePanel jsx object
     return(
