@@ -1,0 +1,53 @@
+{
+    "name": "test2",
+    "refValidated": true,
+    "amountRefValidated": 1,
+    "references": [
+        {
+            "id": "r1",
+            "metaData": 
+            {
+                "name": "Sparse Attention Mechanisms for Low-Latency Speech Recognition on Edge Devices",
+                "authors": "Elena Petrova, Jonas Berg",
+                "correctAuthors": true, 
+                "year": "2022",
+                "correctYear": true,
+                "source": "https://arxiv.org/abs/2203.04518",
+                "foundSource": true
+            },
+            "genMetaData":
+            {
+                "name": "Sparse Attention for Low-Latency Speech Recognition on Edge Hardware",
+                "authors": "Elena Petrova, Jonas Berg",
+                "correctAuthors": true, 
+                "year": "2022",
+                "correctYear": true,
+                "source": "https://arxiv.org/abs/2203.04518",
+                "foundSource": true
+            }
+        },
+        {
+            "id": "r2",
+            "metaData": 
+            {
+                "name": "Thermal Fatigue in Recycled Aluminium Alloys Under Cyclic Loading",
+                "authors": "Henrik Aaltonen, Sofia Marquez",
+                "correctAuthors": null, 
+                "year": "2017",
+                "correctYear": false,
+                "source": "https://doi.org/10.5678/example.2017.0132",
+                "foundSource": false
+            },
+            "genMetaData":
+            {
+                "name": "",
+                "authors": "",
+                "correctAuthors": null, 
+                "year": "",
+                "correctYear": null,
+                "source": "https://doi.org/10.5678/example.2017.0132",
+                "foundSource": null
+            }
+        }
+    ]
+}
