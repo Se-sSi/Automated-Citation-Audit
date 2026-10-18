@@ -19,6 +19,7 @@
 #   Check that it is visible:
 #       echo $env:OPENROUTER_API_KEY      (Windows PowerShell)
 #       echo "$OPENROUTER_API_KEY"        (macOS or Linux)
+#       check all keys: Get-ChildItem Env: | Select-Object -ExpandProperty Name
 #
 # Only providers whose environment variable is actually set are used. A provider you
 # leave unset is skipped, not an error, so you can keep every block below in the file.
@@ -72,7 +73,9 @@ models = [
     "dots-studio/dots-3-note-preview:free",
     "xingchen-agi/xing4.0-29b-a4b:free",
     "google/gemma-4-31b-it:free",
-    "openrouter/free",
+    "nvidia/nemotron-3-ultra-550b-a55b:free",
+    "google/gemma-4-26b-a4b-it:free",
+    "nvidia/nemotron-3.5-lightning:free",
 ]
 
 [[providers]]
