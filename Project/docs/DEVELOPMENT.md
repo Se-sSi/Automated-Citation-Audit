@@ -26,16 +26,23 @@ copy config.example.toml config.toml     # Windows
 cp config.example.toml config.toml       # macOS or Linux
 ```
 
-Set the environment variable named by the provider you want to use, for example
-`OPENROUTER_API_KEY` (free key: <https://openrouter.ai/keys>). On Windows:
+Set the environment variable named by the provider you want to use. The template
+turns on two free providers that state they do not train on your text: Groq first
+(key: <https://console.groq.com/keys>), then local Ollama. On Windows:
 
 ```powershell
-setx OPENROUTER_API_KEY "sk-or-...."     # then open a new terminal
+setx GROQ_API_KEY "gsk_...."             # then open a new terminal
 ```
 
-On macOS or Linux, add `export OPENROUTER_API_KEY="sk-or-...."` to `~/.zshrc` or
+On macOS or Linux, add `export GROQ_API_KEY="gsk_...."` to `~/.zshrc` or
 `~/.bashrc`. A provider whose variable is not set is skipped, so a block can sit in
 the file unused. Keys are never written to `config.toml`.
+
+`OPENROUTER_API_KEY` is read the same way, but the OpenRouter block ships commented
+out: its `:free` models are served only by providers that may train on your text,
+which this project rules out, and requesting one while refusing data collection comes
+back as `404 ... matching your data policy (Free model training)`. That block's comment
+explains the two ways to enable it.
 
 `config.toml` is in `.gitignore`. Check `git status` before committing if you are
 unsure whether a file is tracked; never stage it.

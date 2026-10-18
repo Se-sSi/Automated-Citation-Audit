@@ -36,9 +36,11 @@
 #
 # So the order below is the priority order: best model first, fallbacks after.
 #
-# Every provider here gives you an API key for free and states that it does not train
-# on what you send it. Providers that do train on free-tier data (Google Gemini,
-# Mistral's Experiment tier, GitHub Models) are deliberately not included.
+# Every provider switched on here gives you an API key for free and states that it
+# does not train on what you send it. Providers that do train on free-tier data
+# (Google Gemini, Mistral's Experiment tier, GitHub Models) are deliberately not
+# included, and the OpenRouter block is left commented out for the same reason: its
+# free models train on your text. See that block for the two ways to enable it.
 #
 # Editing rules:
 #   * A block is used only when its key_env variable holds a value (or, as a
@@ -51,32 +53,41 @@
 #     seconds and a local one (Ollama) never times out, since a small local model
 #     can take minutes on a long document.
 
-[[providers]]
-# OpenRouter. Free key: https://openrouter.ai/keys
+# ---------------------------------------------------------------------------
+# OpenRouter - kept OFF, because on this service "free" and "no training" cannot
+# both hold
+# ---------------------------------------------------------------------------
+# OpenRouter gives you a free key, but its ":free" models are served only by
+# providers that may log or train on your text. The rule of this project is that
+# nothing it sends is used for training, so the free models are excluded.
 #
-# The catalogue here is the free one (model names ending in ":free"). Free requests
-# share a daily cap. extra_body below sets data_collection = "deny", which stops
-# OpenRouter from routing your text to any provider that stores or trains on it, so
-# only no-training endpoints answer.
+# The combination fails loudly if you try it - asking OpenRouter to refuse data
+# collection while naming a free model returns:
+#   404 "No endpoints found matching your data policy (Free model training)"
+# the deny filter removes every endpoint that could have answered, because free
+# endpoints are the ones that accept training.
 #
-# Free models come and go. Confirm the names before a run at
-# https://openrouter.ai/models?max_price=0 . Models that support schema-enforced
-# JSON come first because the tool asks for strict output; the rest fall back to
-# JSON mode.
-name = "openrouter"
-base_url = "https://openrouter.ai/api/v1"
-key_env = "OPENROUTER_API_KEY"
-extra_body = { provider = { data_collection = "deny" } }
-models = [
-    "nvidia/nemotron-3-super-120b-a12b:free",
-    "nvidia/nemotron-3.5-super-vl:free",
-    "dots-studio/dots-3-note-preview:free",
-    "xingchen-agi/xing4.0-29b-a4b:free",
-    "google/gemma-4-31b-it:free",
-    "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "google/gemma-4-26b-a4b-it:free",
-    "nvidia/nemotron-3.5-lightning:free",
-]
+# Two ways to switch this block on:
+#   * PAID models, as listed below (free key, but requests cost money): keep
+#     extra_body, and leave the account setting "allow providers that may train"
+#     OFF for paid models at https://openrouter.ai/settings/privacy .
+#   * FREE models: delete extra_body AND allow training for free models at that
+#     same URL. Your text may then be used for training, which this project does
+#     not accept, so this option is left to you rather than shipped as default.
+#
+# Free and paid model lists live at https://openrouter.ai/models
+# To enable the block, remove the "# " in front of every line of it.
+#
+# [[providers]]
+# name = "openrouter"
+# base_url = "https://openrouter.ai/api/v1"
+# key_env = "OPENROUTER_API_KEY"
+# extra_body = { provider = { data_collection = "deny" } }
+# models = [
+#     "nvidia/nemotron-3-super-120b-a12b",
+#     "nvidia/nemotron-3.5-super-vl",
+#     "google/gemma-4-31b-it",
+# ]
 
 [[providers]]
 # Groq, free tier, no credit card. Key: https://console.groq.com/keys

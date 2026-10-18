@@ -98,7 +98,12 @@ Three details matter for reliability:
 - **Order is priority.** Providers first, then each provider's models in the order
   written. `targets` is a flat list in that order, which is exactly what the router
   walks. A provider's optional `extra_body` rides along on each request: OpenRouter
-  uses it to refuse routing to providers that train on your data.
+  uses it to refuse routing to providers that store or train on your data. That filter
+  and a `:free` model cannot be combined — OpenRouter's free endpoints are precisely
+  the ones that accept training, so the pair leaves no endpoint and comes back as
+  `404 ... matching your data policy (Free model training)`. The example config
+  therefore ships OpenRouter commented out, with paid no-training models ready for
+  anyone who wants it.
 - **A request has a timeout, except on this machine.** Each target carries a `timeout`
   in seconds, taken from the provider's own `timeout` setting (0 means never time out).
   Left unset, a remote provider waits up to 120 seconds so a hung request cannot stall
