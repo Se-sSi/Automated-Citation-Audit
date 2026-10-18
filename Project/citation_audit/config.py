@@ -1,10 +1,16 @@
-"""Every setting, read from config.toml."""
+"""Every setting, read from config.toml.
+
+API keys are not stored here. Each provider names an environment variable with
+`key_env`, and the key is read from that variable at load time, so secrets stay out
+of config.toml and out of version control.
+"""
 
 from __future__ import annotations
 
 import logging
+import os
 import tomllib
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -50,6 +56,10 @@ class ModelTarget:
     base_url: str
     key: str
     model: str
+    # Extra JSON merged into every request body. OpenRouter reads it to enforce its
+    # routing and data policies; other providers ignore it. Kept out of equality and
+    # hashing so the frozen dataclass stays hashable.
+    extra_body: dict[str, Any] | None = field(default=None, compare=False, hash=False)
 
     @property
     def label(self) -> str:
@@ -93,7 +103,7 @@ def _text_list(section: dict[str, Any], name: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ConfigurationError(
             f'"{name}" in config.toml must be a list of model names in quotes, '
-            f'for example ["gemini-3.6-flash", "gemini-3.5-flash"].'
+            f'for example ["openai/gpt-oss-120b", "openrouter/free"].'
         )
     return [item.strip() for item in value if item.strip()]
 
@@ -116,15 +126,50 @@ def _usable_key(value: str) -> bool:
     return value.lower() not in PLACEHOLDER_KEYS
 
 
+def _env_value(env_name: str) -> str:
+    """The value of an environment variable, or "" when it is unset or blank."""
+    return os.environ.get(env_name, "").strip() if env_name else ""
+
+
+def _api_key(
+    entry: dict[str, Any],
+    field_name: str = "key",
+    env_field_name: str = "key_env",
+) -> str:
+    """Resolve a key: the named environment variable first, then an inline value.
+
+    `key_env` names an environment variable, which keeps the secret out of
+    config.toml and out of version control. A literal value is still honoured as a
+    fallback, which is convenient for local servers such as Ollama whose key is only
+    a placeholder.
+    """
+    from_env = _env_value(_text(entry, env_field_name))
+    return from_env if _usable_key(from_env) else _text(entry, field_name)
+
+
+def _extra_body(entry: dict[str, Any], label: str, path: Path) -> dict[str, Any] | None:
+    """Read the optional per-provider request extras, such as a data policy."""
+    value = entry.get("extra_body")
+    if value is None:
+        return None
+    if not isinstance(value, dict):
+        raise ConfigurationError(
+            f'"extra_body" for {label} in {path.name} must be a table, for example '
+            f'extra_body = {{ provider = {{ data_collection = "deny" }} }}.'
+        )
+    return value
+
+
 def _targets_from_providers(
     providers: list[Any], path: Path
 ) -> tuple[ModelTarget, ...]:
     """Flatten the [[providers]] list into an ordered list of model targets.
 
     Order is the order in the file: providers first, then each provider's models in
-    the order they are written. A provider whose key is blank or still the example
-    value is skipped rather than rejected, so an unused Groq or Ollama block can sit
-    in the file without breaking the run.
+    the order they are written. A provider whose key cannot be found - neither the
+    environment variable named by key_env nor an inline key - is skipped rather than
+    rejected, so an unused Groq or Ollama block can sit in the file without breaking
+    the run.
     """
     targets: list[ModelTarget] = []
     for position, entry in enumerate(providers, start=1):
@@ -134,7 +179,7 @@ def _targets_from_providers(
             )
         label = _text(entry, "name") or f"provider {position}"
         base_url = _text(entry, "base_url")
-        key = _text(entry, "key")
+        key = _api_key(entry)
         models = _text_list(entry, "models")
         if not models:
             raise ConfigurationError(
@@ -142,25 +187,35 @@ def _targets_from_providers(
                 f"delete the whole [[providers]] block if you are not using it."
             )
         if not _usable_key(key):
-            logger.info("Skipping provider %r: no API key filled in.", label)
+            env_name = _text(entry, "key_env")
+            hint = (
+                f"environment variable {env_name} is not set"
+                if env_name
+                else "no key is filled in"
+            )
+            logger.info("Skipping provider %r: %s.", label, hint)
             continue
-        targets.extend(ModelTarget(label, base_url, key, model) for model in models)
+        extra = _extra_body(entry, label, path)
+        targets.extend(
+            ModelTarget(label, base_url, key, model, extra_body=extra) for model in models
+        )
     return tuple(targets)
 
 
 def _targets_from_single_model(model: dict[str, Any], path: Path) -> tuple[ModelTarget, ...]:
     """Read the older single [model] table, so existing config files keep working."""
-    key = _text(model, "key")
+    key = _api_key(model)
     if not _usable_key(key):
         raise ConfigurationError(
-            f'[model] key in {path.name} is empty or still the example value. Paste '
-            f"your real key there, or switch to the [[providers]] list. Get a free "
-            f"Gemini key at https://aistudio.google.com/apikey"
+            f"[model] has no key in {path.name}. Set the environment variable named by "
+            f"key_env, or paste a real key there, or switch to the [[providers]] list. "
+            f"Get a free OpenRouter key at https://openrouter.ai/keys"
         )
     name = _text(model, "name")
     if not name:
         raise ConfigurationError(f'[model] name in {path.name} is empty.')
-    return (ModelTarget("model", _text(model, "base_url"), key, name),)
+    extra = _extra_body(model, "model", path)
+    return (ModelTarget("model", _text(model, "base_url"), key, name, extra_body=extra),)
 
 
 def load(path: Path | str = CONFIG_PATH) -> Settings:
@@ -169,7 +224,7 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     if not path.exists():
         raise ConfigurationError(
             f"{path.name} not found next to main.py. Copy config.example.toml to "
-            f"{path.name}, put your API key in it, and run again."
+            f"{path.name} and set the provider keys in your environment, then run again."
         )
 
     try:
@@ -196,9 +251,10 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     )
     if not targets:
         raise ConfigurationError(
-            f"No usable model in {path.name}. Every [[providers]] block needs a real "
-            f"key and at least one model name. Get a free Gemini key at "
-            f"https://aistudio.google.com/apikey"
+            f"No usable model in {path.name}. Every [[providers]] block needs a key - "
+            f"either the environment variable named by key_env or an inline key - and "
+            f"at least one model name. Get a free OpenRouter key at "
+            f"https://openrouter.ai/keys"
         )
 
     task_prompt = _text(prompt, "task")
@@ -227,7 +283,7 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         token_budget=int(budget),
         match_threshold=threshold,
         mailto=_text(resolution, "mailto"),
-        openalex_key=_text(resolution, "openalex_key"),
+        openalex_key=_api_key(resolution, "openalex_key", "openalex_key_env"),
         books_enabled=_flag(resolution, "books", True),
         output_path=_text(output, "path"),
     )

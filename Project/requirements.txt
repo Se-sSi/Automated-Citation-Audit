@@ -1,8 +1,9 @@
 # Direct dependencies. Transitive ones (anyio, certifi, tqdm, ...) are left to
 # pip rather than pinned here, so a stale freeze cannot hold back an upgrade.
 #
-# Settings live in config.toml, which Python reads with its built-in tomllib, so
-# there is no dotenv library to install.
+# Settings live in config.toml, read with the built-in tomllib, and API keys come
+# from environment variables read with the built-in os module, so there is no dotenv
+# library to install.
 
 openai==3.24.0
 pydantic==2.13.5

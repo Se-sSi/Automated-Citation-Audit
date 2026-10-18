@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import re
-from typing import TYPE_CHECKING, TypeVar
+from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
@@ -111,7 +111,9 @@ class OpenAIChatBackend:
     """Chat backend built on the OpenAI SDK.
 
     Works with OpenAI itself and with any OpenAI-compatible endpoint reached through
-    `base_url`, which is how Google Gemini models are reached.
+    `base_url`, which is how OpenRouter, Groq, Cloudflare and Google Gemini models are
+    reached. `extra_body` carries provider-specific request fields, such as
+    OpenRouter's data-policy block.
     """
 
     def __init__(
@@ -120,12 +122,16 @@ class OpenAIChatBackend:
         model: str,
         *,
         base_url: str | None = None,
+        extra_body: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_retries: int = 3,
         timeout: float = 120.0,
     ) -> None:
         if not api_key or not api_key.strip():
-            raise ModelRequestError("An API key is required. Set [model] key in config.toml.")
+            raise ModelRequestError(
+                "An API key is required. Set the environment variable named by the "
+                "provider's key_env in config.toml."
+            )
         from openai import OpenAI
 
         try:
@@ -144,6 +150,11 @@ class OpenAIChatBackend:
             raise ModelRequestError(f"Could not create the model client: {exc}") from exc
         self._model = model
         self._temperature = temperature
+        self._extra_body = extra_body or None
+
+    def _request_extras(self) -> dict[str, Any]:
+        """Provider-specific request fields, empty for providers that need none."""
+        return {"extra_body": self._extra_body} if self._extra_body else {}
 
     def _schema_text(self, schema: type[T]) -> str:
         return json.dumps(schema.model_json_schema(), indent=2)
@@ -168,6 +179,7 @@ class OpenAIChatBackend:
                 temperature=self._temperature,
                 messages=self._messages(system, user),
                 response_format=schema,
+                **self._request_extras(),
             )
         except BadRequestError as exc:
             if _looks_like_schema_rejection(exc):
@@ -203,6 +215,7 @@ class OpenAIChatBackend:
                 temperature=self._temperature,
                 messages=self._messages(system, prompt),
                 response_format={"type": "json_object"},
+                **self._request_extras(),
             )
         except Exception as exc:
             raise ModelRequestError(

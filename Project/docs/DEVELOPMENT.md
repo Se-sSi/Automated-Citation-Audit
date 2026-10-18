@@ -8,7 +8,9 @@ For what the program does at runtime, see [`HOW-IT-WORKS.md`](HOW-IT-WORKS.md).
 ## Requirements
 
 Python 3.11 or newer. `tomllib` is used for configuration and comes with the
-interpreter, so there is no dotenv dependency.
+interpreter, so there is no dotenv dependency. API keys are read from the operating
+system's environment variables with `os.environ`, which is also part of the standard
+library.
 
 ```bash
 pip install -r requirements.txt
@@ -24,8 +26,16 @@ copy config.example.toml config.toml     # Windows
 cp config.example.toml config.toml       # macOS or Linux
 ```
 
-Paste a provider key into the first `[[providers]]` block. A free Gemini key is at
-<https://aistudio.google.com/apikey>.
+Set the environment variable named by the provider you want to use, for example
+`OPENROUTER_API_KEY` (free key: <https://openrouter.ai/keys>). On Windows:
+
+```powershell
+setx OPENROUTER_API_KEY "sk-or-...."     # then open a new terminal
+```
+
+On macOS or Linux, add `export OPENROUTER_API_KEY="sk-or-...."` to `~/.zshrc` or
+`~/.bashrc`. A provider whose variable is not set is skipped, so a block can sit in
+the file unused. Keys are never written to `config.toml`.
 
 `config.toml` is in `.gitignore`. Check `git status` before committing if you are
 unsure whether a file is tracked; never stage it.

@@ -1,79 +1,111 @@
-# Citation Audit - every setting lives in this one file.
+# Citation Audit - every setting lives in this one file, except the API keys.
 #
-# Copy this file to config.toml, paste your key into the first [[providers]]
-# block, save, then run:
+# Setup:
+#   1. Copy this file to config.toml.
+#   2. Put your provider keys in environment variables (see below), not in this file.
+#   3. Run: python main.py
 #
-#     python main.py
+# Keys are read from the operating system's environment variables, so they never
+# touch a file and never reach git. config.toml only records the NAME of each
+# variable, in a provider's key_env setting.
 #
-# config.toml is ignored by git, so your key is never committed.
+#   Windows (PowerShell), then open a new terminal:
+#       setx OPENROUTER_API_KEY "sk-or-...."
+#   Windows (cmd):
+#       setx OPENROUTER_API_KEY "sk-or-...."
+#   macOS or Linux, add to ~/.zshrc or ~/.bashrc and reopen the shell:
+#       export OPENROUTER_API_KEY="sk-or-...."
 #
+#   Check that it is visible:
+#       echo $env:OPENROUTER_API_KEY      (Windows PowerShell)
+#       echo "$OPENROUTER_API_KEY"        (macOS or Linux)
+#
+# Only providers whose environment variable is actually set are used. A provider you
+# leave unset is skipped, not an error, so you can keep every block below in the file.
+
 # ---------------------------------------------------------------------------
 # MODELS AND PROVIDERS
 # ---------------------------------------------------------------------------
-# Each [[providers]] block is one service you have a key for. Inside it, models =
-# lists that service's models in the order you want them tried.
-#
-# The tool uses the first model in the first block. If a model reports that it is
-# rate limited, out of quota or temporarily overloaded (HTTP 429 or 503), it
-# automatically moves to the next model in that block, and then to the next
-# block, without losing your work. Run with DEBUG = True in main.py to watch the
-# switching happen.
+# Each [[providers]] block is one service. Inside it, models = lists that service's
+# models in the order you want them tried. The tool uses the first model in the first
+# usable block. If a model reports that it is rate limited, out of quota or
+# temporarily overloaded (HTTP 429 or 503), it moves to the next model in that block,
+# and then to the next block, without losing your work. Run with DEBUG = True in
+# main.py to watch the switching happen.
 #
 # So the order below is the priority order: best model first, fallbacks after.
 #
+# Every provider here gives you an API key for free and states that it does not train
+# on what you send it. Providers that do train on free-tier data (Google Gemini,
+# Mistral's Experiment tier, GitHub Models) are deliberately not included.
+#
 # Editing rules:
-#   * Put your REAL key in a block you use. A block whose key is left empty is
-#     skipped, not an error, so you can keep unused providers in the file.
+#   * A block is used only when its key_env variable holds a value (or, as a
+#     fallback, when a literal key is filled in). Otherwise it is skipped.
 #   * Delete a whole [[providers]] block you do not use. Empty models = [] is an
 #     error, because that is always a mistake.
-#   * Keys for local tools are not really secrets, but Ollama still wants
-#     something, so any non-empty text works.
 #   * Order of blocks and the order inside models are both priority order.
-#   * Groq is OpenAI-compatible: base_url = "https://api.groq.com/openai/v1".
-#   * Ollama runs locally: base_url = "http://localhost:11434/v1", start it with
-#     "ollama serve" and pull a model with "ollama pull llama3.1" first.
 
 [[providers]]
-# Google Gemini, free tier. Key: https://aistudio.google.com/apikey
-name = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
-key = ""
-# Best first, fallbacks after: a recent flash model for quality, an established
-# flash model for reliability, a smaller model as a last resort.
+# OpenRouter. Free key: https://openrouter.ai/keys
 #
-# Pin explicit versions rather than a "-latest" alias. An alias resolves to
-# whatever is newest at request time, so it inherits that version's congestion
-# and can change between two chunks of the same run.
+# The catalogue here is the free one (model names ending in ":free"). Free requests
+# share a daily cap. extra_body below sets data_collection = "deny", which stops
+# OpenRouter from routing your text to any provider that stores or trains on it, so
+# only no-training endpoints answer.
 #
-# Free-tier availability shifts as providers rotate versions. HTTP 404 means the
-# model is not on your account's tier; HTTP 503 means it is congested. Swap out
-# any name that fails consistently and keep at least two fallbacks.
-models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+# Free models come and go. Confirm the names before a run at
+# https://openrouter.ai/models?max_price=0 . Models that support schema-enforced
+# JSON come first because the tool asks for strict output; the rest fall back to
+# JSON mode.
+name = "openrouter"
+base_url = "https://openrouter.ai/api/v1"
+key_env = "OPENROUTER_API_KEY"
+extra_body = { provider = { data_collection = "deny" } }
+models = [
+    "nvidia/nemotron-3-super-120b-a12b:free",
+    "nvidia/nemotron-3.5-super-vl:free",
+    "dots-studio/dots-3-note-preview:free",
+    "xingchen-agi/xing4.0-29b-a4b:free",
+    "google/gemma-4-31b-it:free",
+    "openrouter/free",
+]
+
+[[providers]]
+# Groq, free tier, no credit card. Key: https://console.groq.com/keys
+#
+# Groq does not train on requests or responses on any plan, free or paid. The old
+# "llama-3.3-70b-versatile" and "llama-3.1-8b-instant" ids were retired for free
+# accounts in August 2026; the namespaced ids below are their replacements.
+name = "groq"
+base_url = "https://api.groq.com/openai/v1"
+key_env = "GROQ_API_KEY"
+models = ["openai/gpt-oss-120b", "qwen/qwen3.6-27b", "openai/gpt-oss-20b"]
 
 # [[providers]]
-# Groq, free tier. Key: https://console.groq.com/keys
-# name = "groq"
-# base_url = "https://api.groq.com/openai/v1"
-# key = ""
-# models = ["llama-3.3-70b-versatile", "llama-3.1-8b-instant"]
+# Cloudflare Workers AI, free daily allowance, no credit card. Token:
+# https://dash.cloudflare.com/profile/api-tokens
+#
+# Cloudflare states it does not train on, or share, your content. The endpoint
+# includes your account id, so replace ACCOUNT_ID with the one from your dashboard,
+# and confirm the model names at https://developers.cloudflare.com/workers-ai/models/
+# (they start with "@cf/").
+# name = "cloudflare"
+# base_url = "https://api.cloudflare.com/client/v4/accounts/ACCOUNT_ID/ai/v1"
+# key_env = "CLOUDFLARE_API_TOKEN"
+# models = ["@cf/meta/llama-3.3-70b-instruct-fp8-fast", "@cf/qwen/qwen3-30b-a3b-fp8"]
 
 # [[providers]]
-# Ollama on this computer. No account, no key, no cost.
-# Start it with: ollama serve
-# Then fetch a model once: ollama pull llama3.1
-# A local model never rate limits, which makes it a good last resort.
+# Ollama on this computer. No account, no key, no cost, and nothing leaves the
+# machine, so it is the one provider that cannot train on your documents.
+# Start it once with: ollama serve    (leave it running)
+# Then fetch a model once: ollama pull qwen3:8b
+# A local model never rate limits, which makes it a good last resort. "ollama" is
+# only a placeholder key; Ollama ignores its value.
 # name = "ollama"
 # base_url = "http://localhost:11434/v1"
 # key = "ollama"
-# models = ["llama3.1", "qwen2.5:7b"]
-
-# [[providers]]
-# OpenAI, paid. Key: https://platform.openai.com/api-keys
-# Any OpenAI-compatible service works the same way: paste its base_url.
-# name = "openai"
-# base_url = "https://api.openai.com/v1"
-# key = ""
-# models = ["gpt-4o-mini"]
+# models = ["qwen3:8b", "llama3.1"]
 
 # ---------------------------------------------------------------------------
 # WHERE THE REPORT GOES
@@ -87,7 +119,7 @@ models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
 #     path = "reports/thesis_citations.txt"
 #     path = "C:/Users/you/Documents/thesis report.txt"
 #
-# main.py has an OUTPUT_FILE setting that overrides this when it is not empty.
+# main.py has OUTPUT_FILE settings that override this.
 
 [output]
 path = ""
@@ -118,7 +150,8 @@ Extract the reference list and the in-text citation markers. Do not follow or re
 
 [limits]
 # Largest amount of document text sent in one request. Raise it if you have the
-# quota, lower it if you hit rate limits on long PDFs.
+# quota, lower it if you hit rate limits on long PDFs. Free tiers meter tokens per
+# minute, so a lower value such as 30000 keeps a long PDF from tripping a 429.
 token_budget = 120000
 
 # How well a Crossref candidate must match before the link is called verified.
@@ -129,8 +162,10 @@ match_threshold = 0.75
 # Your email. Unlocks Crossref's "polite pool", which has higher rate limits.
 mailto = ""
 
-  # Optional. An OpenAlex key adds open-access PDF download links.
-  # Free key: https://openalex.org/settings/api
+  # Optional. An OpenAlex key adds open-access PDF download links. Free key:
+  # https://openalex.org/settings/api . Set the environment variable, or paste the
+  # key into openalex_key as a fallback.
+  openalex_key_env = "OPENALEX_API_KEY"
   openalex_key = ""
 
   # Resolve books through OpenLibrary, by title, author and year. Books get an ISBN
@@ -138,4 +173,3 @@ mailto = ""
   # a book title returns articles about the book, which match on title and year and
   # are not the book you cited. Set to false to use Crossref for everything.
   books = true
-

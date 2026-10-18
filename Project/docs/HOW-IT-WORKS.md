@@ -87,14 +87,18 @@ passed to `extract_citations_to_json`, `resolve_single_citation` or the older
 
 Two details matter for reliability:
 
-- **Providers with a blank key are skipped, not rejected.** A file can hold a Gemini
-  block, a Groq block and a local Ollama block; only the ones with a key are used. The
-  example key value is recognised as a placeholder rather than sent to a provider,
-  because a placeholder comes back as an authentication error that looks like a wrong
-  key.
+- **Providers with no usable key are skipped, not rejected.** Each provider names an
+  environment variable in `key_env`, and the key is read from that variable at load
+  time, so secrets never live in `config.toml`. An inline `key` still works as a
+  fallback, which suits a local Ollama server whose key is only a placeholder. A
+  provider whose variable is unset is skipped, so a file can hold an OpenRouter block
+  and a Groq block and use only the one you have a key for. Placeholder values are
+  recognised rather than sent to a provider, because a placeholder comes back as an
+  authentication error that looks like a wrong key.
 - **Order is priority.** Providers first, then each provider's models in the order
   written. `targets` is a flat list in that order, which is exactly what the router
-  walks.
+  walks. A provider's optional `extra_body` rides along on each request: OpenRouter
+  uses it to refuse routing to providers that train on your data.
 
 Invalid settings fail here with a message naming the fix, before any network call.
 

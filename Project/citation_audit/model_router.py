@@ -120,7 +120,12 @@ class ModelRouter:
     def _backend(self, target: ModelTarget) -> OpenAIChatBackend:
         backend = self._backends.get(target.label)
         if backend is None:
-            backend = OpenAIChatBackend(target.key, target.model, base_url=target.base_url)
+            backend = OpenAIChatBackend(
+                target.key,
+                target.model,
+                base_url=target.base_url,
+                extra_body=target.extra_body,
+            )
             self._backends[target.label] = backend
         return backend
 
