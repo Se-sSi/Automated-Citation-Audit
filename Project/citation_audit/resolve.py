@@ -22,6 +22,12 @@ CROSSREF_WORKS_URL = "https://api.crossref.org/works"
 OPENALEX_WORKS_URL = "https://api.openalex.org/works"
 
 DEFAULT_MATCH_THRESHOLD = 0.75
+# Minimum seconds between requests to Crossref and OpenAlex. 0.34s is roughly three
+# requests per second, which is the free "polite pool" limit Crossref applies to the
+# list and search requests this tool makes (get-by-DOI is allowed 10/s). OpenAlex
+# allows 10/s without a key and 30/s with a free key, so Crossref's list limit is the
+# binding one. Setting [resolution] mailto opts into that free polite pool; without
+# it the public pool is 1 list request per second.
 POLITE_POOL_INTERVAL = 0.34
 MAX_BACKOFF_SECONDS = 30.0
 USER_AGENT = "AutomatedCitationAudit/1.0 (student project)"

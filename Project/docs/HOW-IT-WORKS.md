@@ -141,9 +141,13 @@ extracted, since a wrong repair is worse than a visible defect.
 
 ### 3. Chunking
 
-Pages are grouped so each request stays within `[limits] token_budget`, counted with
-`tiktoken` when available and a character heuristic otherwise. A page larger than the
-budget is kept whole rather than split, so no page is silently truncated.
+There is no limit by default: `[limits] token_budget` is 0, so the whole document is
+sent in a single request. Set a positive budget to split a long PDF across several
+requests, which is worth doing when a free tier's tokens-per-minute cap would reject
+the whole document at once. Pages are counted with `tiktoken` when available and a
+character heuristic otherwise. Either way no page is split or truncated: a page larger
+than the budget is kept whole, and a document that exceeds the budget is only broken
+at page boundaries.
 
 The report records when a document was split, since cross-page context is lost at the
 boundary.

@@ -361,12 +361,16 @@ def page_token_count(pages: list[Page]) -> int:
 def chunk_pages(pages: list[Page], token_budget: int) -> list[list[Page]]:
     """Group pages so each group stays within the token budget.
 
-    A single page larger than the budget is kept whole rather than split, so no
-    page is ever silently truncated.
+    A budget of zero or less means no limit: every page goes in one group, so the
+    whole document is sent in a single request and nothing is split. With a positive
+    budget, a single page larger than it is kept whole rather than split, so no page
+    is ever silently truncated.
     """
     if not pages:
         return []
-    budget = max(1, token_budget)
+    if token_budget <= 0:
+        return [pages]
+    budget = token_budget
     groups: list[list[Page]] = []
     current: list[Page] = []
     current_tokens = 0

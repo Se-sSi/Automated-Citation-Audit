@@ -39,7 +39,7 @@ PLACEHOLDER_KEYS = frozenset(
     }
 )
 
-DEFAULT_TOKEN_BUDGET = 120_000
+DEFAULT_TOKEN_BUDGET = 0  # 0 means no limit: the whole document goes in one request.
 DEFAULT_MATCH_THRESHOLD = 0.75
 
 
@@ -269,8 +269,11 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         )
 
     budget = _number(limits, "token_budget", float(DEFAULT_TOKEN_BUDGET))
-    if budget <= 0:
-        raise ConfigurationError(f"[limits] token_budget in {path.name} must be positive.")
+    if budget < 0:
+        raise ConfigurationError(
+            f"[limits] token_budget in {path.name} cannot be negative. Use 0 for no "
+            f"limit, or a positive number of tokens to split the document."
+        )
 
     first = targets[0]
     return Settings(

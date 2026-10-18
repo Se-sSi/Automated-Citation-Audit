@@ -149,10 +149,12 @@ For each reference, report:
 Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI or a URL that is not printed in the text."""
 
 [limits]
-# Largest amount of document text sent in one request. Raise it if you have the
-# quota, lower it if you hit rate limits on long PDFs. Free tiers meter tokens per
-# minute, so a lower value such as 30000 keeps a long PDF from tripping a 429.
-token_budget = 120000
+# Largest amount of text sent in one request. 0 (the default) means no limit: the
+# whole document goes in a single request, counted with tiktoken. Set a positive
+# number of tokens to split a long PDF across several requests. A free tier's
+# tokens-per-minute cap is the usual reason to split; nothing is ever truncated
+# either way, since a page larger than the budget is kept whole.
+token_budget = 0
 
 # How well a Crossref candidate must match before the link is called verified.
 # Higher is stricter. 0.75 is the tested default.
