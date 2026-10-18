@@ -81,6 +81,11 @@ class ModelTarget:
     # Seconds to wait for a reply, or None to never time out. A local server such as
     # Ollama is left unlimited by default.
     timeout: float | None = DEFAULT_REQUEST_TIMEOUT
+    # How many tokens the model may write, or None to accept the provider's own
+    # default. Providers default to a small allowance, which reasoning models spend
+    # entirely on thinking - they then return no JSON at all, only a 400 saying the
+    # completion cap was reached before the answer started.
+    max_completion_tokens: int | None = None
 
     @property
     def label(self) -> str:
@@ -206,6 +211,29 @@ def _request_timeout(
     return None if value == 0 else float(value)
 
 
+def _completion_budget(entry: dict[str, Any], label: str, path: Path) -> int | None:
+    """A provider's own completion-token cap, or None to accept its default.
+
+    Set this on a reasoning model's provider: without a cap, the model can spend the
+    provider's whole default allowance thinking and return an empty answer that fails
+    JSON validation.
+    """
+    value = entry.get("max_completion_tokens")
+    if value is None:
+        return None
+    if isinstance(value, bool) or not isinstance(value, int):
+        raise ConfigurationError(
+            f'"max_completion_tokens" for {label} in {path.name} must be a whole '
+            f"number of tokens, or 0 to keep the provider's own default."
+        )
+    if value < 0:
+        raise ConfigurationError(
+            f'"max_completion_tokens" for {label} in {path.name} cannot be negative. '
+            f"Use 0 to keep the provider's own default."
+        )
+    return value or None
+
+
 def _targets_from_providers(
     providers: list[Any], path: Path
 ) -> tuple[ModelTarget, ...]:
@@ -248,8 +276,17 @@ def _targets_from_providers(
             continue
         extra = _extra_body(entry, label, path)
         timeout = _request_timeout(entry, base_url, label, path)
+        budget = _completion_budget(entry, label, path)
         targets.extend(
-            ModelTarget(label, base_url, key, model, extra_body=extra, timeout=timeout)
+            ModelTarget(
+                label,
+                base_url,
+                key,
+                model,
+                extra_body=extra,
+                timeout=timeout,
+                max_completion_tokens=budget,
+            )
             for model in models
         )
     return tuple(targets)
@@ -270,9 +307,16 @@ def _targets_from_single_model(model: dict[str, Any], path: Path) -> tuple[Model
     base_url = _text(model, "base_url")
     extra = _extra_body(model, "model", path)
     timeout = _request_timeout(model, base_url, "model", path)
+    budget = _completion_budget(model, "model", path)
     return (
         ModelTarget(
-            "model", base_url, key, name, extra_body=extra, timeout=timeout
+            "model",
+            base_url,
+            key,
+            name,
+            extra_body=extra,
+            timeout=timeout,
+            max_completion_tokens=budget,
         ),
     )
 

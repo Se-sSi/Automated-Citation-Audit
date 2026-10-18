@@ -85,7 +85,7 @@ both directions.
 passed to `extract_citations_to_json`, `resolve_single_citation` or the older
 `audit_pdf` comes from here.
 
-Three details matter for reliability:
+Four details matter for reliability:
 
 - **Providers with no usable key are skipped, not rejected.** Each provider names an
   environment variable in `key_env`, and the key is read from that variable at load
@@ -110,6 +110,14 @@ Three details matter for reliability:
   a run, while a server on this machine — a `localhost` or `127.0.0.1` address such as
   Ollama — is given no timeout at all. A small local model can take minutes on a long
   document, and cutting it off mid-answer would be wrong.
+- **A reasoning model needs a stated answer allowance.** A provider's own default for
+  how much a model may write is small, and a model that reasons first can spend all of
+  it thinking, returning nothing. The endpoint then reports an empty generation and the
+  failure arrives as a `400 json_validate_failed`, blaming the prompt for an answer
+  that never started. `max_completion_tokens` on a provider fixes this, and a backend
+  with no budget set retries once with room to finish if a provider reports the cap was
+  hit: 16384 on Groq's `openai/gpt-oss-120b` answered a three-page bibliography in
+  about 13000 tokens.
 
 Invalid settings fail here with a message naming the fix, before any network call.
 
@@ -194,6 +202,12 @@ wording is what separates them — and the request is retried once in JSON mode 
 schema written into the prompt, still validating through Pydantic. If the endpoint
 supports neither, the run stops with that fact stated. Any other error surfaces
 immediately.
+
+The same detail-reading catches a model that ran out of allowance before it could
+answer: a 400 whose body says the completion cap was reached is retried once with room
+to finish, rather than being reported as a bad prompt. A provider that reports the cap
+even after the raise has its own `max_completion_tokens` raised in `config.toml`, which
+the error names.
 
 **Capacity errors move to the next model; configuration errors stop the run.** This
 distinction is the point of the router. A rate limit, exhausted quota or congested

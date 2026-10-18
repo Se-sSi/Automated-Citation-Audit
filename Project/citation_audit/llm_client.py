@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import re
+from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
@@ -73,14 +74,37 @@ _CONFIGURATION_MARKERS = (
     "invalid request",
 )
 
+# Completion tokens allowed when a provider's own default allowance ran out mid-answer.
+# 16384 leaves room for a reasoning model on a three-page bibliography, which answered
+# inside 13000 tokens when measured.
+_AUTO_COMPLETION_BUDGET = 16384
+
+# Wording a provider uses when the model spent its answer allowance thinking and never
+# reached the answer. The reply is empty, so JSON validation fails and the message
+# blames the prompt instead of the missing allowance.
+_COMPLETION_CAP_MARKERS = (
+    "max completion tokens",
+    "max tokens reached",
+    "max_tokens reached",
+)
+
 
 class _SchemaUnsupported(Exception):
     """Internal signal that the endpoint cannot enforce a JSON schema."""
 
 
+class _CompletionBudgetExceeded(Exception):
+    """Internal signal that the model ran out of allowance before writing its answer."""
+
+
 def _looks_like_schema_rejection(exc: Exception) -> bool:
     message = str(exc).lower()
     return any(marker in message for marker in _JSON_MODE_MARKERS)
+
+
+def _looks_like_completion_cap(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return any(marker in message for marker in _COMPLETION_CAP_MARKERS)
 
 
 def is_capacity_error(exc: Exception) -> bool:
@@ -126,6 +150,7 @@ class OpenAIChatBackend:
         temperature: float = 0.0,
         max_retries: int = 3,
         timeout: float | None = 120.0,
+        max_completion_tokens: int | None = None,
     ) -> None:
         if not api_key or not api_key.strip():
             raise ModelRequestError(
@@ -151,6 +176,7 @@ class OpenAIChatBackend:
         self._model = model
         self._temperature = temperature
         self._extra_body = extra_body or None
+        self._max_completion_tokens = max_completion_tokens
 
     def _request_extras(self) -> dict[str, Any]:
         """Provider-specific request fields, empty for providers that need none."""
@@ -170,58 +196,101 @@ class OpenAIChatBackend:
             ChatCompletionUserMessageParam(role="user", content=user),
         ]
 
+    def _request_budget(self, send: Callable[[int | None], Any]) -> Any:
+        """Run one request, retrying with room to finish if the answer ran out of it.
+
+        A reasoning model can spend a provider's whole default completion allowance on
+        thinking and return an empty answer, which arrives as a 400 blaming the prompt.
+        That is a missing allowance rather than a bad request, so one more attempt with
+        enough tokens to reach the answer is worth making.
+        """
+        try:
+            return send(self._max_completion_tokens)
+        except _CompletionBudgetExceeded as exc:
+            if self._max_completion_tokens is not None:
+                raise ModelRequestError(
+                    f"The model spent its whole {self._max_completion_tokens}-token "
+                    f"answer allowance thinking, so no answer reached the endpoint. "
+                    f"Raise max_completion_tokens for this provider in config.toml, or "
+                    f"use a model that answers without reasoning first."
+                ) from exc
+        try:
+            return send(_AUTO_COMPLETION_BUDGET)
+        except _CompletionBudgetExceeded as raised:
+            raise ModelRequestError(
+                f"The model still could not finish its answer within "
+                f"{_AUTO_COMPLETION_BUDGET} tokens. Set max_completion_tokens for this "
+                f"provider in config.toml to a larger number."
+            ) from raised
+
     def _complete_strict(self, system: str, user: str, schema: type[T]) -> T:
         from openai import BadRequestError
 
-        try:
-            completion = self._client.chat.completions.parse(
-                model=self._model,
-                temperature=self._temperature,
-                messages=self._messages(system, user),
-                response_format=schema,
-                **self._request_extras(),
-            )
-        except BadRequestError as exc:
-            if _looks_like_schema_rejection(exc):
-                raise _SchemaUnsupported(str(exc)) from exc
-            # Lead with what the provider actually said rather than guessing at the
-            # cause, because an invalid key also arrives as a 400 and the specific
-            # wording in the detail is what identifies which one it was.
-            raise ModelRequestError(
-                f"The provider rejected the request (HTTP 400): {exc}. "
-                f"Check that model '{self._model}' is correct and that the key is "
-                f"valid for this endpoint."
-            ) from exc
-        except Exception as exc:
-            raise ModelRequestError(f"The model request failed: {exc}") from exc
+        def send(budget: int | None) -> T:
+            kwargs = {"max_completion_tokens": budget} if budget else {}
+            try:
+                completion = self._client.chat.completions.parse(
+                    model=self._model,
+                    temperature=self._temperature,
+                    messages=self._messages(system, user),
+                    response_format=schema,
+                    **kwargs,
+                    **self._request_extras(),
+                )
+            except BadRequestError as exc:
+                if _looks_like_schema_rejection(exc):
+                    raise _SchemaUnsupported(str(exc)) from exc
+                if _looks_like_completion_cap(exc):
+                    raise _CompletionBudgetExceeded(str(exc)) from exc
+                # Lead with what the provider actually said rather than guessing at the
+                # cause, because an invalid key also arrives as a 400 and the specific
+                # wording in the detail is what identifies which one it was.
+                raise ModelRequestError(
+                    f"The provider rejected the request (HTTP 400): {exc}. "
+                    f"Check that model '{self._model}' is correct and that the key is "
+                    f"valid for this endpoint."
+                ) from exc
+            except Exception as exc:
+                raise ModelRequestError(f"The model request failed: {exc}") from exc
 
-        message = completion.choices[0].message
-        refusal = getattr(message, "refusal", None)
-        if refusal:
-            raise ModelRequestError(f"The model refused to answer: {refusal}")
-        parsed = getattr(message, "parsed", None)
-        if parsed is None:
-            raise ModelRequestError(
-                "The model returned a response that did not match the expected schema. "
-                "Try a different model, or one with structured-output support."
-            )
-        return parsed
+            message = completion.choices[0].message
+            refusal = getattr(message, "refusal", None)
+            if refusal:
+                raise ModelRequestError(f"The model refused to answer: {refusal}")
+            parsed = getattr(message, "parsed", None)
+            if parsed is None:
+                raise ModelRequestError(
+                    "The model returned a response that did not match the expected "
+                    "schema. Try a different model, or one with structured-output "
+                    "support."
+                )
+            return parsed
+
+        return self._request_budget(send)
 
     def _complete_json_mode(self, system: str, user: str, schema: type[T]) -> T:
         prompt = f"{user}\n\n{_SCHEMA_HINT.format(schema=self._schema_text(schema))}"
-        try:
-            completion = self._client.chat.completions.create(
-                model=self._model,
-                temperature=self._temperature,
-                messages=self._messages(system, prompt),
-                response_format={"type": "json_object"},
-                **self._request_extras(),
-            )
-        except Exception as exc:
-            raise ModelRequestError(
-                "The model rejected JSON-mode output, so this endpoint supports neither "
-                f"schema enforcement nor JSON mode. Details: {exc}"
-            ) from exc
+
+        def send(budget: int | None) -> Any:
+            kwargs = {"max_completion_tokens": budget} if budget else {}
+            try:
+                return self._client.chat.completions.create(
+                    model=self._model,
+                    temperature=self._temperature,
+                    messages=self._messages(system, prompt),
+                    response_format={"type": "json_object"},
+                    **kwargs,
+                    **self._request_extras(),
+                )
+            except Exception as exc:
+                if _looks_like_completion_cap(exc):
+                    raise _CompletionBudgetExceeded(str(exc)) from exc
+                raise ModelRequestError(
+                    "The model rejected JSON-mode output, so this endpoint supports "
+                    f"neither schema enforcement nor JSON mode. Details: {exc}"
+                ) from exc
+
+        completion = self._request_budget(send)
 
         content = completion.choices[0].message.content or ""
         try:

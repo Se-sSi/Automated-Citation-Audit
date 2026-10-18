@@ -134,6 +134,7 @@ class ModelRouter:
                 base_url=target.base_url,
                 extra_body=target.extra_body,
                 timeout=target.timeout,
+                max_completion_tokens=target.max_completion_tokens,
             )
             self._backends[target.label] = backend
         return backend

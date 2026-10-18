@@ -52,6 +52,11 @@
 #     take; 0 means never time out. Left out, a remote provider waits up to 120
 #     seconds and a local one (Ollama) never times out, since a small local model
 #     can take minutes on a long document.
+#   * Optional: "max_completion_tokens = <tokens>" caps how much the model may
+#     write. Left out, the provider's own default is used, which is too small for a
+#     model that reasons before it answers: it then spends the whole budget thinking
+#     and returns no JSON at all. Set it on any reasoning model, as the Groq block
+#     below does. 0 means the provider's default.
 
 # ---------------------------------------------------------------------------
 # OpenRouter - kept OFF, because on this service "free" and "no training" cannot
@@ -83,6 +88,8 @@
 # base_url = "https://openrouter.ai/api/v1"
 # key_env = "OPENROUTER_API_KEY"
 # extra_body = { provider = { data_collection = "deny" } }
+# The models below reason before they answer, so give them room to finish:
+# max_completion_tokens = 16384
 # models = [
 #     "nvidia/nemotron-3-super-120b-a12b",
 #     "nvidia/nemotron-3.5-super-vl",
@@ -94,11 +101,19 @@
 #
 # Groq does not train on requests or responses on any plan, free or paid. The old
 # "llama-3.3-70b-versatile" and "llama-3.1-8b-instant" ids were retired for free
-# accounts in August 2026; the namespaced ids below are their replacements.
+# accounts in August 2026, and these three are what the free tier offers now:
+# https://console.groq.com/docs/models . Confirm the names before a run.
+#
+# max_completion_tokens is not optional here. gpt-oss-120b reasons before it answers,
+# and a provider's own default allowance is smaller than that reasoning, so the model
+# spends the whole budget thinking and returns no JSON at all - which arrives as a 400
+# saying "json_validate_failed", as if the prompt were wrong. 16384 measured fine: a
+# three-page bibliography needed about 13000 tokens to answer.
 name = "groq"
 base_url = "https://api.groq.com/openai/v1"
 key_env = "GROQ_API_KEY"
-models = ["openai/gpt-oss-120b", "qwen/qwen3.6-27b", "openai/gpt-oss-20b"]
+max_completion_tokens = 16384
+models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 
 # [[providers]]
 # Cloudflare Workers AI, free daily allowance, no credit card. Token:

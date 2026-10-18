@@ -12,3 +12,4 @@ config.toml
 # Reports the tool writes. The example PDF stays tracked; its output does not.
 *_citations.txt
 Example material/**/output*.txt
+Example material/**/citations*.json
