@@ -6,23 +6,40 @@ For how to work on the code itself, see [`DEVELOPMENT.md`](DEVELOPMENT.md).
 
 ## The shape of it
 
-One function does the work: `audit_pdf(pdf_path)`. Everything else is a module behind
-it.
+Two functions do the work, and they are meant to be used in order:
+
+- **`extract_citations_to_json(pdf_path, output_path)`** reads a PDF and writes a
+  JSON array of the citations it finds, copied from the document.
+- **`resolve_single_citation(citation)`** takes one of those citations, checks it
+  against Crossref and OpenLibrary, and returns the same citation with the title and
+  source corrected and the correction fields filled in.
+
+Splitting the program in two means the expensive, model-driven reading step runs once.
+The lookup step runs one citation at a time, so a caller can cache, retry or spread
+those lookups out, and can re-check a citation without reading the PDF again.
 
 ```
 PDF file
   │
   ├─ pdf_text.py      PDF ──▶ per-page Markdown text
+  │                     └─ reference_section(): keep only the bibliography
   │
   ├─ model_router.py  try models in priority order until one answers
   │   └─ llm_client.py    text in ──▶ citations as JSON, schema-enforced
   │
-  ├─ pipeline.py      merge duplicates, then resolve each citation
-  │   ├─ books.py        books  ──▶ OpenLibrary ──▶ ISBN
-  │   └─ resolve.py      works  ──▶ Crossref ──▶ DOI
+  ├─ extract.py       merge duplicates ──▶ citations.json  (function one)
   │
-  └─ report.py        resolved citations ──▶ text report
+  └─ verify.py        one citation ──▶ a checked citation (function two)
+      ├─ books.py        books  ──▶ OpenLibrary ──▶ ISBN
+      └─ resolve.py      works  ──▶ Crossref ──▶ DOI
+
+pipeline.audit_pdf  the older all-in-one: both stages, one text report
+report.py           resolved citations ──▶ that text report
 ```
+
+`pipeline.audit_pdf` is kept so the text report and the existing checks keep working.
+It runs the same two stages, unmodified, one after the other. New code should call the
+two functions directly.
 
 The single most important property: **the model reads, the code looks up.** The model
 is asked only to read references out of the document and structure them. Every link in
@@ -30,12 +47,43 @@ the report comes from a real metadata record found by our own code. A language m
 asked for a URL will confidently invent one, and a fabricated link is worse than no
 link — it costs the user time and teaches them to distrust the report.
 
+## The citation objects
+
+Both functions pass citations as JSON objects with the same nine fields:
+
+```json
+{
+  "id": "r1",
+  "name": "Tidal Rhythms and Memory Consolidation",
+  "authors": "Adam Smith, Yellow Stone",
+  "correctAuthors": null,
+  "year": "2014",
+  "correctYear": null,
+  "source": "https://arxiv.org/abs/2506.06941",
+  "foundSource": true,
+  "rawText": "Smith, A., Stone, Y. (2014). Tidal Rhythms. arXiv:2506.06941"
+}
+```
+
+Function one fills every field from the document and leaves both correction fields
+`null`. Nothing is corrected: `name`, `authors` and `year` are what the PDF says, and
+`source` is the DOI or URL printed in the entry, copied as printed. `rawText` is the
+whole entry, verbatim, so anything the structured fields miss is still there.
+
+Function two fills in the corrections. `name` becomes the verified title and `source`
+becomes the verified link; `authors` and `year` keep what the PDF printed, with the
+record's own values placed in `correctAuthors` and `correctYear`. `rawText` is
+replaced by a short note saying what was verified, what changed, and why anything
+could not be resolved. `foundSource` is `true` whenever `source` is non-empty, in
+both directions.
+
 ## Stage by stage
 
 ### 1. Configuration
 
 `config.py` reads `config.toml` and returns one frozen `Settings` object. Anything not
-passed to `audit_pdf` comes from here.
+passed to `extract_citations_to_json`, `resolve_single_citation` or the older
+`audit_pdf` comes from here.
 
 Two details matter for reliability:
 
@@ -96,6 +144,22 @@ budget is kept whole rather than split, so no page is silently truncated.
 The report records when a document was split, since cross-page context is lost at the
 boundary.
 
+**Sending only the bibliography.** Before chunking, function one looks for the
+reference-list heading — `References`, `Bibliography`, `Works Cited` and the like — and
+keeps only the pages from there to the end. Body text cannot produce a citation, so
+sending it is slower, costs tokens, and invites the model to invent an entry from a
+sentence that merely mentions a work.
+
+The heading is matched as a whole line, and the **last** match wins, because a table of
+contents also lists "References" long before the section itself. The wording has to be
+the entire line — "as the references show" never counts. If no heading is found, every
+page is used, and if the narrowed pages produce no citations at all, the whole document
+is tried once. A layout the detector does not understand therefore costs a little time,
+never a missed reference.
+
+This is controlled by `reference_only`, which is on by default. `audit_pdf` never
+narrows, so its report is unchanged.
+
 ### 4. Asking the model
 
 `model_router.py` walks the priority list. `llm_client.py` talks to whichever model is
@@ -135,8 +199,8 @@ mistaken for a clean one.
 ### 5. What the model returns
 
 `RawCitation`, one per reference: the number as printed, title, authors, year, venue,
-any printed DOI, the entry text verbatim, and the pages it appeared on. Plus
-`CitationList`, the whole answer for one chunk.
+any printed DOI, any printed URL, the entry text verbatim, and the pages it appeared
+on. Plus `CitationList`, the whole answer for one chunk.
 
 `RawCitation.reference_number` strips surrounding punctuation, so `[12]`, `12.` and
 `[3]:` all become `12`. A value too long to be a label was a misread sentence and is
@@ -245,7 +309,35 @@ phrases and a record with no subtitle is not found under one. An ISBN printed in
 entry wins outright over any inferred from a catalogue record. The link points at
 OpenLibrary's `/isbn/` page, which resolves to the specific edition and offers lending.
 
-### 8. Reporting
+### 8. Corrections and notes
+
+This is where function two turns a resolution into the corrected citation, and it is
+the last stage that differs from `audit_pdf`.
+
+The record a lookup matched carries its own title, authors, year and venue, kept
+alongside the citation rather than replacing it. That is what makes a correction
+possible: the two are compared, and the difference is reported. It also means
+`audit_pdf` can print the record's year while the citation keeps its own.
+
+- `name` takes the verified title, because the object has no `correctName` slot.
+- `source` takes the verified link. When nothing was found, a source the PDF printed
+  is kept instead, and a bare DOI is turned into a `https://doi.org/...` link so it is
+  at least clickable.
+- `authors` and `year` keep what the PDF printed. The record's own values go to
+  `correctAuthors` and `correctYear`, filled whenever a record was matched and `null`
+  otherwise.
+- `rawText` becomes the note.
+
+The note is one line, written by code and not by the model: whether the match is
+verified or only a guess and with what confidence, then each field that was corrected
+or filled in, then the resolver's own explanation. An unresolved citation with a
+printed source keeps that source and says so; one with nothing printable ends up with
+an empty `source` and `foundSource` false.
+
+Corrections are only reported when a record was actually matched. Nothing is
+"corrected" from a lookup that failed.
+
+### 9. Reporting
 
 `report.py` builds the text. The model never writes a word of it, which is what makes
 the format consistent across runs and lets verified links be distinguished from
@@ -347,30 +439,63 @@ A document split across several requests gets a note saying references spanning 
 boundary may have been missed. Pages that yielded no text are counted, so a document
 that was only partly readable does not look whole.
 
-The output path is resolved in order: the `output_path=` argument, then `[output] path`
-in `config.toml`, then the PDF's own name with `_citations.txt` beside it. Missing
-folders are created. The full path is printed when the run finishes, so there is never
-doubt where the file went.
+The output path is resolved in order: the `output_path=` argument, then the PDF's own
+name with `_citations.json` beside it for function one (and `_citations.txt` for the
+`audit_pdf` report). Missing folders are created. The full path is printed when the run
+finishes, so there is never doubt where the file went.
 
 ## Running it
 
-`main.py` holds three module-level constants and does nothing else: the PDF to audit,
-where to write the report, and `DEBUG`. Everything else comes from `config.toml`.
+`main.py` runs both steps in turn: it extracts the citations from `PDF_FILE` to
+`RAW_JSON_FILE`, then checks each one and writes `RESOLVED_JSON_FILE`. It holds those
+three constants and `DEBUG`; everything else comes from `config.toml`.
+
+Used as a library:
 
 ```python
-from citation_audit import audit_pdf
+from citation_audit import extract_citations_to_json, resolve_single_citation
 
-audit_pdf("thesis.pdf", output_path="out.txt", max_pages=3, debug=True)
+# Step one: write every citation, as printed, to JSON.
+extract_citations_to_json("thesis.pdf", "citations.json", max_pages=3, debug=True)
+
+# Step two: check one citation at a time.
+import json
+
+with open("citations.json", encoding="utf-8") as handle:
+    citations = json.load(handle)
+
+checked = [resolve_single_citation(citation) for citation in citations]
 ```
 
-`max_pages` limits how much of the document is read, which makes a trial run on a long
-thesis cheap. `debug` prints the model priority order, which model answered each
-chunk, and every switch with its reason.
+Building the resolvers once and passing them to every call shares their caches and
+throttles, which is faster and kinder to the public APIs than building one per
+citation:
+
+```python
+from citation_audit import load, resolve_single_citation
+from citation_audit.verify import make_resolvers
+
+settings = load()
+link_resolver, book_resolver = make_resolvers(settings)
+checked = [
+    resolve_single_citation(
+        citation,
+        settings=settings,
+        link_resolver=link_resolver,
+        book_resolver=book_resolver,
+    )
+    for citation in citations
+]
+```
+
+In function one, `max_pages` limits how much of the document is read, which makes a
+trial run on a long thesis cheap, and `reference_only` (on by default) sends only the
+bibliography. In both functions, `debug` prints the model priority order, which model
+answered, and every switch with its reason.
 
 Failures reach the terminal as a single line naming the fix — a missing key, an
 encrypted PDF, a PDF that is really a scan, a model that answered with something other
-than the expected shape. A run either writes a complete report or says why it could
-not.
+than the expected shape. A run either writes a complete file or says why it could not.
 
 ## Why the design is this way
 
@@ -393,9 +518,11 @@ they stop the run with a message naming the fix.
 
 ## Cost
 
-Per PDF: one model request per chunk, plus one or two free metadata lookups per unique
-reference. The 11-page example document is 55 references and resolves in one request.
-Crossref and OpenLibrary are free; setting `mailto` raises the request ceiling.
+Per PDF: one model request per chunk of the bibliography, plus one or two free
+metadata lookups per unique reference. The 11-page example document is 55 references
+and resolves in one request; with the reference section sliced out, that request
+carries two pages of text instead of eleven. Crossref and OpenLibrary are free;
+setting `mailto` raises the request ceiling.
 
 ## Known limits
 

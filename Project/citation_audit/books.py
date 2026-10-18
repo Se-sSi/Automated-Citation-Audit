@@ -40,6 +40,23 @@ def _first(value: Any) -> str:
     return value if isinstance(value, str) else ""
 
 
+def _record_of(doc: dict[str, Any]) -> dict[str, Any]:
+    """The fields a Resolution keeps from the record it matched.
+
+    Mirrors the same helper in resolve.py: the catalogue's own title, authors and
+    year travel with the link so a caller can report what changed.
+    """
+    year = doc.get("first_publish_year")
+    return {
+        "record_title": _first(doc.get("title")),
+        "record_authors": [
+            str(name) for name in (doc.get("author_name") or []) if str(name).strip()
+        ],
+        "record_year": year if isinstance(year, int) else None,
+        "record_venue": "",
+    }
+
+
 def _doc_year(doc: dict[str, Any]) -> int | None:
     for key in ("first_publish_year", "publish_year"):
         value = doc.get(key)
@@ -216,6 +233,7 @@ class OpenLibraryResolver:
                 confidence=round(score, 4),
                 matched_fields=fields,
                 resolved_via="openlibrary",
+                **_record_of(doc),
             )
 
         if printed_isbn:

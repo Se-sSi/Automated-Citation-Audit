@@ -377,6 +377,21 @@ def _crossref_year(item: dict[str, Any]) -> int | None:
     return None
 
 
+def _record_of(item: dict[str, Any]) -> dict[str, Any]:
+    """The fields a Resolution keeps from the record it matched.
+
+    They are carried separately from the citation so a caller can show what the
+    catalogue says alongside what the document printed, and report the difference as
+    a correction.
+    """
+    return {
+        "record_title": _first(item.get("title")),
+        "record_authors": _crossref_authors(item),
+        "record_year": _crossref_year(item),
+        "record_venue": _first(item.get("container-title")),
+    }
+
+
 def _openalex_authors(item: dict[str, Any]) -> list[str]:
     names: list[str] = []
     authorship = item.get("authorships")
@@ -647,13 +662,14 @@ class CrossrefResolver:
             resolved_via=(
                 "crossref-bibliographic-relaxed" if relaxed else "crossref-bibliographic"
             ),
+            **_record_of(best_item),
         )
 
         # A record from the wrong venue is not the cited work, however well its title
         # and authors line up. Keep the link, since this is still the closest record
         # available, but demote it to a guess and name the mismatch so the weakened
         # claim is visible rather than silent.
-        record_venue = _first(best_item.get("container-title"))
+        record_venue = resolution.record_venue
         if citation.venue and venue_conflict(citation.venue, record_venue):
             resolution.confidence = round(best_score * VENUE_CONFLICT_DISCOUNT, 4)
             resolution.is_guess = True
@@ -750,6 +766,7 @@ class CrossrefResolver:
             confidence=round(score, 4),
             matched_fields=[*fields, "doi"],
             resolved_via="crossref-doi",
+            **_record_of(item),
         )
         self._enrich_from_openalex(resolution)
         return resolution

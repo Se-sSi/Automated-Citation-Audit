@@ -16,7 +16,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
-from .config import ModelTarget
+from .config import ModelTarget, Settings
 from .errors import ModelRequestError
 from .llm_client import OpenAIChatBackend, is_capacity_error
 
@@ -53,6 +53,26 @@ class ModelSwitch:
     from_label: str
     to_label: str
     reason: str
+
+
+def make_router(
+    cfg: Settings,
+    *,
+    model: str | None = None,
+    base_url: str | None = None,
+    api_key: str | None = None,
+) -> ModelRouter:
+    """Build a router from settings, honouring a single-model override.
+
+    Passing `model` replaces the configured priority order with that one model, so
+    callers can point a run at a specific model for one request without editing
+    config.toml.
+    """
+    if model:
+        chosen = (ModelTarget("override", base_url or "", api_key or cfg.key, model),)
+    else:
+        chosen = cfg.targets
+    return ModelRouter(chosen)
 
 
 class ModelRouter:

@@ -1,4 +1,12 @@
-"""Audit the citations in one PDF.
+"""Extract the citations from one PDF, then check each one.
+
+The program runs in two steps:
+
+1. ``extract_citations_to_json`` reads PDF_FILE and writes every citation it finds,
+   copied from the document, to RAW_JSON_FILE.
+2. ``resolve_single_citation`` checks each of those citations against Crossref and
+   OpenLibrary, one at a time, and the corrected list is written to
+   RESOLVED_JSON_FILE.
 
 Change PDF_FILE to the document you want to check, then run:
 
@@ -9,13 +17,21 @@ Everything else comes from config.toml.
 
 from __future__ import annotations
 
+import json
 import sys
+from pathlib import Path
 
-from citation_audit import CitationAuditError, audit_pdf
+from citation_audit import (
+    CitationAuditError,
+    extract_citations_to_json,
+    load,
+    resolve_single_citation,
+)
+from citation_audit.verify import make_resolvers
 
 # Windows consoles default to a legacy encoding, which renders accented author names
-# and paper titles as mojibake while the audit runs. The report file is always written
-# as UTF-8 regardless of this.
+# and paper titles as mojibake while the run happens. The JSON files are always
+# written as UTF-8 regardless of this.
 for _stream in (sys.stdout, sys.stderr):
     _reconfigure = getattr(_stream, "reconfigure", None)
     if _reconfigure is not None:
@@ -26,27 +42,57 @@ for _stream in (sys.stdout, sys.stderr):
 # backslash here would be an invalid escape sequence rather than a path separator.
 PDF_FILE = "Example material/Example papers/example-manuscript-1.pdf"
 
-# Where to write the report, also relative to the folder this is run from.
-# Leave empty to fall back to [output] path in config.toml, which itself falls back
-# to writing the report next to the PDF. Missing folders are created automatically.
-# The name is used exactly as written, so include the .txt extension.
-OUTPUT_FILE = "Example material/Example papers output/output.txt"
+# Step one writes the raw citations here: name, authors, year, source and the entry
+# text, exactly as the PDF prints them. Missing folders are created automatically.
+RAW_JSON_FILE = "Example material/Example papers output/citations.json"
 
-# Print extra detail while the audit runs: the model priority order from config.toml,
-# which model answered each chunk, and every model switch with its reason. The report
-# always records any switch, so this affects the console output only.
+# Step two writes the checked citations here: the same fields, with the title and
+# source corrected and correctAuthors/correctYear filled in from the record that was
+# found. rawText becomes a note describing what was verified and what changed.
+RESOLVED_JSON_FILE = "Example material/Example papers output/citations_resolved.json"
+
+# Print extra detail while the run happens: the model priority order from config.toml,
+# which model answered each chunk, and every model switch with its reason.
 DEBUG = True
 
 
 def main() -> None:
-    """Audit PDF_FILE and print where the report was written."""
+    """Extract PDF_FILE's citations, check them, and print where each file was written."""
     try:
-        report = audit_pdf(
-            PDF_FILE, output_path=OUTPUT_FILE or None, progress=True, debug=DEBUG
+        raw_path = extract_citations_to_json(
+            PDF_FILE, RAW_JSON_FILE, progress=True, debug=DEBUG
+        )
+        raw = json.loads(Path(raw_path).read_text(encoding="utf-8"))
+        if not isinstance(raw, list):
+            raise CitationAuditError("the extraction did not produce a JSON array")
+
+        # Load the settings and build the resolvers once. Reusing them across the whole
+        # list shares the lookup caches and throttles requests to the public APIs,
+        # instead of starting over for every citation.
+        settings = load()
+        link_resolver, book_resolver = make_resolvers(settings)
+        resolved = [
+            resolve_single_citation(
+                citation,
+                settings=settings,
+                link_resolver=link_resolver,
+                book_resolver=book_resolver,
+                progress=True,
+            )
+            for citation in raw
+        ]
+
+        target = Path(RESOLVED_JSON_FILE)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(
+            json.dumps(resolved, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
         )
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")
-    print(f"\nReport written to: {report}")
+
+    print(f"\nExtracted citations: {raw_path}")
+    print(f"Resolved citations:  {target}")
 
 
 if __name__ == "__main__":

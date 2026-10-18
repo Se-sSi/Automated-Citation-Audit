@@ -36,29 +36,32 @@ unsure whether a file is tracked; never stage it.
 python main.py
 ```
 
-Three settings at the top of `main.py` control a run:
+Four settings at the top of `main.py` control a run:
 
 | Setting | Purpose |
 | --- | --- |
 | `PDF_FILE` | The document to audit, relative to the folder you run from. |
-| `OUTPUT_FILE` | Where the report goes. Empty falls back to `config.toml`, then to next to the PDF. |
+| `RAW_JSON_FILE` | Where step one writes the citations it extracted, as printed. |
+| `RESOLVED_JSON_FILE` | Where step two writes the checked citations. |
 | `DEBUG` | Prints the model priority order, per-chunk progress, and every model switch. |
 
-`PDF_FILE` and `OUTPUT_FILE` are ordinary module-level constants. Editing them is the
-intended way to change what a run covers.
+These are ordinary module-level constants. Editing them is the intended way to change
+what a run covers.
 
-From Python, `audit_pdf` takes everything as an argument instead:
+`main.py` runs the two functions in turn. From Python they take everything as an
+argument instead:
 
 ```python
-from citation_audit import audit_pdf
+from citation_audit import extract_citations_to_json, resolve_single_citation
 
-report = audit_pdf(
-    "thesis.pdf",
-    output_path="out.txt",   # where to write the report
-    max_pages=3,             # trial run on a long document
-    debug=True,              # show model order and any switching
-)
+extract_citations_to_json("thesis.pdf", "citations.json", max_pages=3, debug=True)
+
+# Step two checks one citation at a time, so a list is checked in a loop.
+checked = resolve_single_citation(citation)
 ```
+
+`pipeline.audit_pdf` is the older all-in-one entry point: the same two stages, written
+straight to the text report. It is what the report checks still exercise.
 
 ## Checking a change
 
@@ -79,7 +82,9 @@ and `failed` counts, and each covers one area:
 
 | Script | Covers |
 | --- | --- |
-| `resolution_test.py` | DOI verification, venue demotion, ISBN handling, duplicate DOIs |
+| `two_function_test.py` | The citation schema, reference-section slicing, corrections and notes |
+| `resolver_regression_test.py` | DOI verification, venue demotion, ISBN handling, duplicate DOIs |
+| `extract_file_test.py` | Function one's JSON output and its default path |
 | `ligature_test.py` | Per-font ligature repair against the example PDF |
 | `numbering_test.py` | Printed reference numbers and their fallbacks |
 | `column_test.py` | Summary column alignment in the report |
@@ -98,7 +103,7 @@ That is the expected case passing, not a failure.
 
 ### Verifying a resolution change against a real reference
 
-`resolution_test.py` uses fake HTTP sessions, so it is deterministic and free. When a
+`resolver_regression_test.py` uses stubbed HTTP, so it is deterministic and free. When a
 rule needs checking against real metadata, run the full audit and read the report for
 the specific reference:
 

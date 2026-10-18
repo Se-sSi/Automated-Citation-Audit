@@ -110,10 +110,11 @@ For each reference, report:
 - the publication year
 - the journal, conference or publisher
 - the DOI, but only if a DOI is literally printed in the text
+- the URL, but only if a URL is literally printed in the entry
 - the reference entry copied verbatim
 - the page numbers where the reference appears
 
-Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI that is not printed in the text."""
+Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI or a URL that is not printed in the text."""
 
 [limits]
 # Largest amount of document text sent in one request. Raise it if you have the

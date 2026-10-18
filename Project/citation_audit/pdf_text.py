@@ -391,3 +391,56 @@ def render_pages(pages: list[Page]) -> str:
 def strip_accents(value: str) -> str:
     decomposed = unicodedata.normalize("NFKD", value)
     return "".join(ch for ch in decomposed if not unicodedata.combining(ch))
+
+
+# Headings that introduce a bibliography. Matched against a whole line, so an
+# in-text mention such as "as the references show" does not count as a heading.
+_REFERENCE_HEADINGS = frozenset(
+    {
+        "references",
+        "bibliography",
+        "works cited",
+        "literature cited",
+        "cited references",
+        "references cited",
+        "reference list",
+        "list of references",
+        "references and notes",
+    }
+)
+
+# Section numbering in front of a heading: "8.", "8 References", "1.1 References",
+# "IV. References". Dropped so the heading word can be matched on its own.
+_LEADING_NUMBERING = re.compile(
+    r"^(?:[0-9]+(?:\.[0-9]+)*|[ivxlcdm]+)[.)]?\s+", re.IGNORECASE
+)
+
+
+def _heading_name(line: str) -> str:
+    """Reduce a line to the bare heading it spells, or empty if it is not one."""
+    text = line.strip().lstrip("#").strip()
+    text = text.strip("*_ ").strip()
+    text = _LEADING_NUMBERING.sub("", text)
+    text = text.removesuffix(":")
+    return text.strip().lower()
+
+
+def reference_section(pages: list[Page]) -> list[Page]:
+    """The pages from the bibliography heading to the end of the document.
+
+    The reference list is all a citation extractor needs, and sending the body text
+    as well is both slower and an invitation to hallucinate an entry from prose. Only
+    a line that is nothing but a known heading counts, and the last such line wins,
+    because a table of contents also lists "References" long before the section
+    itself.
+
+    When no heading is found, every page is returned: an unusual layout must not
+    silently shorten the document and lose citations.
+    """
+    start: int | None = None
+    for index, page in enumerate(pages):
+        if any(_heading_name(line) in _REFERENCE_HEADINGS for line in page.text.splitlines()):
+            start = index
+    if start is None or start == 0:
+        return list(pages)
+    return list(pages[start:])
