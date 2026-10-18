@@ -125,7 +125,7 @@ class OpenAIChatBackend:
         extra_body: dict[str, Any] | None = None,
         temperature: float = 0.0,
         max_retries: int = 3,
-        timeout: float = 120.0,
+        timeout: float | None = 120.0,
     ) -> None:
         if not api_key or not api_key.strip():
             raise ModelRequestError(

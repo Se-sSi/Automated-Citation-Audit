@@ -85,7 +85,7 @@ both directions.
 passed to `extract_citations_to_json`, `resolve_single_citation` or the older
 `audit_pdf` comes from here.
 
-Two details matter for reliability:
+Three details matter for reliability:
 
 - **Providers with no usable key are skipped, not rejected.** Each provider names an
   environment variable in `key_env`, and the key is read from that variable at load
@@ -99,6 +99,12 @@ Two details matter for reliability:
   written. `targets` is a flat list in that order, which is exactly what the router
   walks. A provider's optional `extra_body` rides along on each request: OpenRouter
   uses it to refuse routing to providers that train on your data.
+- **A request has a timeout, except on this machine.** Each target carries a `timeout`
+  in seconds, taken from the provider's own `timeout` setting (0 means never time out).
+  Left unset, a remote provider waits up to 120 seconds so a hung request cannot stall
+  a run, while a server on this machine — a `localhost` or `127.0.0.1` address such as
+  Ollama — is given no timeout at all. A small local model can take minutes on a long
+  document, and cutting it off mid-answer would be wrong.
 
 Invalid settings fail here with a message naming the fix, before any network call.
 

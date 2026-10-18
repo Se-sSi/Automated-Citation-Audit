@@ -18,6 +18,7 @@ Everything else comes from config.toml.
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
 
@@ -58,6 +59,13 @@ DEBUG = True
 
 def main() -> None:
     """Extract PDF_FILE's citations, check them, and print where each file was written."""
+    # Surface why a configured provider was skipped (usually an environment variable
+    # that is not set) and every model switch. Without this, the logging calls in the
+    # package have nowhere to go.
+    logging.basicConfig(
+        level=logging.INFO if DEBUG else logging.WARNING,
+        format="%(levelname)s: %(message)s",
+    )
     try:
         raw_path = extract_citations_to_json(
             PDF_FILE, RAW_JSON_FILE, progress=True, debug=DEBUG

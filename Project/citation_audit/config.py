@@ -42,6 +42,24 @@ PLACEHOLDER_KEYS = frozenset(
 DEFAULT_TOKEN_BUDGET = 0  # 0 means no limit: the whole document goes in one request.
 DEFAULT_MATCH_THRESHOLD = 0.75
 
+# Seconds to wait for one model request before giving up. A remote provider keeps this
+# so a hung request cannot stall a run forever. A model server on this machine never
+# rate limits and can be slow - a small model on a laptop may take minutes on a long
+# document - so it gets no timeout by default.
+DEFAULT_REQUEST_TIMEOUT = 120.0
+_LOCAL_HOST_MARKERS = ("localhost", "127.0.0.1", "0.0.0.0", "::1")
+
+
+def is_local_base_url(base_url: str) -> bool:
+    """True when the endpoint is a server on this machine, such as Ollama."""
+    host = (base_url or "").lower()
+    return any(marker in host for marker in _LOCAL_HOST_MARKERS)
+
+
+def default_request_timeout(base_url: str) -> float | None:
+    """The timeout to use when a provider does not set one itself."""
+    return None if is_local_base_url(base_url) else DEFAULT_REQUEST_TIMEOUT
+
 
 @dataclass(frozen=True)
 class ModelTarget:
@@ -60,6 +78,9 @@ class ModelTarget:
     # routing and data policies; other providers ignore it. Kept out of equality and
     # hashing so the frozen dataclass stays hashable.
     extra_body: dict[str, Any] | None = field(default=None, compare=False, hash=False)
+    # Seconds to wait for a reply, or None to never time out. A local server such as
+    # Ollama is left unlimited by default.
+    timeout: float | None = DEFAULT_REQUEST_TIMEOUT
 
     @property
     def label(self) -> str:
@@ -160,6 +181,31 @@ def _extra_body(entry: dict[str, Any], label: str, path: Path) -> dict[str, Any]
     return value
 
 
+def _request_timeout(
+    entry: dict[str, Any], base_url: str, label: str, path: Path
+) -> float | None:
+    """A provider's own timeout in seconds, or a default based on where it runs.
+
+    A value of 0 means never time out. When the setting is absent, a local server is
+    left unlimited and a remote provider gets the default, so a slow local model is
+    not cut off mid-answer.
+    """
+    value = entry.get("timeout")
+    if value is None:
+        return default_request_timeout(base_url)
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        raise ConfigurationError(
+            f'"timeout" for {label} in {path.name} must be a number of seconds. Use 0 '
+            f"to never time out."
+        )
+    if value < 0:
+        raise ConfigurationError(
+            f'"timeout" for {label} in {path.name} cannot be negative. Use 0 to never '
+            f"time out."
+        )
+    return None if value == 0 else float(value)
+
+
 def _targets_from_providers(
     providers: list[Any], path: Path
 ) -> tuple[ModelTarget, ...]:
@@ -193,11 +239,18 @@ def _targets_from_providers(
                 if env_name
                 else "no key is filled in"
             )
-            logger.info("Skipping provider %r: %s.", label, hint)
+            logger.warning(
+                "Skipping provider %r: %s. Set it and open a new terminal so a new "
+                "process sees it.",
+                label,
+                hint,
+            )
             continue
         extra = _extra_body(entry, label, path)
+        timeout = _request_timeout(entry, base_url, label, path)
         targets.extend(
-            ModelTarget(label, base_url, key, model, extra_body=extra) for model in models
+            ModelTarget(label, base_url, key, model, extra_body=extra, timeout=timeout)
+            for model in models
         )
     return tuple(targets)
 
@@ -214,8 +267,14 @@ def _targets_from_single_model(model: dict[str, Any], path: Path) -> tuple[Model
     name = _text(model, "name")
     if not name:
         raise ConfigurationError(f'[model] name in {path.name} is empty.')
+    base_url = _text(model, "base_url")
     extra = _extra_body(model, "model", path)
-    return (ModelTarget("model", _text(model, "base_url"), key, name, extra_body=extra),)
+    timeout = _request_timeout(model, base_url, "model", path)
+    return (
+        ModelTarget(
+            "model", base_url, key, name, extra_body=extra, timeout=timeout
+        ),
+    )
 
 
 def load(path: Path | str = CONFIG_PATH) -> Settings:

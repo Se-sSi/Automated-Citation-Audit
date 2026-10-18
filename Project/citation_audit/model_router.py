@@ -16,7 +16,7 @@ from typing import TypeVar
 
 from pydantic import BaseModel
 
-from .config import ModelTarget, Settings
+from .config import ModelTarget, Settings, default_request_timeout
 from .errors import ModelRequestError
 from .llm_client import OpenAIChatBackend, is_capacity_error
 
@@ -69,7 +69,15 @@ def make_router(
     config.toml.
     """
     if model:
-        chosen = (ModelTarget("override", base_url or "", api_key or cfg.key, model),)
+        chosen = (
+            ModelTarget(
+                "override",
+                base_url or "",
+                api_key or cfg.key,
+                model,
+                timeout=default_request_timeout(base_url or ""),
+            ),
+        )
     else:
         chosen = cfg.targets
     return ModelRouter(chosen)
@@ -125,6 +133,7 @@ class ModelRouter:
                 target.model,
                 base_url=target.base_url,
                 extra_body=target.extra_body,
+                timeout=target.timeout,
             )
             self._backends[target.label] = backend
         return backend

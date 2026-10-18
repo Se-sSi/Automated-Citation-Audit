@@ -45,6 +45,10 @@
 #   * Delete a whole [[providers]] block you do not use. Empty models = [] is an
 #     error, because that is always a mistake.
 #   * Order of blocks and the order inside models are both priority order.
+#   * Optional: "timeout = <seconds>" on a block limits how long one request may
+#     take; 0 means never time out. Left out, a remote provider waits up to 120
+#     seconds and a local one (Ollama) never times out, since a small local model
+#     can take minutes on a long document.
 
 [[providers]]
 # OpenRouter. Free key: https://openrouter.ai/keys
@@ -101,7 +105,9 @@ models = ["openai/gpt-oss-120b", "qwen/qwen3.6-27b", "openai/gpt-oss-20b"]
 # Start it once with: ollama serve    (leave it running)
 # Then fetch a model once: ollama pull qwen3:8b
 # A local model never rate limits, which makes it a good last resort. "ollama" is
-# only a placeholder key; Ollama ignores its value.
+# only a placeholder key; Ollama ignores its value. It also never times out by
+# default, so a slow answer on a long PDF is not cut off (set timeout = 0 to be
+# explicit, or a number of seconds to cap it).
 # name = "ollama"
 # base_url = "http://localhost:11434/v1"
 # key = "ollama"
