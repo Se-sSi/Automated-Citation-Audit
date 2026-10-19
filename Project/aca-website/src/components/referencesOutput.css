@@ -19,6 +19,7 @@
     font-family: var(--font-ui);
     z-index: 3;
     background-color: var(--bg);
+    position: relative;
 
     width: 800px;
     height: 600px;
@@ -134,4 +135,13 @@
 .references-close-button img {
     height: 100%;
     width: 100%;
+}
+
+.missing-reference-list{
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    font-size: xx-large;
+    font-weight: bold;
 }

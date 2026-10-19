@@ -60,6 +60,7 @@ function ReferenceItem(
 function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
     const [content, setContent] = useState([])
     const [status, setStatus] = useState("0/0")
+    const [message, setMessage] = useState(false)
 
     // function to fetch content on initial run
     useEffect(() => {
@@ -70,7 +71,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                 setContent(result[0].references);
                 setStatus(`${result[0].amountRefValidated}/${result[0].references.length}`)
             } else if (result?.length == 0) {
-                setMessage("No reference list has been created")
+                setMessage(true)
             }
         });
         return () => { cancelled = true; };
@@ -93,6 +94,14 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                         </button>
                     </div>
                 </div>
+                {message ? (
+                <div className="missing-reference-list">
+                    <div>
+                    Reference list has not been generated yet
+                    </div>
+                </div>) 
+                : null       
+                }
                 <div className="references-content-container">
                     {content.map((item) => (
                         <ReferenceItem 

@@ -33,7 +33,7 @@ def check_results(filenames: list[str] = Query(...)):
     return result
 
 @app.get(SIG + "/check-status")
-def check_results():
+def check_status():
     result = get_status()
     return result
 
