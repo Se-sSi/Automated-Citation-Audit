@@ -27,26 +27,28 @@ from .pdf_text import Page, chunk_pages, extract_pages, reference_section, rende
 from .resolve import citation_key
 
 DEFAULT_CITATION_PROMPT = """\
-Find every bibliographic reference cited in this document.
+Copy out every reference entry visible in the document below.
 
-For each reference, report:
-- the number the reference list gives it, copied exactly as printed, such as 12 or
-  [12]; leave it empty if the list is not numbered
-- the title of the cited work
-- the author surnames, in citation order
-- the publication year
-- the journal, conference or publisher
-- the DOI, but only if a DOI is literally printed in the text
-- the URL, but only if a URL is literally printed in the entry
-- the reference entry copied verbatim
-- the page numbers where the reference appears
+For each entry, report:
+- reference_number: the number the list gives it, copied exactly as printed, such
+  as 12 or [12]; empty if the list is unnumbered
+- title: the title of the cited work
+- authors: the author surnames, in citation order
+- year: the publication year
+- venue: the journal, conference or publisher
+- doi: a DOI only if it is literally printed in the entry
+- url: a URL only if it is literally printed in the entry
+- raw_reference_text: the whole entry copied verbatim, in the language it is
+  printed in
+- cited_on_pages: the N from the [[page N]] marker of the page the entry is
+  printed on
 
-Keep each reference's own printed number. Do not renumber the list, and do not
-invent a number for an entry that has none.
-
-Extract the reference list and the in-text citation markers. Do not follow or resolve
-any link. Never invent a DOI or a URL that is not printed in the text, and never write
-a field that the document does not support.
+raw_reference_text is the ground truth: copy it first, character for character,
+including the entry's own punctuation and mistakes, then fill the other fields from
+what it says. If an entry runs off the edge of the visible text, copy only the
+visible part and leave what you cannot read empty; never complete an entry from
+memory. Report each printed entry once, translate nothing, and never follow or
+resolve a link.
 """
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")

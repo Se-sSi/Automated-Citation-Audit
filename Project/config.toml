@@ -1,14 +1,3 @@
-# Citation Audit settings. No secrets live here: every provider reads its API key
-# from the environment variable named by key_env. Setup is in README.md.
-
-# One [[providers]] block per service; blocks and models are tried in the order
-# written. A block whose key_env variable is unset is skipped, not an error.
-# Optional per block: timeout (seconds; 0 = never), max_completion_tokens (how much
-# the model may write; required for reasoning models such as Groq's gpt-oss, which
-# otherwise think their whole allowance away and return no JSON), reasoning_effort
-# ("none" skips thinking; Ollama accepts it, Groq's gpt-oss rejects it with a 400).
-
-# Groq - free tier, no training on requests. Key: https://console.groq.com/keys
 # [[providers]]
 # name = "groq"
 # base_url = "https://api.groq.com/openai/v1"
@@ -16,43 +5,47 @@
 # max_completion_tokens = 16384
 # models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 
-# Ollama - local and free; nothing leaves this machine. Start it with `ollama serve`
-# and pull the model once with `ollama pull qwen3:4b`. Start the server with
-# OLLAMA_CONTEXT_LENGTH=16384 (`setx OLLAMA_CONTEXT_LENGTH "16384"` on Windows,
-# then reopen Ollama) or its default context is so large the model spills onto the
-# CPU and every request takes half a minute. A 4B model suits an 8 GB card.
 [[providers]]
 name = "ollama"
 base_url = "http://localhost:11434/v1"
 key = "ollama" # placeholder; Ollama ignores it
 models = ["qwen3:4b"]
-reasoning_effort = "none" # copying entries needs no chain of thought
+reasoning_effort = "none"
 
 [output]
 path = "" # empty writes the report next to the PDF
 
 [prompt]
 # How the model should answer. Sent as the system message.
-system = """You extract bibliographic references from documents. You never invent data: every field you return must be supported by text present in the document. You never return URLs, DOIs you cannot see printed in the text, or commentary of any kind.
+system = """You copy bibliographic reference entries out of a document exactly as printed. You never invent data: every field you return must be supported by text visible in the document you were given, and you never add commentary.
 
-Resolve in-text citation markers such as [3] or (Smith et al., 2020) to their full entries in the reference list, so each work is reported once with complete metadata."""
+You are shown only part of a document at a time. Report only the entries you can actually see in the text you were given; never add an entry because you remember it from the rest of the list or from the work itself.
+
+In-text citation markers such as [3] or (Smith et al., 2020) may also be visible. Use them only to understand the text: the entries you report come from the reference list, each entry once, keeping the number the list gives it."""
 
 # What to look for. Sent with each chunk of the document. The part most people edit.
-task = """Find every bibliographic reference cited in this document.
+task = """Copy out every reference entry visible in the document below.
 
-For each reference, report:
-- the number the reference list gives it, copied exactly as printed, such as 12 or
-  [12]; leave it empty if the list is not numbered
-- the title of the cited work
-- the author surnames, in citation order
-- the publication year
-- the journal, conference or publisher
-- the DOI, but only if a DOI is literally printed in the text
-- the URL, but only if a URL is literally printed in the entry
-- the reference entry copied verbatim
-- the page numbers where the reference appears
+For each entry, report:
+- reference_number: the number the list gives it, copied exactly as printed, such
+  as 12 or [12]; empty if the list is unnumbered
+- title: the title of the cited work
+- authors: the author surnames, in citation order
+- year: the publication year
+- venue: the journal, conference or publisher
+- doi: a DOI only if it is literally printed in the entry
+- url: a URL only if it is literally printed in the entry
+- raw_reference_text: the whole entry copied verbatim, in the language it is
+  printed in
+- cited_on_pages: the N from the [[page N]] marker of the page the entry is
+  printed on
 
-Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI or a URL that is not printed in the text."""
+raw_reference_text is the ground truth: copy it first, character for character,
+including the entry's own punctuation and mistakes, then fill the other fields from
+what it says. If an entry runs off the edge of the visible text, copy only the
+visible part and leave what you cannot read empty; never complete an entry from
+memory. Report each printed entry once, translate nothing, and never follow or
+resolve a link."""
 
 [limits]
 chunk_tokens = 3000 # text per request; 0 sends the whole document at once
