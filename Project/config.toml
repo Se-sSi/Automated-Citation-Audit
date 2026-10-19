@@ -1,0 +1,65 @@
+# Citation Audit settings. No secrets live here: every provider reads its API key
+# from the environment variable named by key_env. Setup is in README.md.
+
+# One [[providers]] block per service; blocks and models are tried in the order
+# written. A block whose key_env variable is unset is skipped, not an error.
+# Optional per block: timeout (seconds; 0 = never), max_completion_tokens (how much
+# the model may write; required for reasoning models such as Groq's gpt-oss, which
+# otherwise think their whole allowance away and return no JSON), reasoning_effort
+# ("none" skips thinking; Ollama accepts it, Groq's gpt-oss rejects it with a 400).
+
+# Groq - free tier, no training on requests. Key: https://console.groq.com/keys
+# [[providers]]
+# name = "groq"
+# base_url = "https://api.groq.com/openai/v1"
+# key_env = "GROQ_API_KEY"
+# max_completion_tokens = 16384
+# models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+
+# Ollama - local and free; nothing leaves this machine. Start it with `ollama serve`
+# and pull the model once with `ollama pull qwen3:4b`. Start the server with
+# OLLAMA_CONTEXT_LENGTH=16384 (`setx OLLAMA_CONTEXT_LENGTH "16384"` on Windows,
+# then reopen Ollama) or its default context is so large the model spills onto the
+# CPU and every request takes half a minute. A 4B model suits an 8 GB card.
+[[providers]]
+name = "ollama"
+base_url = "http://localhost:11434/v1"
+key = "ollama" # placeholder; Ollama ignores it
+models = ["qwen3:4b"]
+reasoning_effort = "none" # copying entries needs no chain of thought
+
+[output]
+path = "" # empty writes the report next to the PDF
+
+[prompt]
+# How the model should answer. Sent as the system message.
+system = """You extract bibliographic references from documents. You never invent data: every field you return must be supported by text present in the document. You never return URLs, DOIs you cannot see printed in the text, or commentary of any kind.
+
+Resolve in-text citation markers such as [3] or (Smith et al., 2020) to their full entries in the reference list, so each work is reported once with complete metadata."""
+
+# What to look for. Sent with each chunk of the document. The part most people edit.
+task = """Find every bibliographic reference cited in this document.
+
+For each reference, report:
+- the number the reference list gives it, copied exactly as printed, such as 12 or
+  [12]; leave it empty if the list is not numbered
+- the title of the cited work
+- the author surnames, in citation order
+- the publication year
+- the journal, conference or publisher
+- the DOI, but only if a DOI is literally printed in the text
+- the URL, but only if a URL is literally printed in the entry
+- the reference entry copied verbatim
+- the page numbers where the reference appears
+
+Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI or a URL that is not printed in the text."""
+
+[limits]
+chunk_tokens = 3000 # text per request; 0 sends the whole document at once
+match_threshold = 0.75 # Crossref agreement needed to call a link verified
+
+[resolution]
+mailto = "" # your email; unlocks Crossref's polite pool
+openalex_key_env = "OPENALEX_API_KEY" # optional; adds open-access PDF links
+openalex_key = ""
+books = true # resolve books through OpenLibrary rather than Crossref

@@ -21,31 +21,23 @@ pip, because a full freeze stops an upgrade from landing.
 
 ## First-time setup
 
-```bash
-copy config.example.toml config.toml     # Windows
-cp config.example.toml config.toml       # macOS or Linux
-```
-
-Set the environment variable named by the provider you want to use. The template
-turns on two free providers that state they do not train on your text: Groq first
-(key: <https://console.groq.com/keys>), then local Ollama. On Windows:
+`config.toml` ships with the project and holds no secrets — API keys are read from
+environment variables, never from the file. The Ollama block works with no key at
+all. To use Groq, uncomment its block and set the key:
 
 ```powershell
-setx GROQ_API_KEY "gsk_...."             # then open a new terminal
+setx GROQ_API_KEY "gsk_...."             # Windows, then open a new terminal
 ```
 
 On macOS or Linux, add `export GROQ_API_KEY="gsk_...."` to `~/.zshrc` or
 `~/.bashrc`. A provider whose variable is not set is skipped, so a block can sit in
-the file unused. Keys are never written to `config.toml`.
+the file unused.
 
-`OPENROUTER_API_KEY` is read the same way, but the OpenRouter block ships commented
-out: its `:free` models are served only by providers that may train on your text,
-which this project rules out, and requesting one while refusing data collection comes
-back as `404 ... matching your data policy (Free model training)`. That block's comment
-explains the two ways to enable it.
-
-`config.toml` is in `.gitignore`. Check `git status` before committing if you are
-unsure whether a file is tracked; never stage it.
+`OPENROUTER_API_KEY` is read the same way, but OpenRouter is not included as a
+block: its `:free` models are served only by providers that may train on your text,
+which this project rules out, and requesting one while refusing data collection
+comes back as `404 ... matching your data policy (Free model training)`. The README
+explains the two ways to enable it with paid models.
 
 ## Running
 
@@ -146,10 +138,12 @@ not. Examples belong in tests, where they are executable.
 **Nothing time-dependent.** No comments or documentation claiming which models are
 currently available, which are overloaded, or what a run measured on a particular day.
 Providers rotate model versions, so such notes are wrong within weeks. Write the
-ordering principle and let `config.example.toml` hold the names.
+ordering principle and let `config.toml` hold the names.
 
-**Config file comments are instructions.** `config.example.toml` is read by whoever
-sets the tool up, so its comments say what to do and what happens if it is wrong.
+**Config comments stay short; instructions belong in the README.** `config.toml`
+is tracked, so its comments are one-line reminders beside the setting they explain.
+Anything longer than a line — setup steps, provider links, what happens when a
+value is wrong — is written in the README instead.
 
 **One concern per module.** Each module owns a stage of the pipeline. `resolve.py`
 does not write reports; `report.py` does not call APIs. When a change seems to need a
@@ -193,4 +187,4 @@ replaced a dotenv library, and `urllib` would cover a simple request.
 - Ruff passes on `citation_audit` and `main.py`.
 - Every module still parses.
 - The relevant test scripts pass, and the full audit still runs.
-- `git status` shows only intended files, and `config.toml` is not among them.
+- `git status` shows only intended files, and no API key anywhere in them.

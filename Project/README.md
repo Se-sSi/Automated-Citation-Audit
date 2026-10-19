@@ -8,9 +8,10 @@ could verify and which it could not.
 python main.py
 ```
 
-Set `PDF_FILE` at the top of `main.py` first. To send the report somewhere else,
-set `OUTPUT_FILE` next to it, or `[output] path` in `config.toml`. Left alone,
-the report is written next to the PDF as `thesis_citations.txt`.
+Set `PDF_FILE` at the top of `main.py` first. Where the two JSON files are written
+is set by `RAW_JSON_FILE` and `RESOLVED_JSON_FILE` next to it, and
+`[output] path` in `config.toml` does the same for `audit_pdf`'s text report.
+Left alone, everything is written beside the PDF.
 
 ## Install
 
@@ -22,17 +23,23 @@ pip install -r requirements.txt
 
 ## Setup
 
-Everything is configured in one file, `config.toml`.
+Everything is configured in one file, `config.toml`, which ships ready to use: a
+local Ollama model that needs no key at all.
 
-```bash
-copy config.example.toml config.toml     # Windows
-cp config.example.toml config.toml       # macOS or Linux
+To use a cloud provider instead, put its API key in an environment variable —
+keys are never written into the file or the repository:
+
+```powershell
+setx GROQ_API_KEY "gsk_...."    # Windows, then open a new terminal
 ```
 
-Then open `config.toml` and paste your key into the first `[[providers]]` block.
-Get a free Gemini key at <https://aistudio.google.com/apikey>.
+```bash
+export GROQ_API_KEY="gsk_...."  # macOS or Linux, in ~/.zshrc or ~/.bashrc
+```
 
-`config.toml` is in `.gitignore`, so your key is never committed.
+A provider whose variable is unset is skipped, not an error, so unused blocks can
+sit in the file. See [Choosing models](#choosing-models) for the providers, their
+sign-up links, and how to turn the Groq block on.
 
 ## Use it
 
@@ -82,9 +89,13 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | Setting | What it does |
 | --- | --- |
 | `[[providers]] name` | Label for this service, shown in logs and reports. |
-| `[[providers]] key` | **Required to use the block.** A blank key skips the block. |
+| `[[providers]] key_env` | Name of the environment variable holding the API key. |
+| `[[providers]] key` | Fallback literal key, for local servers such as Ollama. |
 | `[[providers]] base_url` | Endpoint. Any OpenAI-compatible URL. |
 | `[[providers]] models` | That service's models, best first. |
+| `[[providers]] timeout` | Seconds one request may take. `0` = never time out. |
+| `[[providers]] max_completion_tokens` | How much the model may write. Needed for reasoning models. |
+| `[[providers]] reasoning_effort` | `"none"` skips a thinking model's reasoning. |
 | `[prompt] system` | Sent as the system message. How the model should answer. |
 | `[prompt] task` | Sent with the document. What to look for. **Edit this one.** |
 | `[limits] chunk_tokens` | Text per request, in tokens. Default `3000`; `0` = one request. |
@@ -208,14 +219,41 @@ things, so check the result against the PDF.
 
 ## Choosing models
 
-The default list is `gemini-3.6-flash`, `gemini-3.5-flash`, `gemini-3.5-flash-lite`,
-best first. The ordering principle is: a recent flash model for quality, an
-established flash model for reliability, and a smaller model as a last resort, so
-a busy model costs a little accuracy rather than the whole run.
+The models live in `[[providers]]` blocks in `config.toml`, in priority order: the
+first model of the first usable block answers, and a rate limit or outage (HTTP 429
+or 503) moves to the next one without losing the run. Every provider listed here
+gives a free key and states that it does not train on what you send it.
+
+- **Ollama** — runs on this computer. No account, no cost, and nothing leaves the
+  machine, so it cannot train on your documents. This is the block that ships
+  active. Start it with `ollama serve` and pull the model once with
+  `ollama pull qwen3:4b`. Its context window decides whether it is fast: start the
+  server with `OLLAMA_CONTEXT_LENGTH=16384` (`setx OLLAMA_CONTEXT_LENGTH "16384"`
+  on Windows, then reopen Ollama), or the KV cache spills onto the CPU and even a
+  trivial prompt takes half a minute. A 4B model suits an 8 GB card; an 8B model
+  does not fully fit and is slower overall.
+- **Groq** — free tier, no credit card, no training on requests. Key:
+  <https://console.groq.com/keys>. Uncomment its block in `config.toml`.
+  `max_completion_tokens` is required there: its gpt-oss models reason before they
+  answer and would otherwise spend the provider's whole default allowance thinking,
+  returning no JSON at all. Groq's gpt-oss models reject
+  `reasoning_effort = "none"` with a 400 — they take only `low`, `medium`, `high`.
+- **OpenRouter** — its `:free` models are served only by providers that may train
+  on your text, which this project rules out, so it is not included. Paid models
+  can be used with `extra_body = { provider = { data_collection = "deny" } }` to
+  refuse training outright. Key: <https://openrouter.ai/keys>.
+- **Cloudflare Workers AI** — free daily allowance; states it does not train on or
+  share your content. Its endpoint includes your account id, so set
+  `base_url = "https://api.cloudflare.com/client/v4/accounts/<ACCOUNT_ID>/ai/v1"`
+  and take the model names from
+  <https://developers.cloudflare.com/workers-ai/models/>.
+
+Any other OpenAI-compatible endpoint works the same way: add a block with its
+`base_url` and model names.
 
 Availability on a free tier changes as providers rotate model versions, so treat
-the specific names in `config.example.toml` as a starting point rather than a
-guarantee. Two rules keep the list working over time:
+the names in `config.toml` as a starting point rather than a guarantee. Two rules
+keep the list working over time:
 
 - **Pin an explicit version, not a `-latest` alias.** An alias resolves to whatever
   is newest at request time, so it inherits that version's congestion and can
@@ -223,9 +261,8 @@ guarantee. Two rules keep the list working over time:
 - **Keep at least two fallbacks after your first choice.** Models become
   unavailable, and a single-entry list has nowhere to fall back to.
 
-To use a different service, set its `base_url` and model names in a
-`[[providers]]` block. Any OpenAI-compatible endpoint works. For OpenAI itself,
-set `base_url = ""` and name a model such as `gpt-4o-mini`.
+To use a different service, add a `[[providers]]` block for it. Any
+OpenAI-compatible endpoint works.
 
 A model that returns HTTP 404 is not on your account's tier, and one that returns
 HTTP 503 is congested rather than unusable. Both are worth swapping out of the
@@ -376,11 +413,12 @@ Two documents go deeper:
 
 ## Troubleshooting
 
-**`config.toml not found`** — copy `config.example.toml` to `config.toml`.
+**`config.toml not found`** — the file ships with the project and holds no
+secrets, so restore it: `git checkout config.toml`.
 
 **`No usable model in config.toml`** — every `[[providers]]` block has a blank
-key, or lists no models. Paste a real key into the block you want to use, or delete
-the blocks you do not need.
+key, or lists no models. Set the environment variable named by the block's
+`key_env`, or delete the blocks you do not need.
 
 **`HTTP 400 ... Please pass a valid API key`** — Google rejected the key. Check
 you pasted the whole thing with no spaces, and that `base_url` is Google's.
@@ -391,7 +429,7 @@ the report to see whether that happened. To stop it happening, reorder `models` 
 less busy model comes first.
 
 **`HTTP 404` on a model name** — the model is not available on your account's tier.
-Replace it with one that is; see `config.example.toml`.
+Replace it with one that is; see [Choosing models](#choosing-models).
 
 **`No text could be read from this PDF`** — it is a scan. Run OCR on it first.
 

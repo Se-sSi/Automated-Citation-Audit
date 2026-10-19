@@ -2,7 +2,7 @@
 
 API keys are not stored here. Each provider names an environment variable with
 `key_env`, and the key is read from that variable at load time, so secrets stay out
-of config.toml and out of version control.
+of config.toml entirely.
 """
 
 from __future__ import annotations
@@ -19,7 +19,6 @@ from .errors import ConfigurationError
 logger = logging.getLogger(__name__)
 
 CONFIG_PATH = Path(__file__).resolve().parent.parent / "config.toml"
-EXAMPLE_PATH = CONFIG_PATH.with_name("config.example.toml")
 
 # Values that mean the key was never filled in. Sending one to a provider comes
 # back as an authentication error that looks like a wrong key rather than an
@@ -343,8 +342,9 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     path = Path(path)
     if not path.exists():
         raise ConfigurationError(
-            f"{path.name} not found next to main.py. Copy config.example.toml to "
-            f"{path.name} and set the provider keys in your environment, then run again."
+            f"{path.name} not found next to main.py. Restore it from git, or copy "
+            f"the one described in README.md, and set the provider keys in your "
+            f"environment, then run again."
         )
 
     try:

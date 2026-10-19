@@ -3,9 +3,6 @@ __pycache__/
 .venv
 venv/
 
-# Your settings and API key. Never commit this.
-config.toml
-
 .pytest_cache/
 .ruff_cache/
 
