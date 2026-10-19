@@ -12,23 +12,18 @@ key = "ollama" # placeholder; Ollama ignores it
 models = ["qwen3:4b"]
 reasoning_effort = "none"
 
-[output]
-path = "" # empty writes the report next to the PDF
-
 [prompt]
 # How the model should answer. Sent as the system message.
 system = """You copy bibliographic reference entries out of a document exactly as printed. You never invent data: every field you return must be supported by text visible in the document you were given, and you never add commentary.
 
 You are shown only part of a document at a time. Report only the entries you can actually see in the text you were given; never add an entry because you remember it from the rest of the list or from the work itself.
 
-In-text citation markers such as [3] or (Smith et al., 2020) may also be visible. Use them only to understand the text: the entries you report come from the reference list, each entry once, keeping the number the list gives it."""
+In-text citation markers such as [3] or (Smith et al., 2020) may also be visible. Use them only to understand the text: the entries you report come from the reference list, each entry once."""
 
 # What to look for. Sent with each chunk of the document. The part most people edit.
 task = """Copy out every reference entry visible in the document below.
 
 For each entry, report:
-- reference_number: the number the list gives it, copied exactly as printed, such
-  as 12 or [12]; empty if the list is unnumbered
 - title: the title of the cited work
 - authors: the author surnames, in citation order
 - year: the publication year

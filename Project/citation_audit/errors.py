@@ -28,4 +28,4 @@ class ConfigurationError(CitationAuditError):
 
 
 class OutputError(CitationAuditError):
-    """The report could not be written."""
+    """The output file could not be written."""

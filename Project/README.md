@@ -1,17 +1,16 @@
 # PDF Citation Audit
 
-Give it a PDF. It finds every work the document cites, looks each one up in
-Crossref or OpenLibrary, and writes a plain-text report saying which references it
-could verify and which it could not.
+Give it a PDF. It finds every work the document cites and copies each reference
+entry into a JSON file exactly as printed, then checks every one against Crossref
+or OpenLibrary and writes a second JSON file with the corrections and a link for
+each source it could find.
 
 ```
 python main.py
 ```
 
-Set `PDF_FILE` at the top of `main.py` first. Where the two JSON files are written
-is set by `RAW_JSON_FILE` and `RESOLVED_JSON_FILE` next to it, and
-`[output] path` in `config.toml` does the same for `audit_pdf`'s text report.
-Left alone, everything is written beside the PDF.
+Set `PDF_FILE` at the top of `main.py` first. `RAW_JSON_FILE` and
+`RESOLVED_JSON_FILE` next to it set where the two JSON files are written.
 
 ## Install
 
@@ -58,28 +57,44 @@ Then run it:
 python main.py
 ```
 
-That is the whole program. `main.py` calls `audit_pdf` and prints where the
-report was written, next to the PDF as `<name>_citations.txt`.
+That is the whole program. It runs two steps and prints where each file went:
 
-Anything you would otherwise pass on a command line is an argument to
-`audit_pdf`:
+1. `extract_citations_to_json` copies every reference entry it finds into
+   `RAW_JSON_FILE`, rewritten live after every request, so a run that dies
+   half-way still leaves everything found so far on disk.
+2. `resolve_single_citation` checks each citation one at a time and rewrites
+   `RESOLVED_JSON_FILE` after every lookup, the same way.
+
+Both functions are importable, so your own code can run the same two steps:
 
 ```python
-from citation_audit import audit_pdf
+import json
+from pathlib import Path
 
-report = audit_pdf(
-    "thesis.pdf",
-    output_path="out.txt",   # where to write the report
-    max_pages=3,             # quick trial run on a long document
-    debug=True,              # show model order and any switching
-)
+from citation_audit import extract_citations_to_json, load, resolve_single_citation
+from citation_audit.verify import make_resolvers
+
+path = extract_citations_to_json("thesis.pdf", "citations.json")
+citations = json.loads(Path(path).read_text(encoding="utf-8"))
+
+settings = load()
+link_resolver, book_resolver = make_resolvers(settings)
+checked = [
+    resolve_single_citation(
+        citation,
+        settings=settings,
+        link_resolver=link_resolver,
+        book_resolver=book_resolver,
+    )
+    for citation in citations
+]
 ```
 
 Anything you would otherwise put in an environment variable belongs in
 `config.toml` instead, and applies to every call.
 
-`audit_pdf` reads `config.toml` for everything. You can still override the model
-or the endpoint per call with `model=` and `base_url=`.
+Both functions read `config.toml` for everything. `extract_citations_to_json`
+can still override the model per call with `model=`, `base_url=` and `api_key=`.
 
 ## The config file
 
@@ -88,7 +103,7 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 
 | Setting | What it does |
 | --- | --- |
-| `[[providers]] name` | Label for this service, shown in logs and reports. |
+| `[[providers]] name` | Label for this service, shown in logs. |
 | `[[providers]] key_env` | Name of the environment variable holding the API key. |
 | `[[providers]] key` | Fallback literal key, for local servers such as Ollama. |
 | `[[providers]] base_url` | Endpoint. Any OpenAI-compatible URL. |
@@ -103,7 +118,6 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
 | `[resolution] openalex_key` | Optional. Adds open-access PDF links. |
 | `[resolution] books` | Resolve books through OpenLibrary. Default `true`. |
-| `[output] path` | Where to write the report. Empty means next to the PDF. |
 
 ## How a reference gets its link
 
@@ -120,36 +134,15 @@ verified, and anything less is reported as a guess or left unresolved.
 - **Books go to OpenLibrary, not Crossref.** Crossref is built for articles, so
   searching it for a book title tends to return an article *about* that book, which
   matches on title and year and looks like a clean hit. Books get an ISBN instead.
-- **A record from the wrong venue is demoted.** Two papers by the same team a year
-  apart can share a title and an author list, and only the venue tells them apart.
-- **Two references cannot keep the same DOI.** If a conference paper and its journal
-  version both claim one DOI, the weaker match is flagged and told which reference it
-  collided with.
 
-## Choosing where the report goes
+## Choosing where the JSON files go
 
-Three places, in order of precedence:
-
-1. `audit_pdf(..., output_path=...)` when you call it from Python
-2. `OUTPUT_FILE` at the top of `main.py`
-3. `[output] path` in `config.toml`
-
-If none of them is set, the report is written next to the PDF, named after it:
-`thesis.pdf` becomes `thesis_citations.txt`.
-
-```python
-report = audit_pdf("thesis.pdf", output_path="reports/thesis.txt")
-```
-
-```toml
-[output]
-path = "reports/thesis_citations.txt"
-```
-
-Relative paths are resolved from the folder you run `python` from, the same as
-`PDF_FILE`, and any missing folders are created for you. The name is used exactly
-as written, so keep the `.txt`. The tool prints the full path it wrote to when it
-finishes, so there is never any doubt where the file ended up.
+`RAW_JSON_FILE` and `RESOLVED_JSON_FILE` at the top of `main.py` set the two
+outputs. When you call `extract_citations_to_json` yourself, its `output_path=`
+argument does the same; with no path given the file is named after the PDF, so
+`thesis.pdf` becomes `thesis_citations.json` beside it. Relative paths resolve
+from the folder you run `python` from, missing folders are created, and the full
+path is printed each time a file is written.
 
 ## Automatic model switching
 
@@ -160,16 +153,16 @@ next block.
 
 ```toml
 [[providers]]
-name = "gemini"
-base_url = "https://generativelanguage.googleapis.com/v1beta/openai/"
-key = "your-key"
-models = ["gemini-3.6-flash", "gemini-3.5-flash", "gemini-3.5-flash-lite"]
+name = "groq"
+base_url = "https://api.groq.com/openai/v1"
+key_env = "GROQ_API_KEY"
+models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
 
 [[providers]]
 name = "ollama"
 base_url = "http://localhost:11434/v1"
 key = "ollama"
-models = ["llama3.1"]
+models = ["qwen3:4b"]
 ```
 
 Four things worth knowing:
@@ -185,36 +178,25 @@ Four things worth knowing:
 
 ### Seeing the switches
 
-`audit_pdf` takes `debug=True`, and `main.py` has a `DEBUG` toggle at the top:
+Every switch is logged with the provider's own reason, whether or not `DEBUG` is
+on, so a switched run is never mistaken for a clean one:
+
+```
+WARNING: Model switch: groq/openai/gpt-oss-120b -> ollama/qwen3:4b (Error code: 429 - rate limit reached)
+```
+
+`main.py` has a `DEBUG` toggle at the top that adds the priority order and which
+model answered each chunk:
 
 ```
 DEBUG = True
 ```
 
-That prints the priority order, which model answered each chunk, and every switch
-with the provider's own reason:
-
 ```
-  model priority order: gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
-  [1/2] asking gemini/gemini-3.6-flash
-  !! model switch: gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
-     reason: Quota exceeded for metric: generate_content_free_tier_requests
-```
-
-The report records it too, whether or not `DEBUG` is on, so a switched run is never
-mistaken for a clean one:
-
-```
-MODEL SWITCHES (1)
-------------------------------------------------------------------------------
-The model configured first ran out of capacity during this run, so a
-lower-priority model answered instead. Different models notice different
-things, so check the result against the PDF.
-
-  Priority:   gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
-
-  Switched:   gemini/gemini-3.6-flash -> gemini/gemini-3.5-flash
-  Reason:     Quota exceeded for metric: generate_content_free_tier_requests
+  model priority order: groq/openai/gpt-oss-120b -> ollama/qwen3:4b
+  [1/3] asking groq/openai/gpt-oss-120b
+  !! model switch: groq/openai/gpt-oss-120b -> ollama/qwen3:4b
+     reason: Error code: 429 - rate limit reached
 ```
 
 ## Choosing models
@@ -268,56 +250,46 @@ A model that returns HTTP 404 is not on your account's tier, and one that return
 HTTP 503 is congested rather than unusable. Both are worth swapping out of the
 list when you see them consistently.
 
-## What the report looks like
+## What the output looks like
 
-```
-==============================================================================
-PDF CITATION AUDIT
-==============================================================================
-  Source PDF: C:\papers\thesis.pdf
-  Model:      gemini-3.5-flash
-  Pages:      1 of 1 read
-  References: 2 found, 1 resolved, 1 unresolved
+Function one copies what the PDF printed, field for field:
 
-SUMMARY
-------------------------------------------------------------------------------
-#    Match    Year   Title
-12   yes      2016   Deep Residual Learning
-13   NO       2017   Attention Is All You Need
-
-# is the number printed in the PDF's reference list, kept as printed.
-Match column: yes = verified, GUESS = best effort, NO = not found.
-
-RESOLVED REFERENCES (1)
-==============================================================================
-[1] Deep Residual Learning
-------------------------------------------------------------------------------
-  Venue:      CVPR
-  DOI:        10.1109/cvpr.2016.90  (https://doi.org/10.1109/cvpr.2016.90)
-  Confidence: 0.80  (matched on authors, year; via crossref-bibliographic)
-  As printed: [1] He K, Zhang X. Deep Residual Learning. CVPR 2016.
-
-UNRESOLVED REFERENCES (1)
-==============================================================================
-[2] Attention Is All You Need
-              reason: Every candidate has the wrong publication year
-                      (record years: 2025, citation says 2017).
+```json
+[
+  {
+    "id": "r3",
+    "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
+    "authors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
+    "correctAuthors": null,
+    "year": "2009",
+    "correctYear": null,
+    "source": "10.1016/j.infsof.2008.08.006",
+    "foundSource": true,
+    "rawText": "[1] Silvia T. Acuña, Marta Gómez, and Natalia Juristo. 2009. How do personality, team processes and task characteristics relate to job satisfaction and software quality? _Information and Software Technology_ 51, 3 (2009), 627-639. doi:10.1016/j.infsof.2008.08.006"
+  }
+]
 ```
 
-Being listed as unresolved is the normal, correct outcome for anything the tool
+Function two keeps every printed field, fills the correction fields from the
+record it found, brings `name` and `source` up to the verified values, and
+replaces `rawText` with a note saying what was checked and what changed:
+
+```json
+{
+  "id": "r3",
+  "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
+  "authors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
+  "correctAuthors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
+  "year": "2009",
+  "correctYear": "2009",
+  "source": "https://doi.org/10.1016/j.infsof.2008.08.006",
+  "foundSource": true,
+  "rawText": "Verified via crossref-doi (confidence 1.00). Corrections: source corrected to https://doi.org/10.1016/j.infsof.2008.08.006."
+}
+```
+
+Being left unresolved is the normal, correct outcome for anything the tool
 cannot verify. It never invents a link, because a wrong link is worse than none.
-
-## Reference numbers
-
-Each entry is numbered with the number printed in the PDF's own reference list, not
-by its position in this report, so `[12]` here is `[12]` in your document and you
-can go straight to it. Brackets and trailing punctuation are dropped, so `[12]`,
-`12.` and `[12]:` all read as `12`.
-
-If the reference list is not numbered, or the model could not read a number, that
-entry falls back to its position in the report. Nothing is renumbered to make a
-sequence look tidy: if the PDF skips numbers, or starts at 1 and the report is
-missing reference 7, both are shown as they are.
 
 ## Guessed matches
 
@@ -326,16 +298,10 @@ print the wrong year. When the strict pass rejects every candidate, the tool mak
 one deliberately forgiving second attempt: a larger candidate pool, a lower
 confidence bar, and a much wider tolerance for year disagreements.
 
-Anything that forgiving pass finds is reported as a **guess**, never as a verified
-match:
-
-- the summary `Match` column reads `GUESS` instead of `yes`
-- a `GUESSES` line in the header counts them
-- a dedicated `GUESSED MATCHES` section repeats each one with its DOI, confidence
-  and the reason it is only a guess
-- the entry in `RESOLVED REFERENCES` carries `Match: GUESS`
-
-A guess is a starting point for your own search, not something to cite directly.
+Anything that forgiving pass finds is marked in the note instead of passing as
+verified: the entry's `rawText` starts with `GUESS (not verified)` rather than
+`Verified`, together with the confidence and the reason it is only a guess. A
+guess is a starting point for your own search, not something to cite directly.
 
 ## Books
 
@@ -345,10 +311,10 @@ reviews the book: same title, same year, wrong work entirely, and a confident-lo
 match on every field the resolver checks.
 
 Books are therefore resolved through [OpenLibrary](https://openlibrary.org) instead,
-and reported with an ISBN and a link to the right edition. A book is recognised by a
-publisher or edition word in its venue, or by an ISBN in the entry. If OpenLibrary has
-nothing, the reference is reported unresolved with the reason, rather than being
-allowed to pick up a plausible-looking article DOI.
+and reported with an ISBN and a link to the right edition. A book is recognised by an
+ISBN printed in the entry. If OpenLibrary has nothing, the reference is reported
+unresolved with the reason, rather than being allowed to pick up a
+plausible-looking article DOI.
 
 Turn it off with `[resolution] books = false` if you would rather everything went
 through Crossref.
@@ -377,32 +343,32 @@ directly. This is handled inside `pdf_text.py` and needs no configuration.
 
 ## Cost
 
-Free. Gemini's free tier does not charge for input or output tokens; you are
-limited by request rate. Crossref and OpenAlex are free too. Sending your email
-as `[resolution] mailto` gets you into Crossref's polite pool, which has the
-higher limits.
+Free. Every provider listed above gives a free key or runs on your own machine, so
+you are limited by request rate rather than money. Crossref and OpenAlex are free
+too. Sending your email as `[resolution] mailto` gets you into Crossref's polite
+pool, which has the higher limits.
 
 ## How it fits together
 
 ```
-main.py                     sets PDF_FILE and calls audit_pdf
+main.py                     sets PDF_FILE and runs the two steps
 config.toml                 your key, model, prompts and settings
 citation_audit/
     config.py               reads config.toml
-    pipeline.py             audit_pdf, the one function that does the work
+    extract.py              function one: the model reads the bibliography, writes JSON
+    verify.py               function two: looks one citation up, fills the corrections
     pdf_text.py             reads the PDF, splits it into chunks, repairs ligatures
     model_router.py         tries models in priority order, records every switch
     llm_client.py           talks to one model, forces structured JSON back
     resolve.py              matches citations against Crossref and OpenAlex
     books.py                resolves books through OpenLibrary, by ISBN
-    report.py               writes the text report
     models.py               the data shapes
     errors.py               the error types
 ```
 
-The chain: `pdf_text` extracts text, `model_router` and `llm_client` ask the model
-for citations as JSON, `resolve` and `books` check each one against Crossref or
-OpenLibrary, `report` writes the result.
+The chain: `pdf_text` extracts text, `extract` asks the model for citations as
+JSON, `resolve` and `books` check each one against Crossref or OpenLibrary, and
+`verify` folds the answers back into the JSON.
 
 Two documents go deeper:
 
@@ -420,13 +386,15 @@ secrets, so restore it: `git checkout config.toml`.
 key, or lists no models. Set the environment variable named by the block's
 `key_env`, or delete the blocks you do not need.
 
-**`HTTP 400 ... Please pass a valid API key`** — Google rejected the key. Check
-you pasted the whole thing with no spaces, and that `base_url` is Google's.
+**`HTTP 400 ... Please pass a valid API key`** — the provider rejected the key.
+Check you pasted the whole thing with no spaces, that the environment variable
+named by `key_env` is set (and you opened a new terminal after setting it), and
+that `base_url` points at that provider.
 
 **`HTTP 503 ... high demand`** — the model is congested rather than broken. The run
-moves to the next model in the list by itself; check the `MODEL SWITCHES` section of
-the report to see whether that happened. To stop it happening, reorder `models` so a
-less busy model comes first.
+moves to the next model in the list by itself; the `Model switch` lines in the log
+show whether that happened. To stop it happening, reorder `models` so a less busy
+model comes first.
 
 **`HTTP 404` on a model name** — the model is not available on your account's tier.
 Replace it with one that is; see [Choosing models](#choosing-models).
@@ -444,13 +412,14 @@ matches.
 
 **Accents are missing from a few words** — Google's OpenAI-compatible endpoint
 intermittently returns a NUL character where an accented letter belongs, so the
-letter is lost before the tool ever sees it. Damaged characters are stripped so the
-report stays readable, and the run reports how many were dropped. Re-running is
+letter is lost before the tool ever sees it. Damaged characters are stripped and the
+run reports how many were dropped. Re-running is
 usually enough, since it is intermittent. Names are read from the PDF by the model,
 so accents are otherwise preserved correctly.
 
-**`HTTP 429 ... quota`** — you hit Gemini's free daily request limit (20 per day
-per model). Wait for the limit to reset or switch to `gemini-3.5-flash-lite`.
+**`HTTP 429 ... quota`** — you hit a free tier's rate limit or daily quota. The run
+moves to the next model by itself; if every model is throttled, wait for the limit
+to reset or move to another provider.
 
 ## Further reading
 
@@ -461,5 +430,4 @@ per model). Wait for the limit to reset or switch to `gemini-3.5-flash-lite`.
 
 ## Not in scope
 
-No OCR, no PDF export of the report, no GUI, no batch processing, and no support
-for reference lists in images.
+No OCR, no GUI, no batch processing, and no support for reference lists in images.

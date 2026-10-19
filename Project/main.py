@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import json
 import logging
-import os
 import sys
 from pathlib import Path
 
@@ -29,6 +28,7 @@ from citation_audit import (
     load,
     resolve_single_citation,
 )
+from citation_audit.extract import write_json_atomic
 from citation_audit.verify import make_resolvers
 
 # Windows consoles default to a legacy encoding, which renders accented author names
@@ -82,7 +82,6 @@ def main() -> None:
         link_resolver, book_resolver = make_resolvers(settings)
         resolved = []
         target = Path(RESOLVED_JSON_FILE)
-        target.parent.mkdir(parents=True, exist_ok=True)
         for position, citation in enumerate(raw, start=1):
             resolved.append(
                 resolve_single_citation(
@@ -97,12 +96,7 @@ def main() -> None:
             # that is interrupted still leaves everything found so far on disk. The
             # write goes through a temporary file first, so the JSON in the target is
             # never half-written no matter when it is opened.
-            temp = target.with_name(target.name + ".tmp")
-            temp.write_text(
-                json.dumps(resolved, indent=2, ensure_ascii=False) + "\n",
-                encoding="utf-8",
-            )
-            os.replace(temp, target)
+            write_json_atomic(target, resolved)
             print(f"  [{position}/{len(raw)}] wrote {target.name}")
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")

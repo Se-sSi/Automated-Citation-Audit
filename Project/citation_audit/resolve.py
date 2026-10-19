@@ -398,23 +398,6 @@ def _record_of(item: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _openalex_authors(item: dict[str, Any]) -> list[str]:
-    names: list[str] = []
-    authorship = item.get("authorships")
-    if isinstance(authorship, list):
-        for entry in authorship:
-            if isinstance(entry, dict):
-                author = entry.get("author")
-                if isinstance(author, dict) and isinstance(author.get("display_name"), str):
-                    names.append(author["display_name"])
-    return names
-
-
-def _openalex_year(item: dict[str, Any]) -> int | None:
-    value = item.get("publication_year")
-    return value if isinstance(value, int) else None
-
-
 def _candidate_is_usable(citation: RawCitation, candidate: dict[str, Any]) -> bool:
     """Reject records that cannot be the work this reference is citing.
 

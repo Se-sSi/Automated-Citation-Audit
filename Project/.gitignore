@@ -6,7 +6,5 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
-# Reports the tool writes. The example PDF stays tracked; its output does not.
-*_citations.txt
-Example material/**/output*.txt
+# The JSON files main.py writes. The example PDF stays tracked; its output does not.
 Example material/**/citations*.json

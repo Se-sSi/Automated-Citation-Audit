@@ -235,11 +235,6 @@ def _span_text(span: dict) -> str:
     )
 
 
-def _word_runs(text: str) -> list[str]:
-    """Split text into the letter runs that could each hold a ligature."""
-    return re.findall(r"[A-Za-z]+(?:[^A-Za-z]*[A-Za-z]*)*", text)
-
-
 def _repair_page_ligatures(path: Path, pages: list[Page]) -> list[Page]:
     """Decode the ligature codes in the converted text, using each font's own meaning.
 
@@ -352,10 +347,6 @@ def extract_pages(pdf_path: str | Path) -> list[Page]:
         errors.append(f"{extractor.__name__}: produced no pages")
     detail = "; ".join(errors) if errors else "no extractor available"
     raise PdfExtractionError(f"Could not read the PDF at {path}. {detail}")
-
-
-def page_token_count(pages: list[Page]) -> int:
-    return sum(estimate_tokens(page.text) for page in pages)
 
 
 def chunk_pages(pages: list[Page], token_budget: int) -> list[list[Page]]:

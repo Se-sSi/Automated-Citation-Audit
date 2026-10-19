@@ -96,8 +96,6 @@ class Settings:
     """Everything the tool needs, from one file."""
 
     key: str
-    base_url: str
-    model: str
     targets: tuple[ModelTarget, ...]
     system_prompt: str
     task_prompt: str
@@ -106,7 +104,6 @@ class Settings:
     mailto: str
     openalex_key: str
     books_enabled: bool
-    output_path: str
 
 
 def _table(data: dict[str, Any], name: str) -> dict[str, Any]:
@@ -308,35 +305,6 @@ def _targets_from_providers(
     return tuple(targets)
 
 
-def _targets_from_single_model(model: dict[str, Any], path: Path) -> tuple[ModelTarget, ...]:
-    """Read the older single [model] table, so existing config files keep working."""
-    key = _api_key(model)
-    if not _usable_key(key):
-        raise ConfigurationError(
-            f"[model] has no key in {path.name}. Set the environment variable named by "
-            f"key_env, or paste a real key there, or switch to the [[providers]] list. "
-            f"Get a free OpenRouter key at https://openrouter.ai/keys"
-        )
-    name = _text(model, "name")
-    if not name:
-        raise ConfigurationError(f'[model] name in {path.name} is empty.')
-    base_url = _text(model, "base_url")
-    extra = _extra_body(model, "model", path)
-    timeout = _request_timeout(model, base_url, "model", path)
-    budget = _completion_budget(model, "model", path)
-    return (
-        ModelTarget(
-            "model",
-            base_url,
-            key,
-            name,
-            extra_body=extra,
-            timeout=timeout,
-            max_completion_tokens=budget,
-        ),
-    )
-
-
 def load(path: Path | str = CONFIG_PATH) -> Settings:
     """Read config.toml. Raises ConfigurationError with a fixable message."""
     path = Path(path)
@@ -352,11 +320,9 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     except tomllib.TOMLDecodeError as exc:
         raise ConfigurationError(f"{path.name} is not valid TOML: {exc}") from exc
 
-    model = _table(data, "model")
     prompt = _table(data, "prompt")
     limits = _table(data, "limits")
     resolution = _table(data, "resolution")
-    output = _table(data, "output")
 
     providers = data.get("providers", [])
     if not isinstance(providers, list):
@@ -364,17 +330,18 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
             f"[[providers]] in {path.name} must be a list of [[providers]] blocks."
         )
 
-    targets = (
-        _targets_from_providers(providers, path)
-        if providers
-        else _targets_from_single_model(model, path)
-    )
+    if not providers:
+        raise ConfigurationError(
+            f"{path.name} has no [[providers]] block. Add at least one, with a key - "
+            f"the environment variable named by key_env or an inline key - and at "
+            f"least one model name."
+        )
+    targets = _targets_from_providers(providers, path)
     if not targets:
         raise ConfigurationError(
             f"No usable model in {path.name}. Every [[providers]] block needs a key - "
             f"either the environment variable named by key_env or an inline key - and "
-            f"at least one model name. Get a free OpenRouter key at "
-            f"https://openrouter.ai/keys"
+            f"at least one model name."
         )
 
     task_prompt = _text(prompt, "task")
@@ -394,20 +361,8 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
             f"[limits] chunk_tokens in {path.name} cannot be negative. Use 0 to disable chunking "
             f"(legacy behavior) or a positive number of tokens to split the document."
         )
-    if "token_budget" in limits and "chunk_tokens" not in limits:
-        logger.warning(
-            "[limits] token_budget in %s was renamed to chunk_tokens: it controls how "
-            "the document is split into requests, not a spending cap. Using the "
-            "default of %s tokens per chunk.",
-            path.name,
-            DEFAULT_CHUNK_TOKENS,
-        )
-
-    first = targets[0]
     return Settings(
-        key=first.key,
-        base_url=first.base_url,
-        model=first.model,
+        key=targets[0].key,
         targets=targets,
         system_prompt=_text(prompt, "system"),
         task_prompt=task_prompt,
@@ -416,5 +371,4 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         mailto=_text(resolution, "mailto"),
         openalex_key=_api_key(resolution, "openalex_key", "openalex_key_env"),
         books_enabled=_flag(resolution, "books", True),
-        output_path=_text(output, "path"),
     )

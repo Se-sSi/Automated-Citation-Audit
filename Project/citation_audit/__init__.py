@@ -19,10 +19,7 @@ from .models import (
     CitationList,
     RawCitation,
     Resolution,
-    ResolvedCitation,
 )
-from .pipeline import audit_pdf, default_output_path
-from .report import render_report
 from .resolve import CrossrefResolver
 from .verify import resolve_single_citation
 
@@ -44,13 +41,9 @@ __all__ = [
     "PdfExtractionError",
     "RawCitation",
     "Resolution",
-    "ResolvedCitation",
     "Settings",
     "TruncatedResponseError",
-    "audit_pdf",
-    "default_output_path",
     "extract_citations_to_json",
     "load",
-    "render_report",
     "resolve_single_citation",
 ]

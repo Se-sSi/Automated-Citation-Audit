@@ -5,9 +5,8 @@ to the bibliography, and asks the model to copy each entry out verbatim. Nothing
 verified or corrected here: the output records what the document says, and
 `verify.resolve_single_citation` is what checks it against a catalogue later.
 
-The module also owns the extraction primitives that `pipeline.audit_pdf` reuses,
-so there is one implementation of the model loop, the control-character repair and
-the cross-chunk merge.
+The module also owns the shared extraction primitives: one implementation of the
+model loop, the control-character repair and the cross-chunk merge.
 """
 
 from __future__ import annotations
@@ -30,8 +29,6 @@ DEFAULT_CITATION_PROMPT = """\
 Copy out every reference entry visible in the document below.
 
 For each entry, report:
-- reference_number: the number the list gives it, copied exactly as printed, such
-  as 12 or [12]; empty if the list is unnumbered
 - title: the title of the cited work
 - authors: the author surnames, in citation order
 - year: the publication year
@@ -60,7 +57,6 @@ class Extraction:
     citations: list[RawCitation]
     total_pages: int
     pages: list[Page]
-    empty_pages: int
     chunk_count: int
 
 
@@ -112,17 +108,11 @@ def merge_citations(groups: list[list[RawCitation]]) -> list[RawCitation]:
             existing.venue = existing.venue or citation.venue
             existing.doi = existing.doi or citation.doi
             existing.url = existing.url or citation.url
-            existing.reference_number = (
-                existing.reference_number or citation.reference_number
-            )
             if existing.year is None:
                 existing.year = citation.year
             for name in citation.authors:
                 if name not in existing.authors:
                     existing.authors.append(name)
-            existing.cited_on_pages = sorted(
-                set(existing.cited_on_pages) | set(citation.cited_on_pages)
-            )
     return [merged[key] for key in order]
 
 
@@ -232,7 +222,6 @@ def extract_raw_citations(
     total_pages = len(pages)
     if max_pages is not None and max_pages > 0:
         pages = pages[:max_pages]
-    empty_pages = sum(1 for page in pages if not page.text.strip())
     if not any(page.text.strip() for page in pages):
         raise ModelRequestError(
             "No text could be read from this PDF. It is most likely a scan, so run OCR on it "
@@ -255,7 +244,6 @@ def extract_raw_citations(
         citations=citations,
         total_pages=total_pages,
         pages=working,
-        empty_pages=empty_pages,
         chunk_count=chunk_count,
     )
 

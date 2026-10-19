@@ -69,9 +69,6 @@ extract_citations_to_json("thesis.pdf", "citations.json", max_pages=3, debug=Tru
 checked = resolve_single_citation(citation)
 ```
 
-`pipeline.audit_pdf` is the older all-in-one entry point: the same two stages, written
-straight to the text report. It is what the report checks still exercise.
-
 ## Checking a change
 
 Run these in order. Ruff and the parser are fast; the live run is not, so do it last.
@@ -92,29 +89,23 @@ and `failed` counts, and each covers one area:
 | Script | Covers |
 | --- | --- |
 | `two_function_test.py` | The citation schema, reference-section slicing, corrections and notes |
-| `resolver_regression_test.py` | DOI verification, venue demotion, ISBN handling, duplicate DOIs |
+| `resolver_regression_test.py` | DOI verification, venue demotion, ISBN handling, the forgiving pass |
 | `extract_file_test.py` | Function one's JSON output and its default path |
-| `ligature_test.py` | Per-font ligature repair against the example PDF |
-| `numbering_test.py` | Printed reference numbers and their fallbacks |
-| `column_test.py` | Summary column alignment in the report |
-| `section_order_test.py` | Section ordering and guess markers |
-| `output_test.py` | Output path resolution and directory creation |
-| `classifier_test.py` | Capacity versus configuration error classification |
-| `failover_test.py` | Model switching and switch reporting |
-| `router_test.py` | Priority order and exhaustion behaviour |
-| `guess_test.py` | The forgiving second pass |
+| `truncation_test.py` | Cut-off responses detected and the page group halved and retried |
+| `timeout_test.py` | Per-provider timeout defaults and validation |
+| `budget_test.py` | Chunk sizing (`chunk_tokens`) and extra request-body settings |
+| `budget_cap_test.py` | `max_completion_tokens` parsing and clamping |
+| `envconfig_test.py` | Keys read from environment variables, skipping and ordering |
+| `or_policy_test.py` | OpenRouter data-policy handling and the free-model `404` |
 
 Each script is self-contained and fast. Run the ones matching the area you touched,
 then all of them before committing anything that changes resolution or extraction.
 
-Note that `router_test.py` prints an exhaustion message as part of its normal output.
-That is the expected case passing, not a failure.
-
 ### Verifying a resolution change against a real reference
 
 `resolver_regression_test.py` uses stubbed HTTP, so it is deterministic and free. When a
-rule needs checking against real metadata, run the full audit and read the report for
-the specific reference:
+rule needs checking against real metadata, run the full audit and read
+`RESOLVED_JSON_FILE` for the specific reference:
 
 ```bash
 python main.py
@@ -145,8 +136,8 @@ is tracked, so its comments are one-line reminders beside the setting they expla
 Anything longer than a line — setup steps, provider links, what happens when a
 value is wrong — is written in the README instead.
 
-**One concern per module.** Each module owns a stage of the pipeline. `resolve.py`
-does not write reports; `report.py` does not call APIs. When a change seems to need a
+**One concern per module.** Each module owns one stage of the run. `resolve.py` does
+not read PDFs; `extract.py` does not call metadata APIs. When a change seems to need a
 cross-module reach, that is usually a sign a new module is warranted.
 
 **Resolution rules are conservative by default.** When two options are available, the

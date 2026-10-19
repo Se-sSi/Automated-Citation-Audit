@@ -6,9 +6,6 @@ reports what the authoritative record says. The printed fields are kept and the
 corrections are placed in `correctAuthors` and `correctYear`; the title and source are
 brought up to the verified values, and `rawText` becomes a short note of what was
 checked and what changed.
-
-The lookup helpers live here rather than in `pipeline` so that both the two public
-functions and the older all-in-one `audit_pdf` share one implementation.
 """
 
 from __future__ import annotations

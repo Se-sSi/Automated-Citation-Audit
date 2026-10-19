@@ -28,7 +28,7 @@ T = TypeVar("T", bound=BaseModel)
 _MAX_REASON_CHARS = 160
 
 # Providers bury the useful sentence inside a JSON error blob, so extract it rather
-# than echoing the whole body into the report.
+# than echoing the whole body into the message.
 _MESSAGE_PATTERN = re.compile(r"""['"]message['"]:\s*['"](.+?)['"]""")
 
 
