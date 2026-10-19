@@ -370,13 +370,6 @@ The chain: `pdf_text` extracts text, `extract` asks the model for citations as
 JSON, `resolve` and `books` check each one against Crossref or OpenLibrary, and
 `verify` folds the answers back into the JSON.
 
-Two documents go deeper:
-
-- [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) walks the whole run step by step,
-  including the resolution rules and why each one exists.
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) covers working on the project: how to
-  run it, how to check a change, and the conventions the code follows.
-
 ## Troubleshooting
 
 **`config.toml not found`** — the file ships with the project and holds no
@@ -420,13 +413,6 @@ so accents are otherwise preserved correctly.
 **`HTTP 429 ... quota`** — you hit a free tier's rate limit or daily quota. The run
 moves to the next model by itself; if every model is throttled, wait for the limit
 to reset or move to another provider.
-
-## Further reading
-
-- [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md) — the whole run, step by step.
-- [`docs/DEVELOPMENT.md`](docs/DEVELOPMENT.md) — working on the project.
-- [`specs/pdf-citation-audit.md`](specs/pdf-citation-audit.md) — the original
-  specification, including the decisions behind the design.
 
 ## Not in scope
 
