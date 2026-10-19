@@ -9,6 +9,7 @@ from .errors import (
     ModelRequestError,
     OutputError,
     PdfExtractionError,
+    TruncatedResponseError,
 )
 from .extract import DEFAULT_CITATION_PROMPT, extract_citations_to_json
 from .llm_client import OpenAIChatBackend
@@ -45,6 +46,7 @@ __all__ = [
     "Resolution",
     "ResolvedCitation",
     "Settings",
+    "TruncatedResponseError",
     "audit_pdf",
     "default_output_path",
     "extract_citations_to_json",

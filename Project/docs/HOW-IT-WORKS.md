@@ -85,7 +85,7 @@ both directions.
 passed to `extract_citations_to_json`, `resolve_single_citation` or the older
 `audit_pdf` comes from here.
 
-Four details matter for reliability:
+Five details matter for reliability:
 
 - **Providers with no usable key are skipped, not rejected.** Each provider names an
   environment variable in `key_env`, and the key is read from that variable at load
@@ -118,6 +118,10 @@ Four details matter for reliability:
   with no budget set retries once with room to finish if a provider reports the cap was
   hit: 16384 on Groq's `openai/gpt-oss-120b` answered a three-page bibliography in
   about 13000 tokens.
+- **Thinking can be turned off when it buys nothing.** `reasoning_effort = "none"` on a
+  provider block is sent with every request. Copying entries verbatim gains nothing
+  from a chain of thought, and on a local GPU every reasoning token is wall-clock time
+  spent producing text the program discards — which is why the Ollama block sets it.
 
 Invalid settings fail here with a message naming the fix, before any network call.
 
@@ -160,13 +164,20 @@ extracted, since a wrong repair is worse than a visible defect.
 
 ### 3. Chunking
 
-There is no limit by default: `[limits] token_budget` is 0, so the whole document is
-sent in a single request. Set a positive budget to split a long PDF across several
-requests, which is worth doing when a free tier's tokens-per-minute cap would reject
-the whole document at once. Pages are counted with `tiktoken` when available and a
-character heuristic otherwise. Either way no page is split or truncated: a page larger
-than the budget is kept whole, and a document that exceeds the budget is only broken
-at page boundaries.
+The document is split into requests of `[limits] chunk_tokens` tokens (default 3000,
+roughly four pages). Two things depend on it. A free tier measures each request
+against its tokens-per-minute cap, so one enormous request can be rejected where
+several small ones pass. And a model asked to copy a long reference list in a single
+answer tends to skip entries in the middle of it: a short list per request is both
+more complete and quicker to finish. Pages are counted with `tiktoken` when available
+and a character heuristic otherwise. Either way no page is split or truncated: a page
+larger than the chunk is kept whole, and a document is only broken at page
+boundaries, so no reference entry is ever cut in two by a chunk boundary.
+
+If an answer still runs out of output tokens mid-list, the truncated result is
+detected and rejected rather than saved: the same pages are then requested as two
+smaller halves, recursively until the list fits. Nothing is ever written without a
+second attempt at the part that was cut off.
 
 The report records when a document was split, since cross-page context is lost at the
 boundary.
@@ -529,6 +540,13 @@ answered, and every switch with its reason.
 Failures reach the terminal as a single line naming the fix — a missing key, an
 encrypted PDF, a PDF that is really a scan, a model that answered with something other
 than the expected shape. A run either writes a complete file or says why it could not.
+
+**The output files fill in as the run goes.** Function one rewrites its JSON after
+every chunk, and `main.py` rewrites the resolved list after every lookup, so a long
+run can be watched — or recovered from — instead of waited out. Each write goes
+through a temporary file and replaces the target in one step, so a file opened mid-run
+is always a complete snapshot of the citations found so far, never a half-written
+one.
 
 ## Why the design is this way
 

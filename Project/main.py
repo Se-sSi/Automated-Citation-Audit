@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import sys
 from pathlib import Path
 
@@ -41,7 +42,7 @@ for _stream in (sys.stdout, sys.stderr):
 # The PDF to audit, as a path relative to the folder this is run from. Forward slashes
 # so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
 # backslash here would be an invalid escape sequence rather than a path separator.
-PDF_FILE = "Example material/Example papers/example-manuscript-1.pdf"
+PDF_FILE = "../example-manuscript-1.pdf"
 
 # Step one writes the raw citations here: name, authors, year, source and the entry
 # text, exactly as the PDF prints them. Missing folders are created automatically.
@@ -79,23 +80,30 @@ def main() -> None:
         # instead of starting over for every citation.
         settings = load()
         link_resolver, book_resolver = make_resolvers(settings)
-        resolved = [
-            resolve_single_citation(
-                citation,
-                settings=settings,
-                link_resolver=link_resolver,
-                book_resolver=book_resolver,
-                progress=True,
-            )
-            for citation in raw
-        ]
-
+        resolved = []
         target = Path(RESOLVED_JSON_FILE)
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_text(
-            json.dumps(resolved, indent=2, ensure_ascii=False) + "\n",
-            encoding="utf-8",
-        )
+        for position, citation in enumerate(raw, start=1):
+            resolved.append(
+                resolve_single_citation(
+                    citation,
+                    settings=settings,
+                    link_resolver=link_resolver,
+                    book_resolver=book_resolver,
+                    progress=True,
+                )
+            )
+            # Rewrite the file after every citation, so a lookup that fails or a run
+            # that is interrupted still leaves everything found so far on disk. The
+            # write goes through a temporary file first, so the JSON in the target is
+            # never half-written no matter when it is opened.
+            temp = target.with_name(target.name + ".tmp")
+            temp.write_text(
+                json.dumps(resolved, indent=2, ensure_ascii=False) + "\n",
+                encoding="utf-8",
+            )
+            os.replace(temp, target)
+            print(f"  [{position}/{len(raw)}] wrote {target.name}")
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")
 

@@ -15,6 +15,14 @@ class ModelRequestError(CitationAuditError):
     """The language model call failed or returned nothing usable."""
 
 
+class TruncatedResponseError(ModelRequestError):
+    """The model hit its output limit mid-answer, so the payload is incomplete.
+
+    Raised instead of ModelRequestError so callers can split the input into
+    smaller pieces and try again rather than losing the tail of a citation list.
+    """
+
+
 class ConfigurationError(CitationAuditError):
     """A setting is missing, or still holds an example value."""
 

@@ -87,7 +87,7 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | `[[providers]] models` | That service's models, best first. |
 | `[prompt] system` | Sent as the system message. How the model should answer. |
 | `[prompt] task` | Sent with the document. What to look for. **Edit this one.** |
-| `[limits] token_budget` | Max document text per request. Default `120000`. |
+| `[limits] chunk_tokens` | Text per request, in tokens. Default `3000`; `0` = one request. |
 | `[limits] match_threshold` | Confidence needed to call a link verified. Default `0.75`. |
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
 | `[resolution] openalex_key` | Optional. Adds open-access PDF links. |

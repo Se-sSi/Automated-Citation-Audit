@@ -57,6 +57,10 @@
 #     model that reasons before it answers: it then spends the whole budget thinking
 #     and returns no JSON at all. Set it on any reasoning model, as the Groq block
 #     below does. 0 means the provider's default.
+#   * Optional: "reasoning_effort = "none"" skips a thinking model's internal
+#     reasoning, which saves real time on a local GPU. Only set it where the provider
+#     accepts the value: Groq's gpt-oss models reject "none" with a 400 and take
+#     only "low", "medium" or "high", while Ollama accepts "none".
 
 # ---------------------------------------------------------------------------
 # OpenRouter - kept OFF, because on this service "free" and "no training" cannot
@@ -132,15 +136,35 @@ models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 # Ollama on this computer. No account, no key, no cost, and nothing leaves the
 # machine, so it is the one provider that cannot train on your documents.
 # Start it once with: ollama serve    (leave it running)
-# Then fetch a model once: ollama pull qwen3:8b
+# Then fetch a model once: ollama pull qwen3:4b
 # A local model never rate limits, which makes it a good last resort. "ollama" is
 # only a placeholder key; Ollama ignores its value. It also never times out by
 # default, so a slow answer on a long PDF is not cut off (set timeout = 0 to be
 # explicit, or a number of seconds to cap it).
+#
+# The context window decides whether a local model is fast. Ollama defaults num_ctx
+# to each model's own maximum, which for qwen3:4b is 262144: the KV cache then
+# reaches 43 GB, spills mostly onto the CPU, and even a trivial prompt takes half a
+# minute. Cap it when starting the server and the whole model stays on the GPU:
+#
+#     OLLAMA_CONTEXT_LENGTH=16384 ollama serve      (macOS or Linux)
+#     setx OLLAMA_CONTEXT_LENGTH "16384"            (Windows, then reopen Ollama)
+#
+# 16384 leaves room for a 6000-token bibliography plus its answer while keeping a
+# 4B model inside 8 GB of VRAM. Bigger is not better here: at 32768 the same card
+# starts splitting the model across CPU and GPU again. The OpenAI endpoint this tool
+# uses ignores a per-request num_ctx, so the server has to be started with it.
+#
+# A 4B model suits an 8 GB card. An 8B model does not fully fit and spends roughly
+# half its layers on the CPU, which is slower overall.
 # name = "ollama"
 # base_url = "http://localhost:11434/v1"
 # key = "ollama"
-# models = ["qwen3:8b", "llama3.1"]
+# models = ["qwen3:4b"]
+# Copying entries verbatim gains nothing from a chain of thought, so ask the model
+# to answer directly: reasoning_effort = "none" is accepted by Ollama and skips
+# the thinking tokens that would otherwise be GPU time spent on text we discard.
+# reasoning_effort = "none"
 
 # ---------------------------------------------------------------------------
 # WHERE THE REPORT GOES
@@ -184,12 +208,13 @@ For each reference, report:
 Extract the reference list and the in-text citation markers. Do not follow or resolve any link, and do not guess a DOI or a URL that is not printed in the text."""
 
 [limits]
-# Largest amount of text sent in one request. 0 (the default) means no limit: the
-# whole document goes in a single request, counted with tiktoken. Set a positive
-# number of tokens to split a long PDF across several requests. A free tier's
-# tokens-per-minute cap is the usual reason to split; nothing is ever truncated
-# either way, since a page larger than the budget is kept whole.
-token_budget = 0
+# How much text goes into one request, in tokens. The default is 3000 (roughly
+# 4-5 pages), which keeps each model answer short enough that no reference list is
+# cut off and small models do not skip entries in the middle of a long list. Raise it
+# for fewer, larger requests; 0 disables splitting and sends everything at once (legacy
+# behaviour). A page larger than the chunk is always kept whole, so nothing is ever
+# cut in half.
+chunk_tokens = 3000
 
 # How well a Crossref candidate must match before the link is called verified.
 # Higher is stricter. 0.75 is the tested default.

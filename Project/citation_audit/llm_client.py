@@ -9,7 +9,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel, ValidationError
 
-from .errors import ModelRequestError
+from .errors import ModelRequestError, TruncatedResponseError
 
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
@@ -87,6 +87,12 @@ _COMPLETION_CAP_MARKERS = (
     "max tokens reached",
     "max_tokens reached",
 )
+
+# Finish reasons that mean the answer was cut off before it was complete. "length"
+# arrives as a successful HTTP 200 with truncated content (or, in the SDK's parse()
+# path, as LengthFinishReasonError), never as a retryable error, so it needs its own
+# signal for the caller to split the request and try again.
+_TRUNCATED_FINISH_REASONS = frozenset({"length", "max_tokens"})
 
 
 class _SchemaUnsupported(Exception):
@@ -251,7 +257,21 @@ class OpenAIChatBackend:
                     f"valid for this endpoint."
                 ) from exc
             except Exception as exc:
+                # The SDK raises this itself when structured output ran out of tokens,
+                # before any of the handlers above can see the completion object.
+                if type(exc).__name__ == "LengthFinishReasonError":
+                    raise TruncatedResponseError(
+                        "The model ran out of output tokens before finishing its "
+                        "answer, so the citation list was cut off."
+                    ) from exc
                 raise ModelRequestError(f"The model request failed: {exc}") from exc
+
+            finish_reason = getattr(completion.choices[0], "finish_reason", None)
+            if finish_reason in _TRUNCATED_FINISH_REASONS:
+                raise TruncatedResponseError(
+                    "The model ran out of output tokens before finishing its answer "
+                    f"(finish_reason='{finish_reason}'), so the citation list was cut off."
+                )
 
             message = completion.choices[0].message
             refusal = getattr(message, "refusal", None)
@@ -291,6 +311,13 @@ class OpenAIChatBackend:
                 ) from exc
 
         completion = self._request_budget(send)
+
+        finish_reason = getattr(completion.choices[0], "finish_reason", None)
+        if finish_reason in _TRUNCATED_FINISH_REASONS:
+            raise TruncatedResponseError(
+                "The model ran out of output tokens before finishing its answer "
+                f"(finish_reason='{finish_reason}'), so the citation list was cut off."
+            )
 
         content = completion.choices[0].message.content or ""
         try:

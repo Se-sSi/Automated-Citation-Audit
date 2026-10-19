@@ -39,7 +39,7 @@ PLACEHOLDER_KEYS = frozenset(
     }
 )
 
-DEFAULT_TOKEN_BUDGET = 0  # 0 means no limit: the whole document goes in one request.
+DEFAULT_CHUNK_TOKENS = 3000  # 3000 tokens per request: ~4-5 pages, enough for 4-8 citations
 DEFAULT_MATCH_THRESHOLD = 0.75
 
 # Seconds to wait for one model request before giving up. A remote provider keeps this
@@ -102,7 +102,7 @@ class Settings:
     targets: tuple[ModelTarget, ...]
     system_prompt: str
     task_prompt: str
-    token_budget: int
+    chunk_tokens: int
     match_threshold: float
     mailto: str
     openalex_key: str
@@ -174,16 +174,33 @@ def _api_key(
 
 
 def _extra_body(entry: dict[str, Any], label: str, path: Path) -> dict[str, Any] | None:
-    """Read the optional per-provider request extras, such as a data policy."""
+    """Read the optional per-provider request extras, such as a data policy.
+
+    `reasoning_effort` on the same block is folded in here, because it travels in the
+    same place: a top-level field in the request body. "none" skips a thinking model's
+    internal reasoning, which on a local GPU is time spent for an answer the program
+    never reads.
+    """
     value = entry.get("extra_body")
     if value is None:
-        return None
-    if not isinstance(value, dict):
+        extra: dict[str, Any] = {}
+    elif not isinstance(value, dict):
         raise ConfigurationError(
             f'"extra_body" for {label} in {path.name} must be a table, for example '
             f'extra_body = {{ provider = {{ data_collection = "deny" }} }}.'
         )
-    return value
+    else:
+        extra = dict(value)
+
+    effort = entry.get("reasoning_effort")
+    if effort is not None:
+        if not isinstance(effort, str) or not effort.strip():
+            raise ConfigurationError(
+                f'"reasoning_effort" for {label} in {path.name} must be text, for '
+                f'example reasoning_effort = "none".'
+            )
+        extra["reasoning_effort"] = effort.strip()
+    return extra or None
 
 
 def _request_timeout(
@@ -371,11 +388,19 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
             f"not {threshold}."
         )
 
-    budget = _number(limits, "token_budget", float(DEFAULT_TOKEN_BUDGET))
-    if budget < 0:
+    chunk_size = _number(limits, "chunk_tokens", float(DEFAULT_CHUNK_TOKENS))
+    if chunk_size < 0:
         raise ConfigurationError(
-            f"[limits] token_budget in {path.name} cannot be negative. Use 0 for no "
-            f"limit, or a positive number of tokens to split the document."
+            f"[limits] chunk_tokens in {path.name} cannot be negative. Use 0 to disable chunking "
+            f"(legacy behavior) or a positive number of tokens to split the document."
+        )
+    if "token_budget" in limits and "chunk_tokens" not in limits:
+        logger.warning(
+            "[limits] token_budget in %s was renamed to chunk_tokens: it controls how "
+            "the document is split into requests, not a spending cap. Using the "
+            "default of %s tokens per chunk.",
+            path.name,
+            DEFAULT_CHUNK_TOKENS,
         )
 
     first = targets[0]
@@ -386,7 +411,7 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         targets=targets,
         system_prompt=_text(prompt, "system"),
         task_prompt=task_prompt,
-        token_budget=int(budget),
+        chunk_tokens=int(chunk_size),
         match_threshold=threshold,
         mailto=_text(resolution, "mailto"),
         openalex_key=_api_key(resolution, "openalex_key", "openalex_key_env"),
