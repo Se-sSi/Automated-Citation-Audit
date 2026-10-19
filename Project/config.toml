@@ -37,8 +37,6 @@ For each entry, report:
 - url: a URL only if it is literally printed in the entry
 - raw_reference_text: the whole entry copied verbatim, in the language it is
   printed in
-- cited_on_pages: the N from the [[page N]] marker of the page the entry is
-  printed on
 
 raw_reference_text is the ground truth: copy it first, character for character,
 including the entry's own punctuation and mistakes, then fill the other fields from
