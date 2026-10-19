@@ -104,8 +104,7 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | Setting | What it does |
 | --- | --- |
 | `[[providers]] name` | Label for this service, shown in logs. |
-| `[[providers]] key_env` | Name of the environment variable holding the API key. |
-| `[[providers]] key` | Fallback literal key, for local servers such as Ollama. |
+| `[[providers]] key_env` | Name of the environment variable holding the API key. Local endpoints need none. |
 | `[[providers]] base_url` | Endpoint. Any OpenAI-compatible URL. |
 | `[[providers]] models` | That service's models, best first. |
 | `[[providers]] timeout` | Seconds one request may take. `0` = never time out. |
@@ -116,7 +115,7 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | `[limits] chunk_tokens` | Text per request, in tokens. Default `3000`; `0` = one request. |
 | `[limits] match_threshold` | Confidence needed to call a link verified. Default `0.75`. |
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
-| `[resolution] openalex_key` | Optional. Adds open-access PDF links. |
+| `[resolution] openalex_key_env` | Optional. Environment variable holding the OpenAlex key. |
 | `[resolution] books` | Resolve books through OpenLibrary. Default `true`. |
 
 ## How a reference gets its link
@@ -134,6 +133,10 @@ verified, and anything less is reported as a guess or left unresolved.
 - **Books go to OpenLibrary, not Crossref.** Crossref is built for articles, so
   searching it for a book title tends to return an article *about* that book, which
   matches on title and year and looks like a clean hit. Books get an ISBN instead.
+- **A venue mismatch demotes the match to a guess.** A conference paper and its
+  journal version share a title and authors, so the venue is what tells them apart.
+  A record from a different venue is still reported, but as a guess with the mismatch
+  spelled out.
 
 ## Choosing where the JSON files go
 
@@ -161,7 +164,6 @@ models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"]
 [[providers]]
 name = "ollama"
 base_url = "http://localhost:11434/v1"
-key = "ollama"
 models = ["qwen3:4b"]
 ```
 
@@ -173,8 +175,8 @@ Four things worth knowing:
   means a busy free tier cannot stop the audit.
 - **Bad keys fail loudly.** A rejected key or an unknown model name is not a
   capacity problem, so it stops the run instead of quietly degrading every chunk.
-- **Blank key means skip, not error.** Keep unused providers in the file; they are
-  ignored until you paste a key in.
+- **An unset variable means skip, not error.** Keep unused providers in the file;
+  they are ignored until the environment variable named by `key_env` is set.
 
 ### Seeing the switches
 
@@ -263,6 +265,7 @@ Function one copies what the PDF printed, field for field:
     "correctAuthors": null,
     "year": "2009",
     "correctYear": null,
+    "venue": "Information and Software Technology",
     "source": "10.1016/j.infsof.2008.08.006",
     "foundSource": true,
     "rawText": "[1] Silvia T. Acuña, Marta Gómez, and Natalia Juristo. 2009. How do personality, team processes and task characteristics relate to job satisfaction and software quality? _Information and Software Technology_ 51, 3 (2009), 627-639. doi:10.1016/j.infsof.2008.08.006"
@@ -282,6 +285,7 @@ replaces `rawText` with a note saying what was checked and what changed:
   "correctAuthors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
   "year": "2009",
   "correctYear": "2009",
+  "venue": "Information and Software Technology",
   "source": "https://doi.org/10.1016/j.infsof.2008.08.006",
   "foundSource": true,
   "rawText": "Verified via crossref-doi (confidence 1.00). Corrections: source corrected to https://doi.org/10.1016/j.infsof.2008.08.006."
@@ -312,9 +316,9 @@ match on every field the resolver checks.
 
 Books are therefore resolved through [OpenLibrary](https://openlibrary.org) instead,
 and reported with an ISBN and a link to the right edition. A book is recognised by an
-ISBN printed in the entry. If OpenLibrary has nothing, the reference is reported
-unresolved with the reason, rather than being allowed to pick up a
-plausible-looking article DOI.
+ISBN printed in the entry, or by a publisher's name or edition note in its venue. If
+OpenLibrary has nothing, the reference is reported unresolved with the reason, rather
+than being allowed to pick up a plausible-looking article DOI.
 
 Turn it off with `[resolution] books = false` if you would rather everything went
 through Crossref.
@@ -375,9 +379,10 @@ JSON, `resolve` and `books` check each one against Crossref or OpenLibrary, and
 **`config.toml not found`** — the file ships with the project and holds no
 secrets, so restore it: `git checkout config.toml`.
 
-**`No usable model in config.toml`** — every `[[providers]]` block has a blank
-key, or lists no models. Set the environment variable named by the block's
-`key_env`, or delete the blocks you do not need.
+**`No usable model in config.toml`** — the environment variable named by a block's
+`key_env` is not set, or a block lists no models. Set it, or delete the blocks you
+do not need. A local endpoint needs no key. An inline `key` line is rejected on
+purpose: keys live in the environment only.
 
 **`HTTP 400 ... Please pass a valid API key`** — the provider rejected the key.
 Check you pasted the whole thing with no spaces, that the environment variable

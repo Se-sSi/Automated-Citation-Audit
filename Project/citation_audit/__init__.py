@@ -11,7 +11,7 @@ from .errors import (
     PdfExtractionError,
     TruncatedResponseError,
 )
-from .extract import DEFAULT_CITATION_PROMPT, extract_citations_to_json
+from .extract import extract_citations_to_json
 from .llm_client import OpenAIChatBackend
 from .model_router import ModelRouter, ModelSwitch
 from .models import (
@@ -26,7 +26,6 @@ from .verify import resolve_single_citation
 __version__ = "1.0.0"
 
 __all__ = [
-    "DEFAULT_CITATION_PROMPT",
     "CitationAuditError",
     "CitationItem",
     "CitationList",

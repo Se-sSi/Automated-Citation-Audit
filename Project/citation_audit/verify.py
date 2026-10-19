@@ -52,8 +52,9 @@ def parse_year(value: str) -> int | None:
 def citation_to_raw(item: CitationItem) -> RawCitation:
     """Convert an interchange citation into the internal extraction model.
 
-    The schema has no venue field, so venue is left empty. Everything the resolver
-    needs is in the entry text: the printed ISBN, DOI and title are all still there.
+    The venue travels with the citation, so the resolver can use it; everything else
+    the resolver needs is in the entry text, where the printed ISBN, DOI and title
+    are all still present.
     """
     source = item.source.strip()
     doi = normalize_doi(source) or normalize_doi(item.raw_text)
@@ -61,6 +62,7 @@ def citation_to_raw(item: CitationItem) -> RawCitation:
         title=item.name.strip(),
         authors=split_authors(item.authors),
         year=parse_year(item.year),
+        venue=item.venue.strip(),
         doi=doi,
         url=source if source.lower().startswith(("http://", "https://")) else "",
         raw_reference_text=item.raw_text.strip(),
@@ -198,6 +200,7 @@ def apply_resolution(item: CitationItem, resolution: Resolution) -> CitationItem
         correct_authors=verified_authors or None,
         year=item.year,
         correct_year=str(resolution.record_year) if resolution.record_year else None,
+        venue=item.venue,
         source=source,
         found_source=bool(source),
         raw_text=_notes(item, resolution),

@@ -85,7 +85,9 @@ class CitationItem(BaseModel):
     The field names are camelCase on the wire and snake_case in Python. Function one
     fills the fields from the PDF and leaves both correction fields null; function
     two fills them from the verified catalogue record. `raw_text` carries the entry
-    verbatim from function one, and the audit notes from function two.
+    verbatim from function one, and the audit notes from function two. `venue` is
+    printed data like the rest and travels through unchanged; the resolver reads it
+    to tell a conference paper from its journal version and to spot books.
     """
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
@@ -96,6 +98,7 @@ class CitationItem(BaseModel):
     correct_authors: str | None = Field(default=None, alias="correctAuthors")
     year: str = ""
     correct_year: str | None = Field(default=None, alias="correctYear")
+    venue: str = ""
     source: str = ""
     found_source: bool = Field(default=False, alias="foundSource")
     raw_text: str = Field(default="", alias="rawText")

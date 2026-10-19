@@ -8,7 +8,6 @@
 [[providers]]
 name = "ollama"
 base_url = "http://localhost:11434/v1"
-key = "ollama" # placeholder; Ollama ignores it
 models = ["qwen3:4b"]
 reasoning_effort = "none"
 
@@ -47,5 +46,4 @@ match_threshold = 0.75 # Crossref agreement needed to call a link verified
 [resolution]
 mailto = "" # your email; unlocks Crossref's polite pool
 openalex_key_env = "OPENALEX_API_KEY" # optional; adds open-access PDF links
-openalex_key = ""
 books = true # resolve books through OpenLibrary rather than Crossref

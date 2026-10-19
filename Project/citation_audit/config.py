@@ -2,7 +2,7 @@
 
 API keys are not stored here. Each provider names an environment variable with
 `key_env`, and the key is read from that variable at load time, so secrets stay out
-of config.toml entirely.
+of config.toml entirely. There is no inline key fallback.
 """
 
 from __future__ import annotations
@@ -153,20 +153,15 @@ def _env_value(env_name: str) -> str:
     return os.environ.get(env_name, "").strip() if env_name else ""
 
 
-def _api_key(
-    entry: dict[str, Any],
-    field_name: str = "key",
-    env_field_name: str = "key_env",
-) -> str:
-    """Resolve a key: the named environment variable first, then an inline value.
+def _env_key(entry: dict[str, Any], env_field_name: str) -> str:
+    """Read a key from the environment variable the config names.
 
-    `key_env` names an environment variable, which keeps the secret out of
-    config.toml and out of version control. A literal value is still honoured as a
-    fallback, which is convenient for local servers such as Ollama whose key is only
-    a placeholder.
+    There is no inline fallback: a key lives only in the environment, so a config
+    file shared or committed by mistake cannot leak one. An unset variable returns
+    "" and the caller decides whether that is a skip (a provider) or fine (an
+    optional service).
     """
-    from_env = _env_value(_text(entry, env_field_name))
-    return from_env if _usable_key(from_env) else _text(entry, field_name)
+    return _env_value(_text(entry, env_field_name))
 
 
 def _extra_body(entry: dict[str, Any], label: str, path: Path) -> dict[str, Any] | None:
@@ -253,10 +248,10 @@ def _targets_from_providers(
     """Flatten the [[providers]] list into an ordered list of model targets.
 
     Order is the order in the file: providers first, then each provider's models in
-    the order they are written. A provider whose key cannot be found - neither the
-    environment variable named by key_env nor an inline key - is skipped rather than
-    rejected, so an unused Groq or Ollama block can sit in the file without breaking
-    the run.
+    the order they are written. A provider whose environment variable is not set is
+    skipped rather than rejected, so an unused Groq block can sit in the file without
+    breaking the run. A local endpoint needs no key and is given a placeholder, since
+    Ollama and friends ignore the header.
     """
     targets: list[ModelTarget] = []
     for position, entry in enumerate(providers, start=1):
@@ -266,7 +261,15 @@ def _targets_from_providers(
             )
         label = _text(entry, "name") or f"provider {position}"
         base_url = _text(entry, "base_url")
-        key = _api_key(entry)
+        if "key" in entry:
+            raise ConfigurationError(
+                f'"{label}" in {path.name} has an inline key. Keys are read only from '
+                f"the environment: delete the key line and set the variable named by "
+                f"key_env instead."
+            )
+        key = _env_key(entry, "key_env")
+        if not _usable_key(key) and is_local_base_url(base_url):
+            key = "not-needed"
         models = _text_list(entry, "models")
         if not models:
             raise ConfigurationError(
@@ -278,7 +281,7 @@ def _targets_from_providers(
             hint = (
                 f"environment variable {env_name} is not set"
                 if env_name
-                else "no key is filled in"
+                else 'the block has no key_env; add key_env = "<ENV_VAR>"'
             )
             logger.warning(
                 "Skipping provider %r: %s. Set it and open a new terminal so a new "
@@ -323,6 +326,12 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     prompt = _table(data, "prompt")
     limits = _table(data, "limits")
     resolution = _table(data, "resolution")
+    if "openalex_key" in resolution:
+        raise ConfigurationError(
+            f"[resolution] openalex_key in {path.name} is not supported. Keys are read "
+            f"only from the environment: delete the line and set the variable named by "
+            f"openalex_key_env instead."
+        )
 
     providers = data.get("providers", [])
     if not isinstance(providers, list):
@@ -332,16 +341,16 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
 
     if not providers:
         raise ConfigurationError(
-            f"{path.name} has no [[providers]] block. Add at least one, with a key - "
-            f"the environment variable named by key_env or an inline key - and at "
-            f"least one model name."
+            f"{path.name} has no [[providers]] block. Add at least one, with key_env "
+            f"naming the environment variable that holds the key, and at least one "
+            f"model name."
         )
     targets = _targets_from_providers(providers, path)
     if not targets:
         raise ConfigurationError(
-            f"No usable model in {path.name}. Every [[providers]] block needs a key - "
-            f"either the environment variable named by key_env or an inline key - and "
-            f"at least one model name."
+            f"No usable model in {path.name}. Every [[providers]] block needs key_env "
+            f"naming a set environment variable, and at least one model name. A local "
+            f"endpoint needs no key."
         )
 
     task_prompt = _text(prompt, "task")
@@ -369,6 +378,6 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
         chunk_tokens=int(chunk_size),
         match_threshold=threshold,
         mailto=_text(resolution, "mailto"),
-        openalex_key=_api_key(resolution, "openalex_key", "openalex_key_env"),
+        openalex_key=_env_key(resolution, "openalex_key_env"),
         books_enabled=_flag(resolution, "books", True),
     )

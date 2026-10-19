@@ -299,7 +299,18 @@ def _repair_page_ligatures(path: Path, pages: list[Page]) -> list[Page]:
 
 
 def _extract_with_pymupdf4llm(path: Path) -> list[Page]:
+    import pymupdf
     import pymupdf4llm
+
+    document = pymupdf.open(str(path))
+    try:
+        if document.needs_pass:
+            raise PdfExtractionError(
+                f"PDF is encrypted and cannot be read without a password: {path}. "
+                "Decrypt it first, then run the audit again."
+            )
+    finally:
+        document.close()
 
     result = pymupdf4llm.to_markdown(str(path), page_chunks=True, show_progress=False)
     if not isinstance(result, list):
@@ -315,38 +326,18 @@ def _extract_with_pymupdf4llm(path: Path) -> list[Page]:
     return _repair_page_ligatures(path, pages)
 
 
-def _extract_with_pypdf(path: Path) -> list[Page]:
-    from pypdf import PdfReader
-
-    reader = PdfReader(str(path))
-    if reader.is_encrypted:
-        raise PdfExtractionError(
-            f"PDF is encrypted and cannot be read without a password: {path}. "
-            "Decrypt it first, then run the audit again."
-        )
-    pages: list[Page] = []
-    for index, page in enumerate(reader.pages, start=1):
-        pages.append(Page(number=index, text=page.extract_text() or ""))
-    return _repair_page_ligatures(path, pages)
-
-
 def extract_pages(pdf_path: str | Path) -> list[Page]:
     """Convert a PDF into per-page Markdown text."""
     path = validate_pdf_path(pdf_path)
-    errors: list[str] = []
-    for extractor in (_extract_with_pymupdf4llm, _extract_with_pypdf):
-        try:
-            pages = extractor(path)
-        except PdfExtractionError:
-            raise
-        except Exception as exc:
-            errors.append(f"{extractor.__name__}: {exc}")
-            continue
-        if pages:
-            return pages
-        errors.append(f"{extractor.__name__}: produced no pages")
-    detail = "; ".join(errors) if errors else "no extractor available"
-    raise PdfExtractionError(f"Could not read the PDF at {path}. {detail}")
+    try:
+        pages = _extract_with_pymupdf4llm(path)
+    except PdfExtractionError:
+        raise
+    except Exception as exc:
+        raise PdfExtractionError(f"Could not read the PDF at {path}. {exc}") from exc
+    if not pages:
+        raise PdfExtractionError(f"Could not read the PDF at {path}. No pages were found.")
+    return pages
 
 
 def chunk_pages(pages: list[Page], token_budget: int) -> list[list[Page]]:

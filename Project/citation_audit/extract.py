@@ -19,32 +19,16 @@ from pathlib import Path
 
 from . import config
 from .config import Settings
-from .errors import ModelRequestError, OutputError, TruncatedResponseError
+from .errors import (
+    ConfigurationError,
+    ModelRequestError,
+    OutputError,
+    TruncatedResponseError,
+)
 from .model_router import ModelRouter, make_router
 from .models import CitationItem, CitationList, RawCitation
 from .pdf_text import Page, chunk_pages, extract_pages, reference_section, render_pages
 from .resolve import citation_key
-
-DEFAULT_CITATION_PROMPT = """\
-Copy out every reference entry visible in the document below.
-
-For each entry, report:
-- title: the title of the cited work
-- authors: the author surnames, in citation order
-- year: the publication year
-- venue: the journal, conference or publisher
-- doi: a DOI only if it is literally printed in the entry
-- url: a URL only if it is literally printed in the entry
-- raw_reference_text: the whole entry copied verbatim, in the language it is
-  printed in
-
-raw_reference_text is the ground truth: copy it first, character for character,
-including the entry's own punctuation and mistakes, then fill the other fields from
-what it says. If an entry runs off the edge of the visible text, copy only the
-visible part and leave what you cannot read empty; never complete an entry from
-memory. Report each printed entry once, translate nothing, and never follow or
-resolve a link.
-"""
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _TEXT_FIELDS = ("title", "venue", "doi", "url", "raw_reference_text")
@@ -203,7 +187,6 @@ def extract_raw_citations(
     router: ModelRouter,
     instruction: str,
     *,
-    max_pages: int | None = None,
     reference_only: bool = False,
     log=lambda _message: None,
     trace=lambda _message: None,
@@ -220,8 +203,6 @@ def extract_raw_citations(
     """
     pages = extract_pages(pdf_path)
     total_pages = len(pages)
-    if max_pages is not None and max_pages > 0:
-        pages = pages[:max_pages]
     if not any(page.text.strip() for page in pages):
         raise ModelRequestError(
             "No text could be read from this PDF. It is most likely a scan, so run OCR on it "
@@ -251,8 +232,8 @@ def extract_raw_citations(
 def citations_to_items(citations: list[RawCitation]) -> list[CitationItem]:
     """Turn raw citations into the interchange format, numbering them r1, r2, ...
 
-    This is a straight copy: the title, authors and year are what the document says,
-    and the correction fields stay null. The printed DOI or URL becomes `source`
+    This is a straight copy: the title, authors, year and venue are what the document
+    says, and the correction fields stay null. The printed DOI or URL becomes `source`
     verbatim; neither is turned into a link, because that is function two's job.
     """
     items: list[CitationItem] = []
@@ -264,6 +245,7 @@ def citations_to_items(citations: list[RawCitation]) -> list[CitationItem]:
                 name=citation.title.strip(),
                 authors=", ".join(a.strip() for a in citation.authors if a.strip()),
                 year=str(citation.year) if citation.year else "",
+                venue=citation.venue.strip(),
                 source=source,
                 found_source=bool(source),
                 raw_text=citation.raw_reference_text.strip(),
@@ -313,7 +295,6 @@ def extract_citations_to_json(
     model: str | None = None,
     base_url: str | None = None,
     api_key: str | None = None,
-    max_pages: int | None = None,
     reference_only: bool = True,
     progress: bool = False,
     debug: bool = False,
@@ -334,7 +315,6 @@ def extract_citations_to_json(
         model: Use this single model instead of the configured priority order.
         base_url: Override the provider's OpenAI-compatible endpoint.
         api_key: Model provider key. Defaults to the configured key.
-        max_pages: Only read this many pages from the start of the document.
         reference_only: Send only the bibliography when one can be found. Default on,
             because it is much faster and less prone to invented entries.
         progress: Print progress to stdout.
@@ -355,7 +335,12 @@ def extract_citations_to_json(
 
     cfg = settings or config.load()
     router = make_router(cfg, model=model, base_url=base_url, api_key=api_key)
-    instruction = (prompt or cfg.task_prompt or DEFAULT_CITATION_PROMPT).strip()
+    instruction = (prompt or cfg.task_prompt).strip()
+    if not instruction:
+        raise ConfigurationError(
+            "There is no instruction to send to the model: pass a non-blank prompt=... "
+            "or set [prompt] task in config.toml."
+        )
 
     target = (
         Path(output_path).expanduser()
@@ -388,7 +373,6 @@ def extract_citations_to_json(
         cfg,
         router,
         instruction,
-        max_pages=max_pages,
         reference_only=reference_only,
         log=log,
         trace=trace,
@@ -414,7 +398,6 @@ def extract_citations_to_json(
 
 
 __all__ = [
-    "DEFAULT_CITATION_PROMPT",
     "Extraction",
     "citations_to_items",
     "default_json_path",
