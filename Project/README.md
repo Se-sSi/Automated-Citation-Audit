@@ -43,17 +43,29 @@ macOS the installer also runs Ollama in the background, in which case `ollama se
 only needs running if the background copy is not up.
 
 **3. Give the model enough context.** Ollama defaults to a small context window
-(4k on most machines), and this project's request is larger than that, so the model
-must be told to allow more. Set the variable to `16384`, then restart Ollama so it
-takes effect:
+(4k on most machines), while a full request here — the prompt, a chunk of the
+bibliography, and the model's answer — runs well past that, so the model has to be
+told to allow more. Use **16384**.
 
-```powershell
-setx OLLAMA_CONTEXT_LENGTH "16384"   # Windows, then reopen Ollama
-```
+The reliable way to set it is **inside the Ollama app**, because that setting is what
+the app passes to the server every time it starts:
+
+1. Open the Ollama tray/menu-bar app and go to its **Settings**.
+2. Find the **context length** slider or field and set it to **16384**.
+3. Restart the app (quit it from the tray, then start it again).
+
+On Linux there is no tray app; set the variable before starting the server instead:
 
 ```bash
-export OLLAMA_CONTEXT_LENGTH=16384   # macOS or Linux, then restart Ollama
+export OLLAMA_CONTEXT_LENGTH=16384
+ollama serve
 ```
+
+Setting only the environment variable on Windows or macOS is **not enough by itself**:
+the tray app starts the server with its own environment, so a `setx
+OLLAMA_CONTEXT_LENGTH "16384"` is ignored until the app itself is told the value (its
+Settings) or is fully quit and relaunched from a shell that already has the variable.
+That is why the context can look set and still come back as `262144` after a restart.
 
 Confirm it worked — the `CONTEXT` column must read `16384` and `PROCESSOR` should be
 `100% GPU` (a little CPU offload is fine on a smaller card):
@@ -62,13 +74,20 @@ Confirm it worked — the `CONTEXT` column must read `16384` and `PROCESSOR` sho
 ollama ps
 ```
 
+If it still shows `262144` and a mostly-CPU split, the model is loaded at the old
+window; force a reload and check again:
+
+```bash
+ollama stop qwen3:4b
+ollama ps
+```
+
 ## Setup
 
 That is the whole setup: `config.toml` ships with the Ollama block already active, so
-`python main.py` uses `qwen3:4b` with no further editing. A full request — the prompt,
-a chunk of the bibliography, and the model's answer — runs well past Ollama's stock 4k
-window, which is why step 3 above matters: at 4k the run either spills onto the CPU
-and crawls or fails part-way through a long bibliography.
+`python main.py` uses `qwen3:4b` with no further editing. Step 3 above is what makes
+that work — without it the run spills onto the CPU or fails part-way through a long
+bibliography.
 
 To use a cloud provider instead, put its API key in an environment variable —
 keys are never written into the file or the repository:
@@ -264,11 +283,11 @@ gives a free key and states that it does not train on what you send it.
 - **Ollama** — runs on this computer. No account, no cost, and nothing leaves the
   machine, so it cannot train on your documents. This is the block that ships
   active, running `qwen3:4b`; [Install](#install) has the full setup. Its context
-  window decides whether it is fast: with the default 4k the KV cache spills onto
-  the CPU and even a trivial prompt takes half a minute, so set
-  `OLLAMA_CONTEXT_LENGTH=16384` before starting it. A 4B model suits an 8 GB card;
-  an 8B model does not fully fit and is slower overall. Any other pulled model works
-  too — put its name in `models` in `config.toml`.
+  window decides whether it is fast: at the default 4k the KV cache spills onto
+  the CPU and even a trivial prompt takes half a minute, so raise it to `16384` in
+  the app's Settings — see [Install](#install) step 3. A 4B model suits an 8 GB
+  card; an 8B model does not fully fit and is slower overall. Any other pulled model
+  works too — put its name in `models` in `config.toml`.
 - **Groq** — free tier, no credit card, no training on requests. Key:
   <https://console.groq.com/keys>. Uncomment its block in `config.toml`.
   `max_completion_tokens` is required there: its gpt-oss models reason before they
@@ -464,9 +483,17 @@ running, or not on the port `config.toml` expects. Start it with `ollama serve`
 there can go in `models` in `config.toml`.
 
 **The run works but is very slow, or fails on a long bibliography** — Ollama is
-almost certainly using its default 4k context. Set `OLLAMA_CONTEXT_LENGTH` to
-`16384`, restart Ollama, and confirm with `ollama ps` that `CONTEXT` reads `16384`;
+almost certainly using too small a context. Raise it to `16384` in the Ollama app's
+Settings, restart the app, and confirm with `ollama ps` that `CONTEXT` reads `16384`;
 see [Install](#install) step 3.
+
+**`ollama ps` shows `CONTEXT 262144` (or another large number), not `16384`** — the
+server started before the new setting was in place, and the tray app is what starts
+it. Set the value in the app's Settings rather than only in the environment, then
+quit and reopen the app; a `setx` on its own is not enough, because the app passes
+its own environment to the server. A loaded model keeps the old window until it is
+reloaded, so run `ollama stop qwen3:4b` and check again. See
+[Install](#install) step 3.
 
 **`config.toml not found`** — the file ships with the project and holds no
 secrets, so restore it: `git checkout config.toml`.
