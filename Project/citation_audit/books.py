@@ -32,6 +32,10 @@ USER_AGENT = "AutomatedCitationAudit/1.0 (student project)"
 BOOK_MATCH_THRESHOLD = 0.55
 BOOK_YEAR_SLACK = 3
 
+# How many OpenLibrary records to ask for. The title search is a phrase match, so a
+# record whose own title drops the subtitle can sit below the first few rows.
+_MAX_CANDIDATES = 5
+
 
 def _first(value: Any) -> str:
     if isinstance(value, list) and value:
@@ -132,14 +136,10 @@ class OpenLibraryResolver:
     def __init__(
         self,
         *,
-        threshold: float = BOOK_MATCH_THRESHOLD,
         timeout: float = 20.0,
-        max_candidates: int = 5,
         session: Any = None,
     ) -> None:
-        self._threshold = threshold
         self._timeout = timeout
-        self._max_candidates = max(1, max_candidates)
         self._session = session or requests.Session()
         self._cache: dict[str, Resolution] = {}
 
@@ -165,7 +165,7 @@ class OpenLibraryResolver:
     def _search(self, title: str, author: str) -> list[dict[str, Any]]:
         params = {
             "title": title,
-            "limit": str(self._max_candidates),
+            "limit": str(_MAX_CANDIDATES),
             "fields": "title,author_name,first_publish_year,isbn,key,edition_count",
         }
         if author:
@@ -209,7 +209,7 @@ class OpenLibraryResolver:
         ranked.sort(key=lambda entry: entry[0], reverse=True)
 
         best = ranked[0] if ranked else None
-        if best and (best[0] >= self._threshold or printed_isbn):
+        if best and (best[0] >= BOOK_MATCH_THRESHOLD or printed_isbn):
             score, fields, doc = best
             isbns = _doc_isbns(doc)
             isbn = printed_isbn or _preferred_isbn(isbns)

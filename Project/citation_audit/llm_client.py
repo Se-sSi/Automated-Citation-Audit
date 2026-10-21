@@ -2,12 +2,11 @@
 
 from __future__ import annotations
 
-import json
 import re
 from collections.abc import Callable
 from typing import TYPE_CHECKING, Any, TypeVar
 
-from pydantic import BaseModel, ValidationError
+from pydantic import BaseModel
 
 from .errors import ModelRequestError, TruncatedResponseError
 
@@ -15,23 +14,6 @@ if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
 
 T = TypeVar("T", bound=BaseModel)
-
-_SCHEMA_HINT = (
-    "Respond with a single JSON object and nothing else. It must match this shape:\n"
-    "{schema}\n\n"
-    "Rules: use an empty string, an empty list, or null when a field is unknown. Never invent "
-    "values to fill a field."
-)
-
-_JSON_MODE_MARKERS = (
-    "json_schema",
-    "response_format",
-    "json object",
-    "structured output",
-    "unsupported_value",
-    "does not support",
-    "not supported",
-)
 
 # HTTP statuses that mean "try someone else": rate limited or temporarily overloaded.
 _RETRYABLE_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504})
@@ -95,17 +77,8 @@ _COMPLETION_CAP_MARKERS = (
 _TRUNCATED_FINISH_REASONS = frozenset({"length", "max_tokens"})
 
 
-class _SchemaUnsupported(Exception):
-    """Internal signal that the endpoint cannot enforce a JSON schema."""
-
-
 class _CompletionBudgetExceeded(Exception):
     """Internal signal that the model ran out of allowance before writing its answer."""
-
-
-def _looks_like_schema_rejection(exc: Exception) -> bool:
-    message = str(exc).lower()
-    return any(marker in message for marker in _JSON_MODE_MARKERS)
 
 
 def _looks_like_completion_cap(exc: Exception) -> bool:
@@ -141,9 +114,9 @@ class OpenAIChatBackend:
     """Chat backend built on the OpenAI SDK.
 
     Works with OpenAI itself and with any OpenAI-compatible endpoint reached through
-    `base_url`, which is how OpenRouter, Groq, Cloudflare and Google Gemini models are
-    reached. `extra_body` carries provider-specific request fields, such as
-    OpenRouter's data-policy block.
+    `base_url`, which is how Groq, Cloudflare, Google Gemini and a local Ollama server
+    are reached. `extra_body` carries provider-specific request fields, such as a
+    data-policy block that refuses training on the request.
     """
 
     def __init__(
@@ -187,9 +160,6 @@ class OpenAIChatBackend:
     def _request_extras(self) -> dict[str, Any]:
         """Provider-specific request fields, empty for providers that need none."""
         return {"extra_body": self._extra_body} if self._extra_body else {}
-
-    def _schema_text(self, schema: type[T]) -> str:
-        return json.dumps(schema.model_json_schema(), indent=2)
 
     def _messages(self, system: str, user: str) -> list[ChatCompletionMessageParam]:
         from openai.types.chat import (
@@ -244,8 +214,6 @@ class OpenAIChatBackend:
                     **self._request_extras(),
                 )
             except BadRequestError as exc:
-                if _looks_like_schema_rejection(exc):
-                    raise _SchemaUnsupported(str(exc)) from exc
                 if _looks_like_completion_cap(exc):
                     raise _CompletionBudgetExceeded(str(exc)) from exc
                 # Lead with what the provider actually said rather than guessing at the
@@ -288,49 +256,12 @@ class OpenAIChatBackend:
 
         return self._request_budget(send)
 
-    def _complete_json_mode(self, system: str, user: str, schema: type[T]) -> T:
-        prompt = f"{user}\n\n{_SCHEMA_HINT.format(schema=self._schema_text(schema))}"
-
-        def send(budget: int | None) -> Any:
-            kwargs = {"max_completion_tokens": budget} if budget else {}
-            try:
-                return self._client.chat.completions.create(
-                    model=self._model,
-                    temperature=self._temperature,
-                    messages=self._messages(system, prompt),
-                    response_format={"type": "json_object"},
-                    **kwargs,
-                    **self._request_extras(),
-                )
-            except Exception as exc:
-                if _looks_like_completion_cap(exc):
-                    raise _CompletionBudgetExceeded(str(exc)) from exc
-                raise ModelRequestError(
-                    "The model rejected JSON-mode output, so this endpoint supports "
-                    f"neither schema enforcement nor JSON mode. Details: {exc}"
-                ) from exc
-
-        completion = self._request_budget(send)
-
-        finish_reason = getattr(completion.choices[0], "finish_reason", None)
-        if finish_reason in _TRUNCATED_FINISH_REASONS:
-            raise TruncatedResponseError(
-                "The model ran out of output tokens before finishing its answer "
-                f"(finish_reason='{finish_reason}'), so the citation list was cut off."
-            )
-
-        content = completion.choices[0].message.content or ""
-        try:
-            return schema.model_validate_json(content)
-        except ValidationError as exc:
-            raise ModelRequestError(
-                f"The model's JSON did not match the expected schema: {exc}"
-            ) from exc
-        except ValueError as exc:
-            raise ModelRequestError(f"The model did not return valid JSON: {exc}") from exc
-
     def complete(self, system: str, user: str, schema: type[T]) -> T:
-        try:
-            return self._complete_strict(system, user, schema)
-        except _SchemaUnsupported:
-            return self._complete_json_mode(system, user, schema)
+        """Run one request and return the validated structured answer.
+
+        Only endpoints that can enforce a JSON schema are supported. Every provider
+        that ships in config.toml can: Ollama does, and so does Groq. An endpoint that
+        rejects `response_format` raises here with the provider's own words, rather
+        than being retried with a hand-written schema that no test exercises.
+        """
+        return self._complete_strict(system, user, schema)

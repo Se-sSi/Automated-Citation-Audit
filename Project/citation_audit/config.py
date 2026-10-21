@@ -125,7 +125,7 @@ def _text_list(section: dict[str, Any], name: str) -> list[str]:
     if not isinstance(value, list) or not all(isinstance(item, str) for item in value):
         raise ConfigurationError(
             f'"{name}" in config.toml must be a list of model names in quotes, '
-            f'for example ["openai/gpt-oss-120b", "openrouter/free"].'
+            f'for example ["llama3.2", "qwen3:4b"].'
         )
     return [item.strip() for item in value if item.strip()]
 
@@ -367,8 +367,8 @@ def load(path: Path | str = CONFIG_PATH) -> Settings:
     chunk_size = _number(limits, "chunk_tokens", float(DEFAULT_CHUNK_TOKENS))
     if chunk_size < 0:
         raise ConfigurationError(
-            f"[limits] chunk_tokens in {path.name} cannot be negative. Use 0 to disable chunking "
-            f"(legacy behavior) or a positive number of tokens to split the document."
+            f"[limits] chunk_tokens in {path.name} cannot be negative. Use 0 to send the "
+            f"whole document in one request, or a positive number of tokens to split it."
         )
     return Settings(
         key=targets[0].key,

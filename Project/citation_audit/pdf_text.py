@@ -1,4 +1,11 @@
-"""PDF to Markdown text, one page at a time."""
+"""PDF to Markdown text, one page at a time.
+
+Beyond the conversion this module owns two things the model depends on. It repairs
+ligature damage, where a font draws "fi" or "fl" as one glyph under its own character
+code and the extractor decodes it as punctuation ("bene!ts"), using each font's own
+encoding rather than a fixed table. And it finds the reference section, so extraction
+can be pointed at the bibliography instead of the whole document.
+"""
 
 from __future__ import annotations
 
@@ -12,6 +19,9 @@ from .errors import PdfExtractionError
 _ENCODER: object | None = None
 _ENCODER_READY = False
 
+# Fallback for when tiktoken is not installed. English prose runs about four
+# characters per token, so the estimate only has to be close: it picks the chunk
+# boundaries, and a page is never split, so being a little off costs nothing.
 CHARS_PER_TOKEN = 4
 
 # Glyph names a Type1 font uses for the letter pairs it draws as one shape, mapped

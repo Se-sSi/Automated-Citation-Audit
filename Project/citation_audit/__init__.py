@@ -1,4 +1,11 @@
-"""Find every paper a PDF cites, and where to download it."""
+"""Find every work a PDF cites, and check each reference against a catalogue.
+
+Two public functions, run in order: ``extract_citations_to_json`` copies each
+bibliography entry out of a PDF exactly as printed, and ``resolve_single_citation``
+checks one of those entries against Crossref or OpenLibrary and reports what the
+authoritative record says. ``main.py`` runs both and is the simplest way to use the
+package.
+"""
 
 from __future__ import annotations
 
@@ -12,7 +19,6 @@ from .errors import (
     TruncatedResponseError,
 )
 from .extract import extract_citations_to_json
-from .llm_client import OpenAIChatBackend
 from .model_router import ModelRouter, ModelSwitch
 from .models import (
     CitationItem,
@@ -35,7 +41,6 @@ __all__ = [
     "ModelRouter",
     "ModelSwitch",
     "ModelTarget",
-    "OpenAIChatBackend",
     "OutputError",
     "PdfExtractionError",
     "RawCitation",

@@ -1,4 +1,4 @@
-"""Exceptions raised by the citation audit pipeline."""
+"""Exceptions raised by the citation audit package."""
 
 from __future__ import annotations
 
