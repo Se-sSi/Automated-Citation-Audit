@@ -14,16 +14,61 @@ Set `PDF_FILE` at the top of `main.py` first. `RAW_JSON_FILE` and
 
 ## Install
 
-Python 3.11 or newer.
+Two things to install: this project's Python dependencies, and a local model for
+Ollama to run. Nothing else is needed — no account, no API key, no cost.
+
+**1. Python 3.11 or newer.** Check with `python --version`; if it is missing, get it
+from <https://www.python.org/downloads/>. From this project's folder:
 
 ```bash
 pip install -r requirements.txt
 ```
 
+**2. Ollama.** Download and install it from <https://ollama.com/download>, or on
+Windows run this in PowerShell:
+
+```powershell
+irm https://ollama.com/install.ps1 | iex
+```
+
+Then pull the model the project ships with, `qwen3:4b`, and start the server:
+
+```bash
+ollama pull qwen3:4b
+ollama serve
+```
+
+`ollama serve` keeps running in its own window, so leave it open. On Windows and
+macOS the installer also runs Ollama in the background, in which case `ollama serve`
+only needs running if the background copy is not up.
+
+**3. Give the model enough context.** Ollama defaults to a small context window
+(4k on most machines), and this project's request is larger than that, so the model
+must be told to allow more. Set the variable to `16384`, then restart Ollama so it
+takes effect:
+
+```powershell
+setx OLLAMA_CONTEXT_LENGTH "16384"   # Windows, then reopen Ollama
+```
+
+```bash
+export OLLAMA_CONTEXT_LENGTH=16384   # macOS or Linux, then restart Ollama
+```
+
+Confirm it worked — the `CONTEXT` column must read `16384` and `PROCESSOR` should be
+`100% GPU` (a little CPU offload is fine on a smaller card):
+
+```bash
+ollama ps
+```
+
 ## Setup
 
-Everything is configured in one file, `config.toml`, which ships ready to use: a
-local Ollama model that needs no key at all.
+That is the whole setup: `config.toml` ships with the Ollama block already active, so
+`python main.py` uses `qwen3:4b` with no further editing. A full request — the prompt,
+a chunk of the bibliography, and the model's answer — runs well past Ollama's stock 4k
+window, which is why step 3 above matters: at 4k the run either spills onto the CPU
+and crawls or fails part-way through a long bibliography.
 
 To use a cloud provider instead, put its API key in an environment variable —
 keys are never written into the file or the repository:
@@ -64,6 +109,14 @@ That is the whole program. It runs two steps and prints where each file went:
    half-way still leaves everything found so far on disk.
 2. `resolve_single_citation` checks each citation one at a time and rewrites
    `RESOLVED_JSON_FILE` after every lookup, the same way.
+
+Extraction narrows the document to its bibliography first: it looks for a
+`References` or `Bibliography` heading and sends only the pages from there on, which
+is faster and much less likely to invent an entry from body prose. When no heading is
+found it sends the whole document, and if the narrowing finds nothing it retries on
+the whole document once. The log line `used the reference section only (N of M
+page(s))` shows when this happened. Call `extract_citations_to_json(...,
+reference_only=False)` to always send everything.
 
 Both functions are importable, so your own code can run the same two steps:
 
@@ -210,12 +263,12 @@ gives a free key and states that it does not train on what you send it.
 
 - **Ollama** — runs on this computer. No account, no cost, and nothing leaves the
   machine, so it cannot train on your documents. This is the block that ships
-  active. Start it with `ollama serve` and pull the model once with
-  `ollama pull qwen3:4b`. Its context window decides whether it is fast: start the
-  server with `OLLAMA_CONTEXT_LENGTH=16384` (`setx OLLAMA_CONTEXT_LENGTH "16384"`
-  on Windows, then reopen Ollama), or the KV cache spills onto the CPU and even a
-  trivial prompt takes half a minute. A 4B model suits an 8 GB card; an 8B model
-  does not fully fit and is slower overall.
+  active, running `qwen3:4b`; [Install](#install) has the full setup. Its context
+  window decides whether it is fast: with the default 4k the KV cache spills onto
+  the CPU and even a trivial prompt takes half a minute, so set
+  `OLLAMA_CONTEXT_LENGTH=16384` before starting it. A 4B model suits an 8 GB card;
+  an 8B model does not fully fit and is slower overall. Any other pulled model works
+  too — put its name in `models` in `config.toml`.
 - **Groq** — free tier, no credit card, no training on requests. Key:
   <https://console.groq.com/keys>. Uncomment its block in `config.toml`.
   `max_completion_tokens` is required there: its gpt-oss models reason before they
@@ -233,7 +286,9 @@ gives a free key and states that it does not train on what you send it.
   <https://developers.cloudflare.com/workers-ai/models/>.
 
 Any other OpenAI-compatible endpoint works the same way: add a block with its
-`base_url` and model names.
+`base_url` and model names. It must support schema-enforced JSON output
+(`response_format`); Ollama and Groq do, and an endpoint that does not is rejected
+with the provider's own error.
 
 Availability on a free tier changes as providers rotate model versions, so treat
 the names in `config.toml` as a starting point rather than a guarantee. Two rules
@@ -245,16 +300,22 @@ keep the list working over time:
 - **Keep at least two fallbacks after your first choice.** Models become
   unavailable, and a single-entry list has nowhere to fall back to.
 
-To use a different service, add a `[[providers]]` block for it. Any
-OpenAI-compatible endpoint works.
-
 A model that returns HTTP 404 is not on your account's tier, and one that returns
 HTTP 503 is congested rather than unusable. Both are worth swapping out of the
 list when you see them consistently.
 
 ## What the output looks like
 
-Function one copies what the PDF printed, field for field:
+Function one copies what the PDF printed, field for field. The field rules are the
+`[prompt]` text in `config.toml` (both `system` and `task`) and the `RawCitation`
+descriptions in `citation_audit/models.py`; in short: author names keep the given
+names and initials they are printed with, the venue is the name alone, and `rawText`
+starts at the bracketed reference number with no Markdown bullet.
+
+Markdown emphasis is handled field by field: `title`, `authors` and `venue` have it
+stripped, while `rawText` keeps the entry exactly as the text view shows it. That is
+why the example below keeps its underscores inside `rawText` and has none in the
+fields above it:
 
 ```json
 [
@@ -292,6 +353,20 @@ replaces `rawText` with a note saying what was checked and what changed:
 }
 ```
 
+The ten fields never change between the two functions: `id, name, authors,
+correctAuthors, year, correctYear, venue, source, foundSource, rawText`. Three of
+them are worth spelling out:
+
+- `year` is always a string, never a number, so a stray value cannot break the file.
+- `foundSource` is `true` whenever `source` holds anything, and `false` when it is
+  empty. An unresolved citation that printed a DOI keeps that DOI as `source`, so
+  `foundSource` is `true` even though nothing was verified — read `rawText` for
+  whether it was actually checked.
+- `venue` is printed data and travels through both functions unchanged; the resolver
+  reads it to tell a conference paper from its journal version, and to spot a book.
+- `correctAuthors` and `correctYear` are `null` until function two finds a record,
+  and stay `null` when it finds nothing.
+
 Being left unresolved is the normal, correct outcome for anything the tool
 cannot verify. It never invents a link, because a wrong link is worse than none.
 
@@ -304,8 +379,9 @@ confidence bar, and a much wider tolerance for year disagreements.
 
 Anything that forgiving pass finds is marked in the note instead of passing as
 verified: the entry's `rawText` starts with `GUESS (not verified)` rather than
-`Verified`, together with the confidence and the reason it is only a guess. A
-guess is a starting point for your own search, not something to cite directly.
+`Verified`, together with the confidence and the reason the strict pass let it
+through. A guess is a starting point for your own search, not something to cite
+directly.
 
 ## Books
 
@@ -320,8 +396,10 @@ ISBN printed in the entry, or by a publisher's name or edition note in its venue
 OpenLibrary has nothing, the reference is reported unresolved with the reason, rather
 than being allowed to pick up a plausible-looking article DOI.
 
-Turn it off with `[resolution] books = false` if you would rather everything went
-through Crossref.
+Turn it off with `[resolution] books = false` only if you would rather everything went
+through Crossref. That also switches off the book detector, not just the OpenLibrary
+lookup, so a reference list full of books will pick up the very article-about-the-book
+matches this section warns about.
 
 ## Ligatures in the PDF
 
@@ -363,7 +441,7 @@ citation_audit/
     verify.py               function two: looks one citation up, fills the corrections
     pdf_text.py             reads the PDF, splits it into chunks, repairs ligatures
     model_router.py         tries models in priority order, records every switch
-    llm_client.py           talks to one model, forces structured JSON back
+    llm_client.py           talks to one model, returns schema-enforced JSON
     resolve.py              matches citations against Crossref and OpenAlex
     books.py                resolves books through OpenLibrary, by ISBN
     models.py               the data shapes
@@ -375,6 +453,20 @@ JSON, `resolve` and `books` check each one against Crossref or OpenLibrary, and
 `verify` folds the answers back into the JSON.
 
 ## Troubleshooting
+
+**`Connection error` / `Connection refused` on the first run** — Ollama is not
+running, or not on the port `config.toml` expects. Start it with `ollama serve`
+(or launch the Ollama app) and check `http://localhost:11434` responds. See
+[Install](#install).
+
+**`model "qwen3:4b" not found`** — the model was never pulled. Run
+`ollama pull qwen3:4b`, then check it is listed with `ollama list`. Any name shown
+there can go in `models` in `config.toml`.
+
+**The run works but is very slow, or fails on a long bibliography** — Ollama is
+almost certainly using its default 4k context. Set `OLLAMA_CONTEXT_LENGTH` to
+`16384`, restart Ollama, and confirm with `ollama ps` that `CONTEXT` reads `16384`;
+see [Install](#install) step 3.
 
 **`config.toml not found`** — the file ships with the project and holds no
 secrets, so restore it: `git checkout config.toml`.
@@ -422,3 +514,7 @@ to reset or move to another provider.
 ## Not in scope
 
 No OCR, no GUI, no batch processing, and no support for reference lists in images.
+
+## License
+
+MIT — see `LICENSE` in the repository root.
