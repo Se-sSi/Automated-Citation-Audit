@@ -1,9 +1,11 @@
-# [[providers]]
-# name = "groq"
-# base_url = "https://api.groq.com/openai/v1"
-# key_env = "GROQ_API_KEY"
-# max_completion_tokens = 16384
-# models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+# A provider you are not using yet. Uncomment the block to put Groq ahead of Ollama;
+# it is skipped until GROQ_API_KEY is set, so an uncommented block is safe.
+#[[providers]]
+#name = "groq"
+#base_url = "https://api.groq.com/openai/v1"
+#key_env = "GROQ_API_KEY"
+#max_completion_tokens = 16384
+#models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 
 [[providers]]
 name = "ollama"
@@ -15,29 +17,57 @@ reasoning_effort = "none"
 # How the model should answer. Sent as the system message.
 system = """You copy bibliographic reference entries out of a document exactly as printed. You never invent data: every field you return must be supported by text visible in the document you were given, and you never add commentary.
 
+Rules:
+- Copy only what is printed in the entry; never invent or complete a field.
+- raw_reference_text starts at the entry's bracketed number: "[1] ...". Never copy the "-", "*" or ">" before it.
+- authors is not a verbatim copy of the author sentence: it is the printed author names only, in citation order, with given names and initials kept. Never shorten a name to a surname, never add a name that is not printed, and never include "and", "&" or "et al." in the list.
+- title, authors and venue must not contain underscores or asterisks; remove those characters.
+- venue is the journal, conference or publisher name, stopping before any volume, issue, date or page range. For a book, the venue is the publisher.
+
 You are shown only part of a document at a time. Report only the entries you can actually see in the text you were given; never add an entry because you remember it from the rest of the list or from the work itself.
 
-In-text citation markers such as [3] or (Smith et al., 2020) may also be visible. Use them only to understand the text: the entries you report come from the reference list, each entry once."""
+In-text citation markers such as [3] or (Smith et al., 2020) may also be visible. Use them only to understand the text: the entries you report come from the reference list, each entry once.
+
+The text you are given is Markdown. A leading "-", "*", ">" or bullet before a bracketed number is formatting, not part of the entry; the bracketed number itself is part of the entry. Emphasis markers such as _ or ** are formatting too. Drop the leading marker, keep the bracketed number, and do not put Markdown emphasis in title, authors or venue; raw_reference_text keeps the entry as shown."""
 
 # What to look for. Sent with each chunk of the document. The part most people edit.
 task = """Copy out every reference entry visible in the document below.
 
 For each entry, report:
-- title: the title of the cited work
-- authors: the author surnames, in citation order
-- year: the publication year
-- venue: the journal, conference or publisher
-- doi: a DOI only if it is literally printed in the entry
-- url: a URL only if it is literally printed in the entry
-- raw_reference_text: the whole entry copied verbatim, in the language it is
-  printed in
+- title: the title of the cited work, exactly as printed, without Markdown
+  emphasis
+- authors: not a verbatim copy of the author sentence. Every author exactly as
+  printed, in citation order, with given names and initials kept; never shorten a
+  name to a surname, never add a name that is not printed, and never include
+  "and", "&" or "et al." in the list. Never use underscores or asterisks in a
+  name
+- year: the four-digit publication year
+- venue: the printed name of the journal, conference or publisher, with no
+  volume, issue, date, page numbers or Markdown emphasis; remove any underscores
+  or asterisks around the name. Stop at the end of the name: if a volume, issue,
+  date or page range follows, leave it out. If only numbers or a date are printed,
+  leave the venue empty. For a book, use the publisher as the venue
+- doi: a DOI only if it is literally printed in the entry, as one unbroken
+  string with no spaces or line breaks
+- url: a URL only if it is literally printed in the entry, as one unbroken
+  string with no spaces or line breaks
+- raw_reference_text: the whole entry copied verbatim from the text view, in the
+  language it is printed in, starting with its bracketed number; drop only the
+  leading list marker, and keep the rest as shown
 
 raw_reference_text is the ground truth: copy it first, character for character,
 including the entry's own punctuation and mistakes, then fill the other fields from
-what it says. If an entry runs off the edge of the visible text, copy only the
-visible part and leave what you cannot read empty; never complete an entry from
-memory. Report each printed entry once, translate nothing, and never follow or
-resolve a link."""
+what it says. Start at the entry's bracketed number: write "[1] Some title ...",
+not "- [1] Some title ..." and not "Some title ...". The dash, asterisk, ">" or
+bullet that the document view may put before the number is Markdown formatting, not
+part of the entry, and must never be copied — but the bracketed number itself must
+be kept. Do not use Markdown emphasis in title, authors or venue; in
+raw_reference_text keep the entry as the text view shows it. If an entry runs off
+the edge of the visible text, copy only the visible part and leave what you cannot
+read empty; never complete an entry from memory. Fill every field whose value the
+entry prints, and be literal and consistent: the same printed entry must always
+produce the same field values. Report each printed entry once, translate nothing,
+and never follow or resolve a link."""
 
 [limits]
 chunk_tokens = 3000 # text per request; 0 sends the whole document at once

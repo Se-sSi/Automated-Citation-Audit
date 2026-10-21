@@ -14,19 +14,30 @@ class RawCitation(BaseModel):
 
     title: str = Field(
         default="",
-        description="Title of the cited work. Empty string if no title could be read.",
+        description=(
+            "Title of the cited work, exactly as printed. Empty string if no title"
+            " could be read. No surrounding Markdown emphasis."
+        ),
     )
     authors: list[str] = Field(
         default_factory=list,
-        description="Author surnames in citation order, best effort.",
+        description=(
+            "Every printed author name, in citation order, one name per item. Keep"
+            " given names and initials; never a surname-only list and never a name"
+            " that is not printed. The list holds people's names only: never 'and',"
+            " '&' or 'et al.'."
+        ),
     )
     year: int | None = Field(
         default=None,
-        description="Publication year, or null if absent or unparseable.",
+        description="Four-digit publication year, or null if absent or unparseable.",
     )
     venue: str = Field(
         default="",
-        description="Journal, conference or publisher name. Empty string if unknown.",
+        description=(
+            "Journal, conference or publisher name only, exactly as printed. No"
+            " volume, issue, page numbers or year. Empty string if unknown."
+        ),
     )
     doi: str = Field(
         default="",
@@ -41,7 +52,11 @@ class RawCitation(BaseModel):
     )
     raw_reference_text: str = Field(
         default="",
-        description="The reference entry copied verbatim from the PDF.",
+        description=(
+            "The reference entry copied verbatim from the PDF, starting with its"
+            " bracketed number like '[1] Some title...'. No leading dash, bullet or"
+            " blockquote marker."
+        ),
     )
 
 
