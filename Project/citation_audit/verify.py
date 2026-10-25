@@ -1,11 +1,11 @@
 """Function two: one citation in, the same citation checked and corrected out.
 
 Where `extract.extract_citations_to_json` copies what the PDF says, this module does
-the opposite: it takes one citation, looks it up in Crossref and OpenLibrary, and
-reports what the authoritative record says. The printed fields are kept and the
-corrections are placed in `correctAuthors` and `correctYear`; the title and source are
-brought up to the verified values, and `rawText` becomes a short note of what was
-checked and what changed.
+the opposite: it takes one citation, looks it up in Crossref (with an optional OpenAlex
+pass) and OpenLibrary, and reports what the authoritative record says. The printed
+fields are kept and the corrections are placed in `correctAuthors` and `correctYear`;
+the title and source are brought up to the verified values, and `rawText` becomes a
+short note of what was checked and what changed.
 """
 
 from __future__ import annotations

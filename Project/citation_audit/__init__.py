@@ -2,8 +2,8 @@
 
 Two public functions, run in order: ``extract_citations_to_json`` copies each
 bibliography entry out of a PDF exactly as printed, and ``resolve_single_citation``
-checks one of those entries against Crossref or OpenLibrary and reports what the
-authoritative record says. ``main.py`` runs both and is the simplest way to use the
+checks one of those entries against Crossref, OpenAlex or OpenLibrary and reports what
+the authoritative record says. ``main.py`` runs both and is the simplest way to use the
 package.
 """
 

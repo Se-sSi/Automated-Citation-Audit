@@ -48,7 +48,9 @@ Run it: set `PDF_FILE` (plus optionally `RAW_JSON_FILE`, `RESOLVED_JSON_FILE`,
 main.py                     the two-step runner (its constants are the only CLI)
 config.toml                 single tracked config: keys via env, prompts, limits
 README.md                   human documentation
+Example material/           local example PDFs and the JSON output (gitignored)
 citation_audit/
+    __init__.py             public exports
     config.py               reads config.toml -> frozen Settings
     extract.py              function one: model loop, merge, atomic live writes
     verify.py               function two: apply_resolution, notes, make_resolvers
@@ -61,6 +63,10 @@ citation_audit/
     errors.py               ConfigurationError, ModelRequestError,
                             TruncatedResponseError, OutputError, PdfExtractionError
 ```
+
+The repository root holds `LICENSE` and the only `.gitignore`. That file's
+`Example material/` rule matches the folder at any depth, so nothing inside it can be
+committed no matter which directory it is run from.
 
 ## Hard rules — agreed with the user, do not break
 
@@ -225,11 +231,13 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   entries printed "and et al." despite the explicit rule; a stronger model is
   expected to follow it. This is a model limitation, not a reason to add code
   cleanup.
-- **Example material lives inside `Project/`** (user decision 2026-10-25): inputs and
-  outputs sit in `Example material/`, ignored as a whole by the root `.gitignore`, so
-  nothing inside it is tracked and the folder never appears in `git status`. `main.py`
-  reaches it with plain relative paths (`Example material/...`), since it is run from
-  `Project/`.
+- **Example material lives inside `Project/`** (user decision 2026-10-25): the PDFs
+  and both output files sit directly in `Example material/`, which the root
+  `.gitignore` ignores as a whole, so nothing inside it is tracked and the folder never
+  appears in `git status`. `main.py` reaches it with plain relative paths
+  (`Example material/...`), since it is run from `Project/`. `Project/.gitignore` was
+  deleted in the same change — the root file already carried every pattern it had, and
+  two copies could only drift apart.
 - Original spec, in one paragraph (the file is gone, this is its substance): entries
   copied verbatim with nothing missing and nothing invented; one fixed JSON schema;
   models from any OpenAI-compatible endpoint, best-first order, no token cap; chunk

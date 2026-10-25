@@ -4,8 +4,8 @@ The program runs in two steps:
 
 1. ``extract_citations_to_json`` reads PDF_FILE and writes every citation it finds,
    copied from the document, to RAW_JSON_FILE.
-2. ``resolve_single_citation`` checks each of those citations against Crossref and
-   OpenLibrary, one at a time, and the corrected list is written to
+2. ``resolve_single_citation`` checks each of those citations against Crossref, OpenAlex
+   and OpenLibrary, one at a time, and the corrected list is written to
    RESOLVED_JSON_FILE.
 
 Change PDF_FILE to the document you want to check, then run:
@@ -42,11 +42,10 @@ for _stream in (sys.stdout, sys.stderr):
 # The PDF to audit, as a path relative to the folder this is run from. Forward slashes
 # so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
 # backslash here would be an invalid escape sequence rather than a path separator.
-# `..` is the repository root, one level above this Project folder.
 PDF_FILE = "Example material/example-manuscript-1.pdf"
 
-# Step one writes the raw citations here: name, authors, year, source and the entry
-# text, exactly as the PDF prints them. Missing folders are created automatically.
+# Step one writes the raw citations here: name, authors, year, venue, source and the
+# entry text, exactly as the PDF prints them. Missing folders are created automatically.
 RAW_JSON_FILE = "Example material/citations.json"
 
 # Step two writes the checked citations here: the same fields, with the title and
