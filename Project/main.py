@@ -43,16 +43,16 @@ for _stream in (sys.stdout, sys.stderr):
 # so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
 # backslash here would be an invalid escape sequence rather than a path separator.
 # `..` is the repository root, one level above this Project folder.
-PDF_FILE = "../Example material/example-manuscript-1.pdf"
+PDF_FILE = "Example material/example-manuscript-1.pdf"
 
 # Step one writes the raw citations here: name, authors, year, source and the entry
 # text, exactly as the PDF prints them. Missing folders are created automatically.
-RAW_JSON_FILE = "../Example material/Example papers output/citations.json"
+RAW_JSON_FILE = "Example material/citations.json"
 
 # Step two writes the checked citations here: the same fields, with the title and
 # source corrected and correctAuthors/correctYear filled in from the record that was
 # found. rawText becomes a note describing what was verified and what changed.
-RESOLVED_JSON_FILE = "../Example material/Example papers output/citations_resolved.json"
+RESOLVED_JSON_FILE = "Example material/citations_resolved.json"
 
 # Print extra detail while the run happens: the model priority order from config.toml,
 # which model answered each chunk, and every model switch with its reason.
