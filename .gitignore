@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv
+venv/
+
+.pytest_cache/
+.ruff_cache/
+
+# Example inputs and outputs: local material, never committed.
+Example material/

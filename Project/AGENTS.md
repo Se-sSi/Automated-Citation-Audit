@@ -121,8 +121,8 @@ citation_audit/
   variable set. Also kill leftover `llama-server.exe` processes: they survive a
   killed server and keep GBs of VRAM occupied, forcing a partial CPU offload.
 - **Never open the example PDFs in chat** (user rule); running the program on them is
-  fine. Four example PDFs sit untracked at the repo root, and `main.py` points at
-  `../example-manuscript-1.pdf`.
+  fine. They live in `Example material/` at the repository root, which is gitignored
+  as a whole, and `main.py` points at `../Example material/example-manuscript-1.pdf`.
 
 **Check a change, in this order** (fast first, live run last)
 
@@ -225,8 +225,10 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   entries printed "and et al." despite the explicit rule; a stronger model is
   expected to follow it. This is a model limitation, not a reason to add code
   cleanup.
-- Example outputs live in `Example material/Example papers output/` (gitignored);
-  the example PDF itself was removed from the repo and is read from outside it now.
+- **Example material sits outside `Project/`** (user decision 2026-10-25): the source
+  lives in `Project/`, and `Example material/Example papers output/` sits at the
+  repository root and is gitignored as a whole. `main.py` therefore reaches it as
+  `../Example material/...` when run from `Project/`. Nothing inside it is tracked.
 - Original spec, in one paragraph (the file is gone, this is its substance): entries
   copied verbatim with nothing missing and nothing invented; one fixed JSON schema;
   models from any OpenAI-compatible endpoint, best-first order, no token cap; chunk
