@@ -6,8 +6,5 @@ venv/
 .pytest_cache/
 .ruff_cache/
 
-# Local notes for AI sessions — never committed.
-AGENTS.md
-
 # The JSON files main.py writes; the example material itself is not tracked.
 Example material/**/citations*.json
