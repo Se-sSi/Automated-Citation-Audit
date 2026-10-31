@@ -20,6 +20,12 @@ async function checkResults(filenames) {
     }
 }
 
+async function addEmptyReference(amountOfReferences){
+    let name = `r${amountOfReferences + 1}`;
+    let pdf = localStorage.getItem("pdf-name");
+    const baseUrl = "http://localhost:8000/api/add-reference"
+}
+
 
 // Helper function that decides the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
@@ -54,6 +60,7 @@ function ReferenceItem(
         </div>
     )
 }
+
 
 
 // This is the jsx component for the references window
@@ -115,6 +122,18 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                         correctYear={item.metaData.correctYear || item.genMetaData.correctYear || undefined}
                         />))}
                 </div>
+            <div className="references-button-container">
+                <div className="references-button">
+                    <img src="/src/assets/save-icon.svg"></img>
+                </div>
+                <div className="references-button">
+                    <img src="/src/assets/pen.svg"></img>
+                </div>
+                <div className="references-button" onClick={() => addEmptyReference(content.length)}>
+                    <img src="/src/assets/plus.svg"></img>
+                </div>
+            </div>
+                
             </div>
         </div>
     ) 
