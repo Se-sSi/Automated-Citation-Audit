@@ -89,3 +89,20 @@ def save_files(files: list):
         if saved_name != "":
             filenames.append(saved_name)
     return {"filenames": [filenames]}
+
+def save_references(pdf: str, reference_list: str):
+    END = "_result.json"
+    PDF_END = ".pdf"
+    files = os.listdir(RESULT_DIR)
+    result_name = f"{pdf[:-len(PDF_END)]}{END}"
+    try:
+        files.index(result_name)
+        with open(f"{RESULT_DIR}/{result_name}", "r+", encoding="utf-8") as fh:
+            content = json.load(fh)
+            new_content = json.loads(reference_list)
+            content["references"] = new_content
+            fh.seek(0)
+            fh.write(json.dumps(content, indent=4))
+        return "reference added"
+    except ValueError:
+        return ""

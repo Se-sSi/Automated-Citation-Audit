@@ -20,29 +20,25 @@ async function checkResults(filenames) {
     }
 }
 
-async function addEmptyReference(){
-    let pdf = localStorage.getItem("pdf-name");
-    let content = JSON.parse(localStorage.getItem("content"));
-    toAdd["id"] = `r${content.length + 1}`;
-    toAdd["metaData"] = {"name": "","authors": "","correctAuthors": null, "year": "","correctYear": null,"source": ""}
-    toAdd["genMetaData"] = {"name": "","authors": "","correctAuthors": null,"year": "","correctYear": null,"source": ""}
-    content.append(toAdd);
-    console.log(content);
 
-    // const baseUrl = "http://localhost:8000/api/add-reference"
-    // const formData = new FormData();
-    // formData.append("pdf", pdf);
-    // try {
-    //     const res = await fetch(`${baseUrl}`, {
-    //         method: 'POST',
-    //         body: formData
-    //     });
-    //     if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-    //     const data = await res.json();
-    //     return data;
-    // } catch (err) {
-    //     console.error("Fetch failed:", err);
-    // }
+async function saveReferenceList() {
+    const baseUrl = "http://localhost:8000/api/save-reference-list"
+    const pdf = localStorage.getItem("pdf-name");
+    const content = localStorage.getItem("content");
+    const formData = new FormData();
+    formData.append("pdf", pdf);
+    formData.append("reference_list", content);
+    try {
+        const res = await fetch(`${baseUrl}`, {
+            method: "POST",
+            body: formData
+        });
+        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+        const data = await res.json();
+        return data;
+    } catch (err) {
+        console.error("Fetch failed:", err);
+    }
 }
 
 
@@ -86,9 +82,10 @@ function ReferenceItem(
 const UseLocalStorage = (key, initialValue) => {
     const [value, setValue] = useState(() => {
         const storedValue = localStorage.getItem(key);
-        return storedValue ?
-            JSON.parse(storedValue) :
-            initialValue;
+        if (storedValue){
+            return JSON.parse(storedValue)
+        }
+        return initialValue;
     });
     useEffect(() => {
         localStorage.setItem(key, JSON.stringify(value));
@@ -100,8 +97,18 @@ const UseLocalStorage = (key, initialValue) => {
 // This is the jsx component for the references window
 function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
     const [status, setStatus] = useState("0/0")
-    const [message, setMessage] = useState(false)
-    const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", "");
+    const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", []);
+    
+    function add_empty_reference(){
+        let content = JSON.parse(localStorage.getItem("content"));
+        let toAdd = {}
+        toAdd["id"] = `r${content.length + 1}`;
+        toAdd["metaData"] = {"name": "","authors": "","correctAuthors": null, "year": "","correctYear": null,"source": ""}
+        toAdd["genMetaData"] = {"name": "","authors": "","correctAuthors": null,"year": "","correctYear": null,"source": ""}
+        content.push(toAdd);
+        setLocalStorageValue(content);
+        localStorage.setItem("saved", false);
+    }
 
     // function to fetch content on initial run
     useEffect(() => {
@@ -112,24 +119,14 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                 // Serealization to store in local storage so that re-rendering works
                 setLocalStorageValue(result[0].references);
                 setStatus(`${result[0].amountRefValidated}/${result[0].references.length}`)
-            } else if (result?.length == 0) {
-                setMessage(true)
+                localStorage.setItem("saved", true);
             }
         });
         return () => { cancelled = true; };
     }, [filename]);
 
 
-    function add_empty_reference(){
-        let content = JSON.parse(localStorage.getItem("content"));
-        let toAdd = {}
-        toAdd["id"] = `r${content.length + 1}`;
-        toAdd["metaData"] = {"name": "","authors": "","correctAuthors": null, "year": "","correctYear": null,"source": ""}
-        toAdd["genMetaData"] = {"name": "","authors": "","correctAuthors": null,"year": "","correctYear": null,"source": ""}
-        content.push(toAdd);
-        setLocalStorageValue(content)
-    }
-
+    console.log(localStorageValue);
     return(
         <div className="references-blur-container">
             <div className="references-container references-container-bg">
@@ -147,7 +144,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                         </button>
                     </div>
                 </div>
-                {message ? (
+                {localStorageValue.length == 0 ? (
                 <div className="missing-reference-list">
                     <div>
                     Reference list has not been generated yet
@@ -169,7 +166,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                         />))}
                 </div>
             <div className="references-button-container">
-                <div className="references-button">
+                <div className="references-button" onClick={saveReferenceList}>
                     <img src="/src/assets/save-icon.svg"></img>
                 </div>
                 <div className="references-button">
