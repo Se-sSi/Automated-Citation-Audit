@@ -1,20 +1,21 @@
 import os
 import json
 
+RESULT_DIR = "./results"
+UPLOADED_DIR = "./pdfs"
+
 def get_results(filenames: list[str]) -> list[dict]:
+    # Initial variables
+    END = "_result.json"
     # Error checks
     if type(filenames) != list:
         raise ValueError("input does not have the correct format")
     if len(filenames) == 0:
         return []
-
-    # Initial variables
-    END = "_result.json" # Standard extension added to files. Are built as {original_filename} + "_result.json".
-    RESULT_DIR = "./results"
     files = os.listdir(RESULT_DIR)
     exist_files = []
     result = []
-
+    
     # Checks for existing files in result folder
     for file in files:
         if file[:-len(END)] + ".pdf" in filenames:
@@ -24,14 +25,13 @@ def get_results(filenames: list[str]) -> list[dict]:
     for file in exist_files:
         with open(f"{RESULT_DIR}/{file}", "r", encoding="utf-8") as fh:
             result.append(json.load(fh))
-
     return result
+
+
 
 def get_status() -> list[dict]:
     # Initial variables
     END = ".pdf"
-    UPLOADED_DIR = "./pdfs"
-    RESULT_DIR = "./results"
     uploaded_files = os.listdir(UPLOADED_DIR)
     uploaded_files.remove(".gitignore")
     result_files = os.listdir(RESULT_DIR)

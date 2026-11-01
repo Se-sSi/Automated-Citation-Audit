@@ -20,10 +20,29 @@ async function checkResults(filenames) {
     }
 }
 
-async function addEmptyReference(amountOfReferences){
-    let name = `r${amountOfReferences + 1}`;
+async function addEmptyReference(){
     let pdf = localStorage.getItem("pdf-name");
-    const baseUrl = "http://localhost:8000/api/add-reference"
+    let content = JSON.parse(localStorage.getItem("content"));
+    toAdd["id"] = `r${content.length + 1}`;
+    toAdd["metaData"] = {"name": "","authors": "","correctAuthors": null, "year": "","correctYear": null,"source": ""}
+    toAdd["genMetaData"] = {"name": "","authors": "","correctAuthors": null,"year": "","correctYear": null,"source": ""}
+    content.append(toAdd);
+    console.log(content);
+
+    // const baseUrl = "http://localhost:8000/api/add-reference"
+    // const formData = new FormData();
+    // formData.append("pdf", pdf);
+    // try {
+    //     const res = await fetch(`${baseUrl}`, {
+    //         method: 'POST',
+    //         body: formData
+    //     });
+    //     if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+    //     const data = await res.json();
+    //     return data;
+    // } catch (err) {
+    //     console.error("Fetch failed:", err);
+    // }
 }
 
 
@@ -62,12 +81,27 @@ function ReferenceItem(
 }
 
 
+// Custom hook for synchronazation with localstorage
+// https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
+const UseLocalStorage = (key, initialValue) => {
+    const [value, setValue] = useState(() => {
+        const storedValue = localStorage.getItem(key);
+        return storedValue ?
+            JSON.parse(storedValue) :
+            initialValue;
+    });
+    useEffect(() => {
+        localStorage.setItem(key, JSON.stringify(value));
+    }, [key, value]);
+
+    return [value, setValue];
+};
 
 // This is the jsx component for the references window
 function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
-    const [content, setContent] = useState([])
     const [status, setStatus] = useState("0/0")
     const [message, setMessage] = useState(false)
+    const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", "");
 
     // function to fetch content on initial run
     useEffect(() => {
@@ -75,7 +109,8 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
         checkResults([filename]).then((result) => {
             console.log(result)
             if (!cancelled && result?.length > 0) {
-                setContent(result[0].references);
+                // Serealization to store in local storage so that re-rendering works
+                setLocalStorageValue(result[0].references);
                 setStatus(`${result[0].amountRefValidated}/${result[0].references.length}`)
             } else if (result?.length == 0) {
                 setMessage(true)
@@ -83,6 +118,17 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
         });
         return () => { cancelled = true; };
     }, [filename]);
+
+
+    function add_empty_reference(){
+        let content = JSON.parse(localStorage.getItem("content"));
+        let toAdd = {}
+        toAdd["id"] = `r${content.length + 1}`;
+        toAdd["metaData"] = {"name": "","authors": "","correctAuthors": null, "year": "","correctYear": null,"source": ""}
+        toAdd["genMetaData"] = {"name": "","authors": "","correctAuthors": null,"year": "","correctYear": null,"source": ""}
+        content.push(toAdd);
+        setLocalStorageValue(content)
+    }
 
     return(
         <div className="references-blur-container">
@@ -110,7 +156,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                 : null       
                 }
                 <div className="references-content-container">
-                    {content.map((item) => (
+                    {localStorageValue.map((item) => (
                         <ReferenceItem 
                         key={item.id}
                         id={item.id}
@@ -129,7 +175,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                 <div className="references-button">
                     <img src="/src/assets/pen.svg"></img>
                 </div>
-                <div className="references-button" onClick={() => addEmptyReference(content.length)}>
+                <div className="references-button" onClick={add_empty_reference}>
                     <img src="/src/assets/plus.svg"></img>
                 </div>
             </div>
