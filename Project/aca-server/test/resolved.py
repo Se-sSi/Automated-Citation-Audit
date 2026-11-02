@@ -54,6 +54,8 @@ for item in data:
 
 test_data["references"] = formatted
 test_data["amountRefValidated"] = validated
+test_data["refValidated"] = True
+
 
 with open("test.json", "w", encoding="utf-8") as f:
     json.dump(test_data, f, indent=4)
