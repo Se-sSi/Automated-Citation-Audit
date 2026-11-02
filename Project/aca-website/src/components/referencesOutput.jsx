@@ -77,7 +77,7 @@ function ReferenceItem(
 
 // Custom hook for synchronazation with localstorage
 // https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
-const UseLocalStorage = (key, initialValue) => {
+export const UseLocalStorage = (key, initialValue) => {
     const [value, setValue] = useState(() => {
         const storedValue = localStorage.getItem(key);
         if (storedValue){
@@ -143,7 +143,13 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                     </div>
                     <div className="right-corner-container">
                         <p>{status}</p>
-                        <button className="references-close-button" onClick={exit_func}>
+                        <button className="references-close-button" onClick={(exit_func) =>{
+                            if(localStorage.getItem("saved"))
+                                exit_func()
+                            else if(confirm("sure?")){
+                                exit_func()
+                            }
+                            }}>
                             <img src={x_img} alt="" />
                         </button>
                     </div>
@@ -186,4 +192,4 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
     ) 
 }
 
-export default ReferencesOutput
+export default ReferencesOutput;
