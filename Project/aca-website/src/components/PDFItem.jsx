@@ -9,12 +9,13 @@ function PDFItem({name= "No name", status = "", statusColor="black"}) {
         setShowingReferences(false); 
         localStorage.setItem("pdf-name", null); 
         localStorage.removeItem("content"); 
+        console.log(localStorage.getItem("saved"));
         localStorage.setItem("saved", true);
     }
 
     return(
         <>
-            {showingReferences && <ReferencesOutput filename={name} exit_func={this.clear}/>}
+            {showingReferences && <ReferencesOutput filename={name} exit_func={clear}/>}
             <button className="panel-pdf-container" onClick={() => {setShowingReferences(true); localStorage.setItem("pdf-name", name)}}>
                 <div className="panel-pdf-name-container">
                     <p>{name}</p>

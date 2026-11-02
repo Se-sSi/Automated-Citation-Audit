@@ -34,6 +34,7 @@ async function saveReferenceList() {
             body: formData
         });
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
+        localStorage.setItem("saved", true);
     } catch (err) {
         console.error("Fetch failed:", err);
     }
@@ -143,13 +144,13 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                     </div>
                     <div className="right-corner-container">
                         <p>{status}</p>
-                        <button className="references-close-button" onClick={(exit_func) =>{
-                            if(localStorage.getItem("saved"))
-                                exit_func()
-                            else if(confirm("sure?")){
-                                exit_func()
+                        <button className="references-close-button" onClick={() => {
+                            if(localStorage.getItem("saved") == 'true')
+                                exit_func();
+                            else if(confirm("Unsaved chnages, proceed?")){
+                                exit_func();
                             }
-                            }}>
+                        }}>
                             <img src={x_img} alt="" />
                         </button>
                     </div>
@@ -179,7 +180,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                 <div className="references-button" onClick={saveReferenceList}>
                     <img src="/src/assets/save-icon.svg"></img>
                 </div>
-                <div className="references-button">
+                <div className="references-button" onClick={() => alert("Feature has not been implemented")}>
                     <img src="/src/assets/pen.svg"></img>
                 </div>
                 <div className="references-button" onClick={add_empty_reference}>
