@@ -5,18 +5,20 @@
     "references": [
         {
             "id": "r1",
-            "metaData": {
+            "metaData": 
+            {
                 "name": "Tidal Rhythms and Memory Consolidation: How Coastal Light Cycles Shape Sleep Quality in Urban Commuters",
                 "authors": "Adam Smith, Yellow Stone",
-                "correctAuthors": true,
+                "correctAuthors": true, 
                 "year": "2014",
                 "correctYear": null,
                 "source": "https://arxiv.org/abs/2506.06941"
             },
-            "genMetaData": {
+            "genMetaData":
+            {
                 "name": "",
                 "authors": "",
-                "correctAuthors": null,
+                "correctAuthors": null, 
                 "year": "",
                 "correctYear": null,
                 "source": ""
@@ -24,18 +26,20 @@
         },
         {
             "id": "r2",
-            "metaData": {
+            "metaData": 
+            {
                 "name": "",
                 "authors": "",
-                "correctAuthors": null,
+                "correctAuthors": null, 
                 "year": "",
                 "correctYear": null,
                 "source": ""
             },
-            "genMetaData": {
+            "genMetaData":
+            {
                 "name": "Soil Microbial Diversity and Drought Resistance in Alpine Grasslands",
                 "authors": "Ingrid Larsson, Marcus Feldt, Anna Kovac",
-                "correctAuthors": null,
+                "correctAuthors": null, 
                 "year": "2019",
                 "correctYear": null,
                 "source": ""

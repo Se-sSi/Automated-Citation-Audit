@@ -34,8 +34,6 @@ async function saveReferenceList() {
             body: formData
         });
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const data = await res.json();
-        return data;
     } catch (err) {
         console.error("Fetch failed:", err);
     }
@@ -96,8 +94,8 @@ const UseLocalStorage = (key, initialValue) => {
 
 // This is the jsx component for the references window
 function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
-    const [status, setStatus] = useState("0/0")
     const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", []);
+    const [status, setStatus] = UseLocalStorage("status", "0/0");
     
     function add_empty_reference(){
         let content = JSON.parse(localStorage.getItem("content"));
@@ -107,6 +105,11 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
         toAdd["genMetaData"] = {"name": "","authors": "","correctAuthors": null,"year": "","correctYear": null,"source": ""}
         content.push(toAdd);
         setLocalStorageValue(content);
+
+        const statusCharArray = status.split("/");
+        console.log(statusCharArray);
+        setStatus(`${statusCharArray[0]}/${parseInt(statusCharArray[1]) + 1}`);
+
         localStorage.setItem("saved", false);
     }
 
@@ -120,6 +123,7 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
                 setLocalStorageValue(result[0].references);
                 setStatus(`${result[0].amountRefValidated}/${result[0].references.length}`)
                 localStorage.setItem("saved", true);
+            
             }
         });
         return () => { cancelled = true; };
