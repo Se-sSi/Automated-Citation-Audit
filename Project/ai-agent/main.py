@@ -29,7 +29,7 @@ from citation_audit import (
     resolve_single_citation,
 )
 
-from citation_audit.backend_interaction import create_result_json
+from citation_audit.backend_interaction import create_result_json, update_reference_list, update_reference_resolved
 from citation_audit.extract import write_json_atomic
 from citation_audit.verify import make_resolvers
 
@@ -95,6 +95,9 @@ def main() -> None:
         link_resolver, book_resolver = make_resolvers(settings)
         resolved = []
         target = Path(RESOLVED_JSON_FILE)
+
+        update_reference_list(FILENAME)
+        
         for position, citation in enumerate(raw, start=1):
             resolved.append(
                 resolve_single_citation(
@@ -111,6 +114,9 @@ def main() -> None:
             # never half-written no matter when it is opened.
             write_json_atomic(target, resolved)
             print(f"  [{position}/{len(raw)}] wrote {target.name}")
+
+        update_reference_resolved(FILENAME)
+
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")
 
