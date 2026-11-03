@@ -4,7 +4,7 @@ import json
 
 # Global variables
 from config import RESULT_DIR
-from config import UPLOADED_DIR
+from config import UNPROCESSED_DIR
 from config import RESULT_END
 
 # Functions for API calls
@@ -35,7 +35,7 @@ def get_results(filenames: list[str]) -> list[dict]:
 def get_status() -> list[dict]:
     # Initial variables
     END = ".pdf"
-    uploaded_files = os.listdir(UPLOADED_DIR)
+    uploaded_files = os.listdir(UNPROCESSED_DIR)
     uploaded_files.remove(".gitignore")
     result_files = os.listdir(RESULT_DIR)
     result_files.remove(".gitignore")
@@ -72,16 +72,18 @@ def get_status() -> list[dict]:
                     "complete": False
                 })
 
+
+    print(result_list)
     return result_list
 
 def save_file(file):
     if file.content_type != "application/pdf":
         raise Exception("ERROR: file is not a pdf")
-    existing_files = os.listdir(UPLOADED_DIR)
+    existing_files = os.listdir(UNPROCESSED_DIR)
     if file.filename in existing_files:
         return ""
     data =  file.file.read()
-    with open(f"{UPLOADED_DIR}/{file.filename}", "wb") as f:
+    with open(f"{UNPROCESSED_DIR}/{file.filename}", "wb") as f:
         f.write(data)
     return file.filename
 

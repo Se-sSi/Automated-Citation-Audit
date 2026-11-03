@@ -6,9 +6,11 @@ from functions import save_files, get_results, get_status
 from uvicorn import run
 import os
 
+# Global variables
+from config import UNPROCESSED_DIR
+
 # Setup
 SIG = "/api"
-
 
 app = FastAPI()
 
@@ -19,7 +21,6 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
-
 
 # API calls
 @app.post(SIG + "/upload")
@@ -37,14 +38,14 @@ def check_status():
     result = get_status()
     return result
 
+@app.get(SIG)
+def root():
+    return {"message": "Server is running"}
+
 # EXAMPLE FOR TESTING
 class ComputeRequest(BaseModel):
     x: float
     y: float
-
-@app.get(SIG)
-def root():
-    return {"message": "Server is running"}
 
 @app.post(SIG + "/compute")
 def compute(req: ComputeRequest):
@@ -56,7 +57,7 @@ if __name__ == "__main__":
         os.chdir("aca-server")
     except:
         pass
-    directory_name = "pdfs"
+    directory_name = UNPROCESSED_DIR
     try:
         os.mkdir(directory_name)
         print(f"Directory '{directory_name}' created successfully.")

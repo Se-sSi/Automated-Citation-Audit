@@ -42,7 +42,7 @@ for _stream in (sys.stdout, sys.stderr):
         _reconfigure(encoding="utf-8", errors="replace")
 
 RESULT_DIR = "../aca-server/results"
-UPLOADED_DIR = "../aca-server/pdfs"
+UPLOADED_DIR = "../aca-server/unprocessed_pdfs"
 OUTPUT_DIR = "./output"
 
 FILENAME = "example-manuscript-1.pdf"
