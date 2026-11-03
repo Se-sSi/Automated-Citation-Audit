@@ -76,7 +76,7 @@ function ReferenceItem(
 }
 
 
-// Custom hook for synchronazation with localstorage
+// This is a custom hook for synchronazation with localstorage
 // https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
 export const UseLocalStorage = (key, initialValue) => {
     const [value, setValue] = useState(() => {
