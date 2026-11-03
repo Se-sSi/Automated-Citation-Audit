@@ -8,7 +8,10 @@ with open("test.json", "r", encoding="utf-8") as f:
 
 formatted = []
 # How many references are correctly validated 
-validated = 0
+validated = test_data["amountRefValidated"]
+formatted = test_data["references"]
+
+existing_ids = {ref["id"] for ref in formatted}
 
 for item in data:
     # Check if the author and year is true or false 
@@ -31,34 +34,48 @@ for item in data:
     if author_authenttication and year_validation:
         validated += 1
 
-    ref = {
-        "id": item.get("id"),
-        "metaData": {
-            "name" : item.get("name",""),
-            "authors" : item.get("authors",""),
-            "correctAuthors" : author_authenttication,
-            "year" : str(item.get("year","")),
-            "correctYear" : year_validation,
-            "source" : item.get("source", None),
-        },
-         "genMetaData": {
-            "name" : item.get("name",""),
-            "authors" : item.get("authors",""),
-            "correctAuthors" : author_authenttication,
-            "year" : str(item.get("year","")),
-            "correctYear" : year_validation,
-            "source" : item.get("source", None),
-         }
-    }
-    formatted.append(ref)
+    # If the reference already exist only change the genMetaData 
+    if item.get("id") in existing_ids:
+        for ref in formatted:
+            if ref["id"] == item.get("id"):
+                 ref["genMetaData"] = {
+        "name" : item.get("name",""),
+        "authors" : item.get("authors",""),
+        "correctAuthors" : author_authenttication,
+        "year" : str(item.get("year","")),
+        "correctYear" : year_validation,
+        "source" : item.get("source", None),
+ }
+                 break
 
+    # Add new reference to the list if it does not exist
+    else:
+        ref = {
+            "id": item.get("id"),
+            "metaData": {
+                "name" : (""),
+                "authors" : (""),
+                "correctAuthors" : None,
+                "year" : (""),
+                "correctYear" : None,
+                "source" : (""),
+            },
+            "genMetaData": {
+                "name" : item.get("name",""),
+                "authors" : item.get("authors",""),
+                "correctAuthors" : author_authenttication,
+                "year" : str(item.get("year","")),
+                "correctYear" : year_validation,
+                "source" : item.get("source", None),
+            }
+        }
+        formatted.append(ref)
+       
 test_data["references"] = formatted
 test_data["amountRefValidated"] = validated
 test_data["refValidated"] = True
 
-
 with open("test.json", "w", encoding="utf-8") as f:
     json.dump(test_data, f, indent=4)
-
 
 print("klar")
