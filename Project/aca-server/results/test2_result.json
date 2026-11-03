@@ -1,5 +1,6 @@
 {
     "name": "test2",
+    "refListCreated": true,
     "refValidated": true,
     "amountRefValidated": 1,
     "references": [

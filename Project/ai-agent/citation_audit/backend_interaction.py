@@ -1,19 +1,6 @@
 from pathlib import Path
 import json
 
-def create_result_json(filename) -> None:
-    RESULT_DIR = "../aca-server/results"
-
-    start_dic = {
-        "name": Path(filename).stem,
-        "refValidated": False,
-        "amountRefValidated": 0,
-        "references": []
-        }
-    
-    with open(f"{RESULT_DIR}/{Path(filename).stem}_result.json", "w") as fh:
-        fh.write(json.dumps(start_dic, indent=4))
-
 def update_reference_list(filename):
     RESULT_DIR = "../aca-server/results"
     RESULT_END = "_result.json"
@@ -27,24 +14,48 @@ def update_reference_list(filename):
         result = json.load(f)
 
     # Save the data in a new json file with the correct format for the reference list
-    formatted = []
+    formatted = result["references"]
+    existing_ids = {ref["id"] for ref in formatted}
 
     for item in data:
         # Get name, authors and year from the original reference list
-        ref = {
-            "id": item.get("id"),
-            "genMetaData": {
-                "name" : item.get("name",""),
-                "authors" : item.get("authors",""),
-                "correctAuthors" : None,
-                "year" : str(item.get("year","")),
-                "correctYear" : None,
-                "source" : None,
-            }
-        }
-        formatted.append(ref)
 
-    result["references"] = formatted
+        if item.get("id") in existing_ids:
+            for ref in formatted:
+                if ref["id"] == item.get("id"):
+                    ref["genMetaData"] = {
+                        "name" : item.get("name",""),
+                        "authors" : item.get("authors",""),
+                        "correctAuthors" : None,
+                        "year" : str(item.get("year","")),
+                        "correctYear" : None,
+                        "source" : (""),
+                        }
+                    break
+
+        else:        
+            ref = {
+                "id": item.get("id"),
+                "metaData": {
+                    "name" : (""),
+                    "authors" : (""),
+                    "correctAuthors" : None,
+                    "year" : (""),
+                    "correctYear" : None,
+                    "source" : (""),
+                },
+                "genMetaData": {
+                    "name" : item.get("name",""),
+                    "authors" : item.get("authors",""),
+                    "correctAuthors" : None,
+                    "year" : str(item.get("year","")),
+                    "correctYear" : None,
+                    "source" : (""),
+                }
+            }
+            formatted.append(ref)
+
+        result["references"] = formatted
 
     # Save the data 
     with open(f"{RESULT_DIR}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
@@ -65,7 +76,10 @@ def update_reference_resolved(filename):
 
     formatted = []
     # How many references are correctly validated 
-    validated = 0
+    validated = result["amountRefValidated"]
+    formatted = result["references"]
+
+    existing_ids = {ref["id"] for ref in formatted}
 
     for item in data:
         # Check if the author and year is true or false 
@@ -88,19 +102,43 @@ def update_reference_resolved(filename):
         if author_authenttication and year_validation:
             validated += 1
 
-        ref = {
-            "id": item.get("id"),
-            "genMetaData": {
-                "name" : item.get("name",""),
-                "authors" : item.get("authors",""),
-                "correctAuthors" : author_authenttication,
-                "year" : str(item.get("year","")),
-                "correctYear" : year_validation,
-                "source" : item.get("source", None),
-            }
-        }
-        formatted.append(ref)
+        # If the reference already exist only change the genMetaData 
+        if item.get("id") in existing_ids:
+            for ref in formatted:
+                if ref["id"] == item.get("id"):
+                    ref["genMetaData"] = {
+            "name" : item.get("name",""),
+            "authors" : item.get("authors",""),
+            "correctAuthors" : author_authenttication,
+            "year" : str(item.get("year","")),
+            "correctYear" : year_validation,
+            "source" : item.get("source", None),
+    }
+                    break
 
+        # Add new reference to the list if it does not exist
+        else:
+            ref = {
+                "id": item.get("id"),
+                "metaData": {
+                    "name" : (""),
+                    "authors" : (""),
+                    "correctAuthors" : None,
+                    "year" : (""),
+                    "correctYear" : None,
+                    "source" : (""),
+                },
+                "genMetaData": {
+                    "name" : item.get("name",""),
+                    "authors" : item.get("authors",""),
+                    "correctAuthors" : author_authenttication,
+                    "year" : str(item.get("year","")),
+                    "correctYear" : year_validation,
+                    "source" : item.get("source", None),
+                }
+            }
+            formatted.append(ref)
+        
     result["references"] = formatted
     result["amountRefValidated"] = validated
     result["refValidated"] = True

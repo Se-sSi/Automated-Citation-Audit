@@ -1,10 +1,12 @@
 # Imports
 import os
 import json
+from pathlib import Path
 
 # Global variables
 from config import RESULT_DIR
 from config import UNPROCESSED_DIR
+from config import PROCESSED_DIR
 from config import RESULT_END
 
 # Functions for API calls
@@ -42,20 +44,11 @@ def get_status() -> list[dict]:
     result_list = []
 
     for file in uploaded_files:
-        # If the file is uploaded but no _result.json for that file has been created, it does not have a reference list
-        if file[:-len(END)] + "_result.json" not in result_files:
-            result_list.append({
-                    "name": file,
-                    "status":"Waiting to start...",
-                    "statusColor": "red",
-                    "complete": False
-                })
-            continue
-
         with open(f"{RESULT_DIR}/{file[:-len(END)] + '_result.json'}", "r") as fh:
             data = json.load(fh)
-            # If the file is uploaded and has _result.json, and has refValidated true, then the references have been validated
-            if data["refValidated"]:
+
+            # If the file has been uploaded, reference list created and references validated then it is fully completed (finished)
+            if data["refListCreated"] and data["refValidated"]:
                 result_list.append({
                     "name": file,
                     "status": f"{data['amountRefValidated']}/{len(data['references'])}",
@@ -63,8 +56,8 @@ def get_status() -> list[dict]:
                     "complete": True,
                 })
 
-            # If the file is uploaded and has _result.json, but has refValidated false, then the references have not been validated
-            else:
+            # If the file has been uploaded, reference list created but it has not yet been validated, then it is orange (ongoing)
+            elif data["refListCreated"]:
                 result_list.append({
                     "name": file,
                     "status": "Has created the reference list...",
@@ -72,8 +65,15 @@ def get_status() -> list[dict]:
                     "complete": False
                 })
 
+            # If the file is uploaded, but no reference list has been created yet, then it is red (in queue)
+            else:
+                result_list.append({
+                        "name": file,
+                        "status":"Waiting to start...",
+                        "statusColor": "red",
+                        "complete": False
+                    })
 
-    print(result_list)
     return result_list
 
 def save_file(file):
@@ -85,6 +85,9 @@ def save_file(file):
     data =  file.file.read()
     with open(f"{UNPROCESSED_DIR}/{file.filename}", "wb") as f:
         f.write(data)
+
+    create_result_json(file.filename)
+
     return file.filename
 
 def save_files(files: list):
@@ -94,3 +97,15 @@ def save_files(files: list):
         if saved_name != "":
             filenames.append(saved_name)
     return {"filenames": [filenames]}
+
+def create_result_json(filename) -> None:
+    start_dic = {
+        "name": Path(filename).stem,
+        "refListCreated": False,
+        "refValidated": False,
+        "amountRefValidated": 0,
+        "references": []
+        }
+    
+    with open(f"{RESULT_DIR}/{Path(filename).stem}_result.json", "w") as fh:
+        fh.write(json.dumps(start_dic, indent=4))

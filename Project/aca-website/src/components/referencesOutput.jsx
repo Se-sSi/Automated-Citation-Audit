@@ -66,11 +66,11 @@ function ReferencesOutput({filename = "No_name.pdf", exit_func}) {
     useEffect(() => {
         let cancelled = false;
         checkResults([filename]).then((result) => {
-            console.log(result)
             if (!cancelled && result?.length > 0) {
                 setContent(result[0].references);
                 setStatus(`${result[0].amountRefValidated}/${result[0].references.length}`)
-            } else if (result?.length == 0) {
+            } else if (result[0].references?.length == 0) {
+                console.log(result[0].references.length)
                 setMessage(true)
             }
         });
