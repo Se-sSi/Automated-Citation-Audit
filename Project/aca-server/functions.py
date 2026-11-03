@@ -35,6 +35,16 @@ def get_results(filenames: list[str]) -> list[dict]:
     return result
 
 def get_status() -> list[dict]:
+    # Status messages
+    STATUS_MESSAGE_STARTED = "Working through references..."
+    STATUS_MESSAGE_REFERENCES_DONE = "Has created the reference list..."
+    STATUS_MESSAGE_WAITING = "Waiting to start..."
+
+    # Status colors
+    STATUS_COLOR_STARTED = "orange"
+    STATUS_COLOR_REFERENCES_DONE = "orange"
+    STATUS_COLOR_WAITING = "red"
+
     # Initial variables
     END = ".pdf"
     unprocessed_files = os.listdir(UNPROCESSED_DIR)
@@ -61,21 +71,30 @@ def get_status() -> list[dict]:
         with open(f"{RESULT_DIR}/{file[:-len(END)] + '_result.json'}", "r") as fh:
             data = json.load(fh)
 
-            # If the file has been uploaded, reference list created but it has not yet been validated, then it is orange (ongoing)
+            # If the file has been uploaded, reference list created but it has not yet been validated (ongoing)
             if data["refListCreated"]:
                 result_list.append({
                     "name": file,
-                    "status": "Has created the reference list...",
-                    "statusColor": "orange",
+                    "status": STATUS_MESSAGE_REFERENCES_DONE,
+                    "statusColor": STATUS_COLOR_REFERENCES_DONE,
                     "complete": False
                 })
 
-            # If the file is uploaded, but no reference list has been created yet, then it is red (in queue)
+            # If the file has been uploaded, and work has started on the reference list (ongoing)
+            elif data["startedWork"]:
+                result_list.append({
+                    "name": file,
+                    "status": STATUS_MESSAGE_STARTED,
+                    "statusColor": STATUS_COLOR_STARTED,
+                    "complete": False
+                })
+
+            # If the file is uploaded, but no reference list has been created yet (in queue)
             else:
                 result_list.append({
                         "name": file,
-                        "status":"Waiting to start...",
-                        "statusColor": "red",
+                        "status":STATUS_MESSAGE_WAITING,
+                        "statusColor": STATUS_COLOR_WAITING,
                         "complete": False
                     })
 
@@ -90,9 +109,6 @@ def save_file(file):
     data =  file.file.read()
     with open(f"{UNPROCESSED_DIR}/{file.filename}", "wb") as f:
         f.write(data)
-
-    create_result_json(file.filename)
-
     return file.filename
 
 def save_files(files: list):
@@ -101,11 +117,13 @@ def save_files(files: list):
         saved_name = save_file(file)
         if saved_name != "":
             filenames.append(saved_name)
+            create_result_json(file.filename)
     return {"filenames": [filenames]}
 
 def create_result_json(filename) -> None:
     start_dic = {
         "name": Path(filename).stem,
+        "startedWork": False,
         "refListCreated": False,
         "refValidated": False,
         "amountRefValidated": 0,

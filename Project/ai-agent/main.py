@@ -34,7 +34,8 @@ from citation_audit.backend_interaction import (
     get_unprocessed_filename,
     update_reference_list,
     update_reference_resolved,
-    move_unprocessed_file
+    move_unprocessed_file,
+    tell_started
 )
 
 from citation_audit.extract import write_json_atomic
@@ -53,24 +54,6 @@ UNPROCESSED_DIR = "../aca-server/unprocessed_pdfs"
 PROCESSED_DIR = "../aca-server/processed_pdfs"
 OUTPUT_DIR = "./output"
 SLEEP_TIMER = 5
-
-# FILENAME = "example-manuscript-1.pdf"
-# REFERENCES_FILENAME = f"{Path(FILENAME).stem}_references.json"
-# REFERENCES_RESOLVED_FILENAME = f"{Path(FILENAME).stem}_references_resolved.json"
-
-# # The PDF to audit, as a path relative to the folder this is run from. Forward slashes
-# # so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
-# # backslash here would be an invalid escape sequence rather than a path separator.
-# PDF_FILE = f"{UNPROCESSED_DIR}/{FILENAME}"
-
-# # Step one writes the raw citations here: name, authors, year, venue, source and the
-# # entry text, exactly as the PDF prints them. Missing folders are created automatically.
-# RAW_JSON_FILE = f"{OUTPUT_DIR}/{REFERENCES_FILENAME}"
-
-# # Step two writes the checked citations here: the same fields, with the title and
-# # source corrected and correctAuthors/correctYear filled in from the record that was
-# # found. rawText becomes a note describing what was verified and what changed.
-# RESOLVED_JSON_FILE = f"{OUTPUT_DIR}/{REFERENCES_RESOLVED_FILENAME}"
 
 # Print extra detail while the run happens: the model priority order from config.toml,
 # which model answered each chunk, and every model switch with its reason.
@@ -99,12 +82,13 @@ def main() -> None:
 
             time.sleep(SLEEP_TIMER)
 
-
 def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
     """Extract PDF_FILE's citations, check them, and print where each file was written."""
     # Surface why a configured provider was skipped (usually an environment variable
     # that is not set) and every model switch. Without this, the logging calls in the
     # package have nowhere to go.
+
+    tell_started(filename, RESULT_DIR)
 
     logging.basicConfig(
         level=logging.INFO if DEBUG else logging.WARNING,
