@@ -1,15 +1,15 @@
 {
     "name": "test1",
-    "refValidated": false,
-    "amountRefValidated": 0,
+    "refValidated": true,
+    "amountRefValidated": 36,
     "references": [
         {
             "id": "r1",
             "metaData": {
-                "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
-                "authors": "Silvia T. Acu\u00f1a, Marta G\u00f3mez, Natalia Juristo",
+                "name": "2233",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2009",
+                "year": "",
                 "correctYear": null,
                 "source": null
             },
@@ -19,18 +19,18 @@
                 "correctAuthors": null,
                 "year": "2009",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r2",
             "metaData": {
-                "name": "Diversidade em Equipes de Software: uma an\u00e1lise em empresas ga\u00fachas.",
-                "authors": "Maicon Fernando Backes, Adriana Neves dos Reis",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Diversidade em Equipes de Software: uma an\u00e1lise em empresas ga\u00fachas.",
@@ -38,18 +38,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r3",
             "metaData": {
-                "name": "Sampling in software engineering research: A critical review and guidelines.",
-                "authors": "Sebastian Baltes, Paul Ralph",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Sampling in software engineering research: A critical review and guidelines.",
@@ -57,18 +57,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r4",
             "metaData": {
-                "name": "Extreme Programming Explained: Embrace Change (2 ed.)",
-                "authors": "Kent Beck",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2001",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Extreme Programming Explained: Embrace Change (2 ed.)",
@@ -76,18 +76,18 @@
                 "correctAuthors": null,
                 "year": "2001",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r5",
             "metaData": {
-                "name": "Abordagem interpretativista e m\u00e9todo qualitativo na pesquisa documental: descri\u00e7\u00e3o geral das etapas de coleta e an\u00e1lise de dados | Interpretivist approach and qualitative method in documentary research: general description of the stages of data collection and analysis",
-                "authors": "Fernanda Borges, Fernanda Ribeiro, Ant\u00f4nio Picalho, Let\u00edcia Cunico, Maria Luciane, Luciane Fadel",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Abordagem interpretativista e m\u00e9todo qualitativo na pesquisa documental: descri\u00e7\u00e3o geral das etapas de coleta e an\u00e1lise de dados | Interpretivist approach and qualitative method in documentary research: general description of the stages of data collection and analysis",
@@ -95,18 +95,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r6",
             "metaData": {
-                "name": "Using thematic analysis in psychology",
-                "authors": "Virginia Braun, Victoria Clarke",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2006",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Using thematic analysis in psychology",
@@ -114,18 +114,18 @@
                 "correctAuthors": null,
                 "year": "2006",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r7",
             "metaData": {
-                "name": "Reflecting onreflexive thematic analysis",
-                "authors": "Virginia Braun, Victoria Clarke",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2019",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Reflecting onreflexive thematic analysis",
@@ -133,18 +133,18 @@
                 "correctAuthors": null,
                 "year": "2019",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r8",
             "metaData": {
-                "name": "Gendered Collaboration in Pair Programming: Structural and Behavioral Barriers",
-                "authors": "E. Canedo, Edna Canedo, Heloise Acco Tives, Madianita Bogo Marioti, Jos\u00e9 Antonio Siqueira de Cerqueira",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2023",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Gendered Collaboration in Pair Programming: Structural and Behavioral Barriers",
@@ -152,18 +152,18 @@
                 "correctAuthors": null,
                 "year": "2023",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r9",
             "metaData": {
-                "name": "Barriers faced by women in software development projects",
-                "authors": "Edna Dias Canedo, Heloise Acco Tives, Madianita Bogo Marioti, Fabiano Fagundes, Jos\u00e9 Antonio Siqueira de Cerqueira",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2019",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Barriers faced by women in software development projects",
@@ -171,18 +171,18 @@
                 "correctAuthors": null,
                 "year": "2019",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r10",
             "metaData": {
-                "name": "The social dynamics of pair programming",
-                "authors": "Janice Chong, Thomas Hurlbutt",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2007",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "The social dynamics of pair programming",
@@ -190,18 +190,18 @@
                 "correctAuthors": null,
                 "year": "2007",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r11",
             "metaData": {
-                "name": "Forty years of research on personality in software engineering: A mapping study",
-                "authors": "Shirley Cruz, Fabio QB Da Silva, Luiz Fernando Capretz",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2015",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Forty years of research on personality in software engineering: A mapping study",
@@ -209,18 +209,18 @@
                 "correctAuthors": null,
                 "year": "2015",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r12",
             "metaData": {
-                "name": "Enhancing Collaboration and Code Quality using Pair Programming",
-                "authors": "Gustavo de la Cruz Mart\u00ednez, Selene Marisol Mart\u00ednez Ram\u00edrez",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Enhancing Collaboration and Code Quality using Pair Programming",
@@ -228,18 +228,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r13",
             "metaData": {
-                "name": "Software engineering and social issues: A framework for constructive engagement",
-                "authors": "Cleidson R. B. de Souza, Yvonne Dittrich, Orit Hazzan",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2018",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Software engineering and social issues: A framework for constructive engagement",
@@ -247,18 +247,18 @@
                 "correctAuthors": null,
                 "year": "2018",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r14",
             "metaData": {
-                "name": "TheEffect of Determining Pair Programming Groups According to Various IndividualDifference Variables on Group Compatibility, Flow, and Coding Performance",
-                "authors": "\u00d6mer Demir, S.Sadi Seferoglu",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2020",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "TheEffect of Determining Pair Programming Groups According to Various IndividualDifference Variables on Group Compatibility, Flow, and Coding Performance",
@@ -266,18 +266,18 @@
                 "correctAuthors": null,
                 "year": "2020",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r15",
             "metaData": {
-                "name": "TheEffect of Determining Pair Programming Groups According to IndividualDifference Variables on Group Compatibility, Flow and Coding Performance",
-                "authors": "\u00d6zlem Demir, S\u00fcleyman Sadi Sefero%lu",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2021",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "TheEffect of Determining Pair Programming Groups According to IndividualDifference Variables on Group Compatibility, Flow and Coding Performance",
@@ -285,18 +285,18 @@
                 "correctAuthors": null,
                 "year": "2021",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r16",
             "metaData": {
-                "name": "Pair programming: Empirical !ndings and future directions",
-                "authors": "Jens Dietrich, Caroline Elgar, Susanne Salinger, Vadim Zaytsev",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2017",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Pair programming: Empirical !ndings and future directions",
@@ -304,18 +304,18 @@
                 "correctAuthors": null,
                 "year": "2017",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r17",
             "metaData": {
-                "name": "Agile Exponential Software Organizations",
-                "authors": "Yael Dubinsky, Orit Hazzan",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2019",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Agile Exponential Software Organizations",
@@ -323,18 +323,18 @@
                 "correctAuthors": null,
                 "year": "2019",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r18",
             "metaData": {
-                "name": "Interpretative phenomenological analysis",
-                "authors": "Virginia Eatough, Jonathan A. Smith",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2017",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Interpretative phenomenological analysis",
@@ -342,18 +342,18 @@
                 "correctAuthors": null,
                 "year": "2017",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r19",
             "metaData": {
-                "name": "The fearless organization: Creating psychological safety in the workplace for learning, innovation, and growth",
-                "authors": "Amy C Edmondson",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2018",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "The fearless organization: Creating psychological safety in the workplace for learning, innovation, and growth",
@@ -361,18 +361,18 @@
                 "correctAuthors": null,
                 "year": "2018",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r20",
             "metaData": {
-                "name": "Culturalinfluences on collaborative work in software engineering teams",
-                "authors": "Fariba Fazli, Eva Alice Christiane Bittner",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2017",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Culturalinfluences on collaborative work in software engineering teams",
@@ -380,18 +380,18 @@
                 "correctAuthors": null,
                 "year": "2017",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r21",
             "metaData": {
-                "name": "Paradise unplugged: Exploring gendered experiences in software collaboration",
-                "authors": "Denae Ford, Justin Smith, Philip J. Guo, Catherine Plaisant",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2017",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Paradise unplugged: Exploring gendered experiences in software collaboration",
@@ -399,18 +399,18 @@
                 "correctAuthors": null,
                 "year": "2017",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r22",
             "metaData": {
-                "name": "Gender and participation in open source software development",
-                "authors": "Hana Frluckaj, Laura Dabbish, David Gray Widder, Huilian Sophie Qiu, James D Herbsleb",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Gender and participation in open source software development",
@@ -418,18 +418,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r23",
             "metaData": {
-                "name": "Equitable Student Collaboration in Pair Programming: Investigating Role Rotation and Task Distribution",
-                "authors": "Ines Gra\u00dfl, Sebastian K\u00f6stler, Christoph Hannebauer",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Equitable Student Collaboration in Pair Programming: Investigating Role Rotation and Task Distribution",
@@ -437,18 +437,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r24",
             "metaData": {
-                "name": "Effects of Personality on Pair Programming",
-                "authors": "Jo E. Hannay, Erik Arisholm, Hans Engvik, Dag I. K. Sj\u00f8berg",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2010",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Effects of Personality on Pair Programming",
@@ -456,18 +456,18 @@
                 "correctAuthors": null,
                 "year": "2010",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r25",
             "metaData": {
-                "name": "Theeffectiveness of pair programming: A meta-analysis",
-                "authors": "Jo E. Hannay, Tore Dyba, Erik Arisholm, Dag I. K. Sjoberg",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2009",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Theeffectiveness of pair programming: A meta-analysis",
@@ -475,18 +475,18 @@
                 "correctAuthors": null,
                 "year": "2009",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r26",
             "metaData": {
-                "name": "How Pair ProgrammingInfluences Team Performance: The Role of Interpersonal Relations",
-                "authors": "Thomas Kude, S. Mithas, J. V. Butler, A. Heinzl",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2019",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "How Pair ProgrammingInfluences Team Performance: The Role of Interpersonal Relations",
@@ -494,18 +494,18 @@
                 "correctAuthors": null,
                 "year": "2019",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r27",
             "metaData": {
-                "name": "Gender and pair programmingEffects of the gender composition of pairs on collaboration in a robotics workshop",
-                "authors": "Janine K\u00fcng, Andrea M. Schmid, Dorothee Brovelli",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Gender and pair programmingEffects of the gender composition of pairs on collaboration in a robotics workshop",
@@ -513,18 +513,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r28",
             "metaData": {
-                "name": "Qualitative software engineering research:Reflections and guidelines",
-                "authors": "Per Lenberg, Robert Feldt, Lucas Gren, Lars G\u00f6ran Wallgren Tengberg, Inga Tidefors, Daniel Graziotin",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Qualitative software engineering research:Reflections and guidelines",
@@ -532,18 +532,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r29",
             "metaData": {
-                "name": "Qualitative software engineering research:Reflexivity, personality, and team collaboration",
-                "authors": "P. Lenberg, R. Feldt, L. Gren, L. Wallgren Tengberg, I. Tidefors, D. Graziotin",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Qualitative software engineering research:Reflexivity, personality, and team collaboration",
@@ -551,18 +551,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r30",
             "metaData": {
-                "name": "Naturalistic inquiry",
-                "authors": "Yvonna S. Lincoln, Egon G. Guba",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "1985",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Naturalistic inquiry",
@@ -570,18 +570,18 @@
                 "correctAuthors": null,
                 "year": "1985",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r31",
             "metaData": {
-                "name": "Agile software development teams: Communication, shared values, growth and improvements through demographic and contextual factors",
-                "authors": "Jelena Luki& Nikoli&, Sne\u2019ana Lazarevi&, Sun(ica Anti&",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Agile software development teams: Communication, shared values, growth and improvements through demographic and contextual factors",
@@ -589,18 +589,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r32",
             "metaData": {
-                "name": "An\u00e1lise Tem\u00e1ticaReflexiva: interpreta\u00e7\u00f5es e experi\u00eancias em educa\u00e7\u00e3o, sociologia, educa\u00e7\u00e3o f\u00edsica e esporte",
-                "authors": "Rafael F. R. Marques",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "An\u00e1lise Tem\u00e1ticaReflexiva: interpreta\u00e7\u00f5es e experi\u00eancias em educa\u00e7\u00e3o, sociologia, educa\u00e7\u00e3o f\u00edsica e esporte",
@@ -608,18 +608,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r33",
             "metaData": {
-                "name": "Diversity\u2019s Double-Edged Sword: Analyzing Race\u2019sEffect on Remote Pair Programming Interactions",
-                "authors": "Shandler A. Mason, Sandeep Kaur Kuttal",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Diversity\u2019s Double-Edged Sword: Analyzing Race\u2019sEffect on Remote Pair Programming Interactions",
@@ -627,18 +627,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r34",
             "metaData": {
-                "name": "Diversity\u2019s double-edged sword: Analyzing race\u2019seffect on remote pair programming interactions",
-                "authors": "Shandler A Mason, Sandeep Kaur Kuttal",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2025",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Diversity\u2019s double-edged sword: Analyzing race\u2019seffect on remote pair programming interactions",
@@ -646,18 +646,18 @@
                 "correctAuthors": null,
                 "year": "2025",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r35",
             "metaData": {
-                "name": "Is gender parity in tech still worth theeffort?",
-                "authors": "Kate Millar",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2025",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Is gender parity in tech still worth theeffort?",
@@ -665,18 +665,18 @@
                 "correctAuthors": null,
                 "year": "2025",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r36",
             "metaData": {
-                "name": "Towards a Model for Managing Diversity and Inclusion in Software Development Teams",
-                "authors": "Michele Miranda, Rafael Prikladnicki",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2020",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Towards a Model for Managing Diversity and Inclusion in Software Development Teams",
@@ -684,18 +684,18 @@
                 "correctAuthors": null,
                 "year": "2020",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r37",
             "metaData": {
-                "name": "Gender perspectives in software development collaboration",
-                "authors": "Gustavo Pinto",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2021",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Gender perspectives in software development collaboration",
@@ -703,18 +703,18 @@
                 "correctAuthors": null,
                 "year": "2021",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r38",
             "metaData": {
-                "name": "Disrupting pair programming: when and why novice\u2013expert pairs change roles",
-                "authors": "Laura Plonka, Helen Sharp, Patricia Gregory",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2015",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Disrupting pair programming: when and why novice\u2013expert pairs change roles",
@@ -722,18 +722,18 @@
                 "correctAuthors": null,
                 "year": "2015",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r39",
             "metaData": {
-                "name": "Human aspects in software development: A systematic mapping study",
-                "authors": "Luz Marcela Restrepo-Tamayo, Gloria Piedad Gasca-Hurtado",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Human aspects in software development: A systematic mapping study",
@@ -741,18 +741,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r40",
             "metaData": {
-                "name": "Empirical studies of pair programming for CS/SE teaching in higher education: A systematic literature review",
-                "authors": "Norsaremah Salleh, Emilia Mendes, John Grundy",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2014",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Empirical studies of pair programming for CS/SE teaching in higher education: A systematic literature review",
@@ -760,18 +760,18 @@
                 "correctAuthors": null,
                 "year": "2014",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r41",
             "metaData": {
-                "name": "IPA of Communication Experience of Women Leaders in Collaborative Meetings in Software Engineering Teams",
-                "authors": "Camila Sarmento, Tiago Massoni, Carlos Dantas, Narallynne Ara\u00fajo, Rayana Rocha",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "IPA of Communication Experience of Women Leaders in Collaborative Meetings in Software Engineering Teams",
@@ -779,18 +779,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r42",
             "metaData": {
-                "name": "A Comparative Analysis of Pair-work and Individual Assignments In two ELT Grammar Classes",
-                "authors": "Olcay Sert",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2005",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "A Comparative Analysis of Pair-work and Individual Assignments In two ELT Grammar Classes",
@@ -798,18 +798,18 @@
                 "correctAuthors": null,
                 "year": "2005",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r43",
             "metaData": {
-                "name": "Pesquisa com an\u00e1lise qualitativa de dados: conhecendo a An\u00e1lise Tem\u00e1tica",
-                "authors": "Luciana Karine de Souza",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2019",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Pesquisa com an\u00e1lise qualitativa de dados: conhecendo a An\u00e1lise Tem\u00e1tica",
@@ -817,18 +817,18 @@
                 "correctAuthors": null,
                 "year": "2019",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r44",
             "metaData": {
-                "name": "The impact of social diversity on software engineering",
-                "authors": "Margaret-Anne Storey, Leif Singer, Brendan Cleary, Fernando Figueira Filho, Alexey Zagalsky",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2017",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "The impact of social diversity on software engineering",
@@ -836,18 +836,18 @@
                 "correctAuthors": null,
                 "year": "2017",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r45",
             "metaData": {
-                "name": "Exploring Gender Bias In Remote Pair Programming Among Software Engineering Students: The twincode Original Study And First External Replication",
-                "authors": "Amador Dur\u00e1n Toro, Pablo Fern\u00e1ndez, Beatriz Berndez,<sup>\u00b4</sup>, Nathaniel Weinman, Asl\u0131han Akal\u0131 n, Armando Fox",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Exploring Gender Bias In Remote Pair Programming Among Software Engineering Students: The twincode Original Study And First External Replication",
@@ -855,18 +855,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r46",
             "metaData": {
-                "name": "An empirical investigation on the challenges faced by women in the software industry: A case study",
-                "authors": "Bianca Trinkenreich, Ricardo Britto, Marco A Gerosa, Igor Steinmacher",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "An empirical investigation on the challenges faced by women in the software industry: A case study",
@@ -874,18 +874,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r47",
             "metaData": {
-                "name": "Gendered Barriers and Opportunities in Global Software Teams: A Mixed-Methods Study",
-                "authors": "B. Trinkenreich",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2022",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Gendered Barriers and Opportunities in Global Software Teams: A Mixed-Methods Study",
@@ -893,18 +893,18 @@
                 "correctAuthors": null,
                 "year": "2022",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r48",
             "metaData": {
-                "name": "Cultural Diversity & Remote Teams: Challenges",
-                "authors": "Michael Weare",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Cultural Diversity & Remote Teams: Challenges",
@@ -912,18 +912,18 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r49",
             "metaData": {
-                "name": "Frictions in software development: an interpretive phenomenological analysis",
-                "authors": "Paul Weise",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2021",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Frictions in software development: an interpretive phenomenological analysis",
@@ -931,18 +931,18 @@
                 "correctAuthors": null,
                 "year": "2021",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r50",
             "metaData": {
-                "name": "Strengthening pair programming through collaborative reflection",
-                "authors": "Laurie Williams",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2019",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Strengthening pair programming through collaborative reflection",
@@ -950,18 +950,18 @@
                 "correctAuthors": null,
                 "year": "2019",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r51",
             "metaData": {
-                "name": "All I really need to know about pair programming I learned in kindergarten",
-                "authors": "Laurie Williams, Robert Kessler, Laurie A Williams, Robert R Kessler",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2000",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "All I really need to know about pair programming I learned in kindergarten",
@@ -969,18 +969,18 @@
                 "correctAuthors": null,
                 "year": "2000",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r52",
             "metaData": {
-                "name": "EBOOK: introducing qualitative research in psychology",
-                "authors": "Carla Willig",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2013",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "EBOOK: introducing qualitative research in psychology",
@@ -988,18 +988,18 @@
                 "correctAuthors": null,
                 "year": "2013",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r53",
             "metaData": {
-                "name": "Introducing qualitative research in psychology (3rd ed.)",
-                "authors": "Carla Willig",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2013",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Introducing qualitative research in psychology (3rd ed.)",
@@ -1007,18 +1007,18 @@
                 "correctAuthors": null,
                 "year": "2013",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         },
         {
             "id": "r54",
             "metaData": {
-                "name": "Adopting Distributed Pair Programming as anEffective Team Approach: A Systematic Review",
-                "authors": "Fang Xu, Rui Zhao, Yifan Zhang, Kai Sun",
+                "name": "",
+                "authors": "",
                 "correctAuthors": null,
-                "year": "2024",
+                "year": "",
                 "correctYear": null,
-                "source": null
+                "source": ""
             },
             "genMetaData": {
                 "name": "Adopting Distributed Pair Programming as anEffective Team Approach: A Systematic Review",
@@ -1026,7 +1026,7 @@
                 "correctAuthors": null,
                 "year": "2024",
                 "correctYear": null,
-                "source": null
+                "source": ""
             }
         }
     ]
