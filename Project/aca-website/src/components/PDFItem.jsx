@@ -8,8 +8,8 @@ function PDFItem({name= "No name", status = "", statusColor="black"}) {
     function clear(){
         setShowingReferences(false); 
         localStorage.setItem("pdf-name", null); 
-        localStorage.removeItem("content"); 
-        console.log(localStorage.getItem("saved"));
+        localStorage.removeItem("content");
+        localStorage.removeItem("status");
         localStorage.setItem("saved", true);
     }
 
