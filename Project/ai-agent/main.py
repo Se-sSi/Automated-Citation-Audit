@@ -21,6 +21,7 @@ import json
 import logging
 import sys
 from pathlib import Path
+import time
 
 from citation_audit import (
     CitationAuditError,
@@ -51,6 +52,7 @@ RESULT_DIR = "../aca-server/results"
 UNPROCESSED_DIR = "../aca-server/unprocessed_pdfs"
 PROCESSED_DIR = "../aca-server/processed_pdfs"
 OUTPUT_DIR = "./output"
+SLEEP_TIMER = 5
 
 # FILENAME = "example-manuscript-1.pdf"
 # REFERENCES_FILENAME = f"{Path(FILENAME).stem}_references.json"
@@ -74,19 +76,29 @@ OUTPUT_DIR = "./output"
 # which model answered each chunk, and every model switch with its reason.
 DEBUG = True
 
-
 def main() -> None:
-    filename = get_unprocessed_filename(UNPROCESSED_DIR)
-    references_filename = f"{Path(filename).stem}_references.json"
-    references_resolved_filename = f"{Path(filename).stem}_references_resolved.json"
+    while True:
+        filename = get_unprocessed_filename(UNPROCESSED_DIR)
 
-    pdf_file = f"{UNPROCESSED_DIR}/{filename}"
-    raw_json_file = f"{OUTPUT_DIR}/{references_filename}"
-    resolved_json_file = f"{OUTPUT_DIR}/{references_resolved_filename}"
+        if filename != "":
+            print(f"Found file. Working with file: {filename}")
 
-    agent_work(filename, pdf_file, raw_json_file, resolved_json_file)
+            references_filename = f"{Path(filename).stem}_references.json"
+            references_resolved_filename = f"{Path(filename).stem}_references_resolved.json"
 
-    move_unprocessed_file(filename, UNPROCESSED_DIR, PROCESSED_DIR)
+            pdf_file = f"{UNPROCESSED_DIR}/{filename}"
+            raw_json_file = f"{OUTPUT_DIR}/{references_filename}"
+            resolved_json_file = f"{OUTPUT_DIR}/{references_resolved_filename}"
+
+            agent_work(filename, pdf_file, raw_json_file, resolved_json_file)
+
+            move_unprocessed_file(filename, UNPROCESSED_DIR, PROCESSED_DIR)
+
+        else:
+            print(f"Did not find file. Sleeping {SLEEP_TIMER} seconds")
+
+            time.sleep(SLEEP_TIMER)
+
 
 def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
     """Extract PDF_FILE's citations, check them, and print where each file was written."""

@@ -37,16 +37,17 @@ def get_results(filenames: list[str]) -> list[dict]:
 def get_status() -> list[dict]:
     # Initial variables
     END = ".pdf"
-    uploaded_files = os.listdir(UNPROCESSED_DIR)
-    uploaded_files.remove(".gitignore")
+    unprocessed_files = os.listdir(UNPROCESSED_DIR)
+    unprocessed_files.remove(".gitignore")
+    processed_files = os.listdir(PROCESSED_DIR)
+    processed_files.remove(".gitignore")
     result_files = os.listdir(RESULT_DIR)
     result_files.remove(".gitignore")
     result_list = []
 
-    for file in uploaded_files:
+    for file in processed_files:
         with open(f"{RESULT_DIR}/{file[:-len(END)] + '_result.json'}", "r") as fh:
             data = json.load(fh)
-
             # If the file has been uploaded, reference list created and references validated then it is fully completed (finished)
             if data["refListCreated"] and data["refValidated"]:
                 result_list.append({
@@ -56,8 +57,12 @@ def get_status() -> list[dict]:
                     "complete": True,
                 })
 
+    for file in unprocessed_files:
+        with open(f"{RESULT_DIR}/{file[:-len(END)] + '_result.json'}", "r") as fh:
+            data = json.load(fh)
+
             # If the file has been uploaded, reference list created but it has not yet been validated, then it is orange (ongoing)
-            elif data["refListCreated"]:
+            if data["refListCreated"]:
                 result_list.append({
                     "name": file,
                     "status": "Has created the reference list...",

@@ -56,6 +56,7 @@ def update_reference_list(filename, resultDir, outputDir):
             formatted.append(ref)
 
         result["references"] = formatted
+        result["refListCreated"] = True
 
     # Save the data 
     with open(f"{resultDir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
