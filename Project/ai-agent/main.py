@@ -29,7 +29,13 @@ from citation_audit import (
     resolve_single_citation,
 )
 
-from citation_audit.backend_interaction import create_result_json, update_reference_list, update_reference_resolved
+from citation_audit.backend_interaction import (
+    get_unprocessed_filename,
+    update_reference_list,
+    update_reference_resolved,
+    move_unprocessed_file
+)
+
 from citation_audit.extract import write_json_atomic
 from citation_audit.verify import make_resolvers
 
@@ -42,26 +48,27 @@ for _stream in (sys.stdout, sys.stderr):
         _reconfigure(encoding="utf-8", errors="replace")
 
 RESULT_DIR = "../aca-server/results"
-UPLOADED_DIR = "../aca-server/unprocessed_pdfs"
+UNPROCESSED_DIR = "../aca-server/unprocessed_pdfs"
+PROCESSED_DIR = "../aca-server/processed_pdfs"
 OUTPUT_DIR = "./output"
 
-FILENAME = "example-manuscript-1.pdf"
-REFERENCES_FILENAME = f"{Path(FILENAME).stem}_references.json"
-REFERENCES_RESOLVED_FILENAME = f"{Path(FILENAME).stem}_references_resolved.json"
+# FILENAME = "example-manuscript-1.pdf"
+# REFERENCES_FILENAME = f"{Path(FILENAME).stem}_references.json"
+# REFERENCES_RESOLVED_FILENAME = f"{Path(FILENAME).stem}_references_resolved.json"
 
-# The PDF to audit, as a path relative to the folder this is run from. Forward slashes
-# so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
-# backslash here would be an invalid escape sequence rather than a path separator.
-PDF_FILE = f"{UPLOADED_DIR}/{FILENAME}"
+# # The PDF to audit, as a path relative to the folder this is run from. Forward slashes
+# # so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
+# # backslash here would be an invalid escape sequence rather than a path separator.
+# PDF_FILE = f"{UNPROCESSED_DIR}/{FILENAME}"
 
-# Step one writes the raw citations here: name, authors, year, venue, source and the
-# entry text, exactly as the PDF prints them. Missing folders are created automatically.
-RAW_JSON_FILE = f"{OUTPUT_DIR}/{REFERENCES_FILENAME}"
+# # Step one writes the raw citations here: name, authors, year, venue, source and the
+# # entry text, exactly as the PDF prints them. Missing folders are created automatically.
+# RAW_JSON_FILE = f"{OUTPUT_DIR}/{REFERENCES_FILENAME}"
 
-# Step two writes the checked citations here: the same fields, with the title and
-# source corrected and correctAuthors/correctYear filled in from the record that was
-# found. rawText becomes a note describing what was verified and what changed.
-RESOLVED_JSON_FILE = f"{OUTPUT_DIR}/{REFERENCES_RESOLVED_FILENAME}"
+# # Step two writes the checked citations here: the same fields, with the title and
+# # source corrected and correctAuthors/correctYear filled in from the record that was
+# # found. rawText becomes a note describing what was verified and what changed.
+# RESOLVED_JSON_FILE = f"{OUTPUT_DIR}/{REFERENCES_RESOLVED_FILENAME}"
 
 # Print extra detail while the run happens: the model priority order from config.toml,
 # which model answered each chunk, and every model switch with its reason.
@@ -69,12 +76,23 @@ DEBUG = True
 
 
 def main() -> None:
+    filename = get_unprocessed_filename(UNPROCESSED_DIR)
+    references_filename = f"{Path(filename).stem}_references.json"
+    references_resolved_filename = f"{Path(filename).stem}_references_resolved.json"
+
+    pdf_file = f"{UNPROCESSED_DIR}/{filename}"
+    raw_json_file = f"{OUTPUT_DIR}/{references_filename}"
+    resolved_json_file = f"{OUTPUT_DIR}/{references_resolved_filename}"
+
+    agent_work(filename, pdf_file, raw_json_file, resolved_json_file)
+
+    move_unprocessed_file(filename, UNPROCESSED_DIR, PROCESSED_DIR)
+
+def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
     """Extract PDF_FILE's citations, check them, and print where each file was written."""
     # Surface why a configured provider was skipped (usually an environment variable
     # that is not set) and every model switch. Without this, the logging calls in the
     # package have nowhere to go.
-
-    create_result_json(FILENAME)
 
     logging.basicConfig(
         level=logging.INFO if DEBUG else logging.WARNING,
@@ -82,7 +100,7 @@ def main() -> None:
     )
     try:
         raw_path = extract_citations_to_json(
-            PDF_FILE, RAW_JSON_FILE, progress=True, debug=DEBUG
+            pdf_file, raw_json_file, progress=True, debug=DEBUG
         )
         raw = json.loads(Path(raw_path).read_text(encoding="utf-8"))
         if not isinstance(raw, list):
@@ -94,9 +112,9 @@ def main() -> None:
         settings = load()
         link_resolver, book_resolver = make_resolvers(settings)
         resolved = []
-        target = Path(RESOLVED_JSON_FILE)
+        target = Path(resolved_json_file)
 
-        update_reference_list(FILENAME)
+        update_reference_list(filename, RESULT_DIR, OUTPUT_DIR)
         
         for position, citation in enumerate(raw, start=1):
             resolved.append(
@@ -115,14 +133,13 @@ def main() -> None:
             write_json_atomic(target, resolved)
             print(f"  [{position}/{len(raw)}] wrote {target.name}")
 
-        update_reference_resolved(FILENAME)
+        update_reference_resolved(filename, RESULT_DIR, OUTPUT_DIR)
 
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")
 
     print(f"\nExtracted citations: {raw_path}")
     print(f"Resolved citations:  {target}")
-
 
 if __name__ == "__main__":
     main()

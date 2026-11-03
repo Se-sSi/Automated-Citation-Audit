@@ -1,16 +1,16 @@
 from pathlib import Path
+import os
 import json
+import shutil
 
-def update_reference_list(filename):
-    RESULT_DIR = "../aca-server/results"
+def update_reference_list(filename, resultDir, outputDir):
     RESULT_END = "_result.json"
-    OUTPUT_DIR = "./output"
     REFERENCES_FILENAME = f"{Path(filename).stem}_references.json"
 
-    with open(f"{OUTPUT_DIR}/{REFERENCES_FILENAME}", "r", encoding="utf-8") as f:
+    with open(f"{outputDir}/{REFERENCES_FILENAME}", "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    with open(f"{RESULT_DIR}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
+    with open(f"{resultDir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
         result = json.load(f)
 
     # Save the data in a new json file with the correct format for the reference list
@@ -58,20 +58,18 @@ def update_reference_list(filename):
         result["references"] = formatted
 
     # Save the data 
-    with open(f"{RESULT_DIR}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
+    with open(f"{resultDir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
         json.dump(result, f, indent=4)
 
 
-def update_reference_resolved(filename):
-    RESULT_DIR = "../aca-server/results"
+def update_reference_resolved(filename, resultDir, outputDir):
     RESULT_END = "_result.json"
-    OUTPUT_DIR = "./output"
     REFERENCES_RESOLVED_FILENAME = f"{Path(filename).stem}_references_resolved.json"
 
-    with open(f"{OUTPUT_DIR}/{REFERENCES_RESOLVED_FILENAME}", "r", encoding="utf-8") as f:
+    with open(f"{outputDir}/{REFERENCES_RESOLVED_FILENAME}", "r", encoding="utf-8") as f:
         data = json.load(f)
 
-    with open(f"{RESULT_DIR}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
+    with open(f"{resultDir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
         result = json.load(f)
 
     formatted = []
@@ -143,6 +141,16 @@ def update_reference_resolved(filename):
     result["amountRefValidated"] = validated
     result["refValidated"] = True
 
-
-    with open(f"{RESULT_DIR}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
+    with open(f"{resultDir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
         json.dump(result, f, indent=4)
+
+def get_unprocessed_filename(unprocessedDir) -> str:
+    files = os.listdir(unprocessedDir)
+    files.remove(".gitignore")
+
+    if len(files) == 0:
+        return ""
+    return files[0]
+
+def move_unprocessed_file(filename, unprocessedDir, processedDir):
+    shutil.move(f"{unprocessedDir}/{filename}", f"{processedDir}/{filename}")
