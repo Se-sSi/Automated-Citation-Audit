@@ -1,6 +1,13 @@
+# Imports
 import os
 import json
 
+# Global variables
+from config import RESULT_DIR
+from config import UPLOADED_DIR
+from config import RESULT_END
+
+# Functions for API calls
 def get_results(filenames: list[str]) -> list[dict]:
     # Error checks
     if type(filenames) != list:
@@ -9,15 +16,13 @@ def get_results(filenames: list[str]) -> list[dict]:
         return []
 
     # Initial variables
-    END = "_result.json" # Standard extension added to files. Are built as {original_filename} + "_result.json".
-    RESULT_DIR = "./results"
     files = os.listdir(RESULT_DIR)
     exist_files = []
     result = []
 
     # Checks for existing files in result folder
     for file in files:
-        if file[:-len(END)] + ".pdf" in filenames:
+        if file[:-len(RESULT_END)] + ".pdf" in filenames:
             exist_files.append(file)
 
     # Reads the json file and adds to a list
@@ -30,8 +35,6 @@ def get_results(filenames: list[str]) -> list[dict]:
 def get_status() -> list[dict]:
     # Initial variables
     END = ".pdf"
-    UPLOADED_DIR = "./pdfs"
-    RESULT_DIR = "./results"
     uploaded_files = os.listdir(UPLOADED_DIR)
     uploaded_files.remove(".gitignore")
     result_files = os.listdir(RESULT_DIR)
@@ -74,11 +77,11 @@ def get_status() -> list[dict]:
 def save_file(file):
     if file.content_type != "application/pdf":
         raise Exception("ERROR: file is not a pdf")
-    existing_files = os.listdir("pdfs")
+    existing_files = os.listdir(UPLOADED_DIR)
     if file.filename in existing_files:
         return ""
     data =  file.file.read()
-    with open(f"pdfs/{file.filename}", "wb") as f:
+    with open(f"{UPLOADED_DIR}/{file.filename}", "wb") as f:
         f.write(data)
     return file.filename
 
