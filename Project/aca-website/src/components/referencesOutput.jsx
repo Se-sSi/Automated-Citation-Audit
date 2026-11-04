@@ -21,7 +21,7 @@ async function checkResults(filenames) {
 }
 
 
-// API function call for saving the reference list (POST /api/save-reference-list)
+// API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
 async function saveReferenceList(filename, references) {
     const baseUrl = "http://localhost:8000/api/save-reference-list"
@@ -41,8 +41,6 @@ async function saveReferenceList(filename, references) {
     }
 }
 
-
-// An empty metadata block, used when adding a reference manually
 const EMPTY_META = {
     name: "",
     authors: "",
@@ -52,37 +50,32 @@ const EMPTY_META = {
     source: ""
 }
 
-
 function hasContent(meta) {
     return !!meta && !!(meta.name || meta.authors || meta.year || meta.source);
 }
 
 
-// Decides which block (metaData or genMetaData) is shown and edited.
-// genMetaData is only used if metaData is empty and genMetaData has content.
-// A manually added reference (both empty) is edited in metaData.
+// Decides which block is shown and edited.
 function getActiveKey(item) {
     return !hasContent(item.metaData) && hasContent(item.genMetaData) ? "genMetaData" : "metaData";
 }
 
 
-// Helper function that decides the color of the references
+// Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
     if (!source) return "red";
     if (correctAuthors === true && correctYear === true) return "var(--accent)";
     return "orange";
 }
 
-
-// null = not reviewed (gray), true = correct (green), false = incorrect (red)
+// Flag colours
 function flagColor(value) {
     if (value === true) return "green";
     if (value === false) return "red";
     return "gray";
 }
 
-
-// Plain text normally, an input field in edit mode
+// Text edit
 function EditableText({ value, editMode, placeholder, onChange }) {
     if (!editMode) return <span>{value || "-"}</span>;
     return (
@@ -96,7 +89,7 @@ function EditableText({ value, editMode, placeholder, onChange }) {
 }
 
 
-// Two buttons for correct / not correct. Clicking the active one again resets to null.
+// Two buttons correct or incorrect.
 function CorrectToggle({ value, onChange }) {
     return (
         <span className="correct-toggle">
@@ -115,7 +108,7 @@ function CorrectToggle({ value, onChange }) {
 }
 
 
-// This is a reference jsx object inside the references window
+// Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
     const meta = item[getActiveKey(item)];
 
