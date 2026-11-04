@@ -103,6 +103,7 @@ def save_references(pdf: str, reference_list: str):
             content["references"] = new_content
             fh.seek(0)
             fh.write(json.dumps(content, indent=4))
+            fh.truncate()
         return "reference added"
     except ValueError:
         return ""
