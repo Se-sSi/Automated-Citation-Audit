@@ -1,7 +1,9 @@
 import "./referencesOutput.css"
 import { useState, useEffect } from "react"
 import x_img from "../assets/x.svg"
-
+import plus_img from "../assets/plus.svg"
+import pen_img from "../assets/pen.svg"
+import save_img from "../assets/save-icon.svg"
 
 // API function call for getting results back
 async function checkResults(filenames) {
@@ -19,7 +21,6 @@ async function checkResults(filenames) {
         console.error("Fetch failed:", err);
     }
 }
-
 
 // API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
@@ -52,14 +53,13 @@ const EMPTY_META = {
 
 function hasContent(meta) {
     return !!meta && !!(meta.name || meta.authors || meta.year || meta.source);
-}
 
+}
 
 // Decides which block is shown and edited.
 function getActiveKey(item) {
     return !hasContent(item.metaData) && hasContent(item.genMetaData) ? "genMetaData" : "metaData";
 }
-
 
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
@@ -88,7 +88,6 @@ function EditableText({ value, editMode, placeholder, onChange }) {
     );
 }
 
-
 // Two buttons correct or incorrect.
 function CorrectToggle({ value, onChange }) {
     return (
@@ -106,7 +105,6 @@ function CorrectToggle({ value, onChange }) {
         </span>
     )
 }
-
 
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
@@ -176,7 +174,6 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
     )
 }
 
-
 // This is a custom hook for synchronazation with localstorage
 // https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
 export const UseLocalStorage = (key, initialValue) => {
@@ -193,7 +190,6 @@ export const UseLocalStorage = (key, initialValue) => {
 
     return [value, setValue];
 };
-
 
 // This is the jsx component for the references window
 function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
@@ -291,18 +287,19 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                 </div>
             <div className="references-button-container">
                 <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue)}>
-                    <img src="/src/assets/save-icon.svg"></img>
+                    <img src={save_img}></img>
                 </div>
                 <div
                     className={`references-button${editMode ? " references-button-active" : ""}`}
                     title={editMode ? "Leave edit mode" : "Edit"}
                     onClick={() => setEditMode((prev) => !prev)}
                 >
-                    <img src="/src/assets/pen.svg"></img>
+                    <img src={pen_img}></img>
                 </div>
                 <div className="references-button" title="Add reference" onClick={add_empty_reference}>
-                    <img src="/src/assets/plus.svg"></img>
+                    <img src={plus_img}></img>
                 </div>
+                
             </div>
 
             </div>
@@ -311,3 +308,4 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 }
 
 export default ReferencesOutput;
+
