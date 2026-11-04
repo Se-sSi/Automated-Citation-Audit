@@ -26,7 +26,7 @@ function sidePanel() {
     const [title, setTitle] = useState("Unprocessed PDFs")
     const [showComplete, setShowComplete] = useState(false)
 
-    // useEffect that checks for status update every 10s. // NOTE: Created by AI
+    // useEffect that checks for status update every 10s. // NOTE: Created by AI  
     useEffect(() => {
         let cancelled = false;
         let timeoutId;
