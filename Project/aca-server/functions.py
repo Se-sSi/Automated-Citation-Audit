@@ -11,6 +11,8 @@ from config import RESULT_END
 
 # Functions for API calls
 def get_results(filenames: list[str]) -> list[dict]:
+    # Initial variables
+    END = "_result.json"
     # Error checks
     if type(filenames) != list:
         raise ValueError("input does not have the correct format")
@@ -21,7 +23,7 @@ def get_results(filenames: list[str]) -> list[dict]:
     files = os.listdir(RESULT_DIR)
     exist_files = []
     result = []
-
+    
     # Checks for existing files in result folder
     for file in files:
         if file[:-len(RESULT_END)] + ".pdf" in filenames:
@@ -31,8 +33,9 @@ def get_results(filenames: list[str]) -> list[dict]:
     for file in exist_files:
         with open(f"{RESULT_DIR}/{file}", "r", encoding="utf-8") as fh:
             result.append(json.load(fh))
-
     return result
+
+
 
 def get_status() -> list[dict]:
     # Status messages
@@ -132,3 +135,21 @@ def create_result_json(filename) -> None:
     
     with open(f"{RESULT_DIR}/{Path(filename).stem}_result.json", "w") as fh:
         fh.write(json.dumps(start_dic, indent=4))
+
+def save_references(pdf: str, reference_list: str):
+    END = "_result.json"
+    PDF_END = ".pdf"
+    files = os.listdir(RESULT_DIR)
+    result_name = f"{pdf[:-len(PDF_END)]}{END}"
+    try:
+        files.index(result_name)
+        with open(f"{RESULT_DIR}/{result_name}", "r+", encoding="utf-8") as fh:
+            content = json.load(fh)
+            new_content = json.loads(reference_list)
+            content["references"] = new_content
+            fh.seek(0)
+            fh.write(json.dumps(content, indent=4))
+            fh.truncate()
+        return "reference added"
+    except ValueError:
+        return ""

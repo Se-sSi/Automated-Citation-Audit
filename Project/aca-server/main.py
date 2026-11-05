@@ -1,8 +1,9 @@
-from fastapi import FastAPI, UploadFile
+from fastapi import FastAPI, UploadFile, status, Response, Form
 from pydantic import BaseModel
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi import FastAPI, UploadFile, File, Query
-from functions import save_files, get_results, get_status
+from fastapi.responses import JSONResponse
+from functions import save_files, get_results, get_status, save_references
 from uvicorn import run
 import os
 
@@ -41,6 +42,13 @@ def check_status():
 @app.get(SIG)
 def root():
     return {"message": "Server is running"}
+
+@app.post(SIG + "/save-reference-list", status_code=status.HTTP_200_OK)
+def save_reference_list(pdf: str = Form(...), reference_list: str = Form(...)):
+    result = save_references(pdf, reference_list)
+    if result != "":
+        return Response(status_code=status.HTTP_200_OK)
+    return Response(status_code=status.HTTP_304_NOT_MODIFIED)
 
 # EXAMPLE FOR TESTING
 class ComputeRequest(BaseModel):

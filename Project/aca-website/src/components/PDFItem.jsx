@@ -5,10 +5,18 @@ import ReferencesOutput from "./referencesOutput"
 function PDFItem({name= "No name", status = "", statusColor="black"}) {
     const [showingReferences, setShowingReferences] = useState(false)
 
+    function clear(){
+        setShowingReferences(false); 
+        localStorage.setItem("pdf-name", null); 
+        localStorage.removeItem("content");
+        localStorage.removeItem("status");
+        localStorage.setItem("saved", true);
+    }
+
     return(
         <>
-            {showingReferences && <ReferencesOutput filename={name} exit_func={() => setShowingReferences(false)}/>}
-            <button className="panel-pdf-container" onClick={() => setShowingReferences(true)}>
+            {showingReferences && <ReferencesOutput filename={name} exit_func={clear}/>}
+            <button className="panel-pdf-container" onClick={() => {setShowingReferences(true); localStorage.setItem("pdf-name", name)}}>
                 <div className="panel-pdf-name-container">
                     <p>{name}</p>
                 </div>
