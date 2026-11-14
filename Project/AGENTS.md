@@ -92,6 +92,12 @@ committed no matter which directory it is run from.
   reference is silently lost.
 - **Every JSON write is atomic and live** (`write_json_atomic`: temp file +
   `os.replace`) — after each chunk in function one, after each lookup in `main.py`.
+- **No reference is merged away, and the id is the printed number.** Every entry the
+  model returns is kept; `merge_citations` only concatenates chunk results, except for
+  one entry a page boundary cut in half (same printed number, one text a prefix of the
+  other). `id` is `r` plus the number the entry prints; an unnumbered list gets `r1`,
+  `r2`, ... in page order across chunks; a repeated printed number gets a letter
+  suffix (`r12b`) instead of dropping an entry.
 - **Matching stays conservative**: `score_match` threshold 0.75 with vetoes and an
   ambiguity guard; anything from the forgiving second pass is labelled
   `GUESS (not verified)` in the note, never "Verified". Unresolved is a normal,
@@ -103,10 +109,11 @@ committed no matter which directory it is run from.
 - **Field rules live in the prompt, not in code**: authors are the names exactly as
   printed (given names and initials, no surname-only lists, no invented names, no
   `et al.`); `venue` is the name only (no volume/issue/pages/year); `rawText` starts
-  at the bracketed number (`[1] ...`, never `- [1]` or `> [1]`) and keeps the text
-  view's emphasis markers, while title/authors/venue carry no Markdown emphasis. The
-  same rules are repeated in `RawCitation`'s field descriptions because those go out
-  with the response schema.
+  at the printed bracketed number when the entry has one (`[1] ...`, never `- [1]` or
+  `> [1]`), otherwise at the entry's first printed character with no invented number,
+  and keeps the text view's emphasis markers, while title/authors/venue carry no
+  Markdown emphasis. The same rules are repeated in `RawCitation`'s field
+  descriptions because those go out with the response schema.
 
 ## Working on the code
 
@@ -223,7 +230,8 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   deterministic normalization of model output. The `[prompt]` text and `RawCitation`
   descriptions now require full printed author names (no surname-only lists, no
   invented names, no `and`/`&`/`et al.`), a venue name only, and `rawText` starting
-  at `[n]` with no `-`/`>` marker. Live local runs (`qwen3:4b`, same day) over pages
+  at the printed `[n]`, or at the entry's first printed character when the list is
+  unnumbered, with no `-`/`>` marker. Live local runs (`qwen3:4b`, same day) over pages
   9–11 returned all 58 entries (4 + 47 + 7), every `rawText` starting at `[n]`, no
   invented author tokens, no Markdown emphasis in title/authors/venue, and venue
   names without volume/pages — except one Portuguese entry whose venue still folds
@@ -231,6 +239,13 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   entries printed "and et al." despite the explicit rule; a stronger model is
   expected to follow it. This is a model limitation, not a reason to add code
   cleanup.
+- **Reference numbering is code-owned** (2026-11-14): the merge no longer folds by
+  title, year or DOI, so two printed entries that look alike both survive; ids are
+  `r` + the printed number, sequential for unnumbered lists, with a letter suffix on
+  a repeated number. Chunk boundaries move past a page that ends mid-reference, so
+  the model always sees the whole entry and no numbering context is passed between
+  requests. The id rules are structural, not the field normalization the rule above
+  rules out.
 - **Example material lives inside `Project/`** (user decision 2026-10-25): the PDFs
   and both output files sit directly in `Example material/`, which the root
   `.gitignore` ignores as a whole, so nothing inside it is tracked and the folder never

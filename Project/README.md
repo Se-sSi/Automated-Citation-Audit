@@ -329,7 +329,8 @@ Function one copies what the PDF printed, field for field. The field rules are t
 `[prompt]` text in `config.toml` (both `system` and `task`) and the `RawCitation`
 descriptions in `citation_audit/models.py`; in short: author names keep the given
 names and initials they are printed with, the venue is the name alone, and `rawText`
-starts at the bracketed reference number with no Markdown bullet.
+starts at the printed bracketed number when the entry has one, otherwise at its
+first printed character, with no Markdown bullet.
 
 Markdown emphasis is handled field by field: `title`, `authors` and `venue` have it
 stripped, while `rawText` keeps the entry exactly as the text view shows it. That is
@@ -339,7 +340,7 @@ fields above it:
 ```json
 [
   {
-    "id": "r3",
+    "id": "r1",
     "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
     "authors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
     "correctAuthors": null,
@@ -359,7 +360,7 @@ replaces `rawText` with a note saying what was checked and what changed:
 
 ```json
 {
-  "id": "r3",
+  "id": "r1",
   "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
   "authors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
   "correctAuthors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
@@ -373,9 +374,16 @@ replaces `rawText` with a note saying what was checked and what changed:
 ```
 
 The ten fields never change between the two functions: `id, name, authors,
-correctAuthors, year, correctYear, venue, source, foundSource, rawText`. Three of
+correctAuthors, year, correctYear, venue, source, foundSource, rawText`. Five of
 them are worth spelling out:
 
+- `id` is `r` plus the number the PDF prints (`r12`). A list with no printed numbers
+  is numbered in page order (`r1`, `r2`, ...), continuing across requests, so the
+  numbering stays consistent from page to page. If the same number is printed twice,
+  the second entry keeps its id with a letter suffix (`r12b`) instead of replacing
+  the first. References are never merged or dropped; the only exception is one entry
+  a page boundary cut in half, which is put back together as the single reference it
+  is.
 - `year` is always a string, never a number, so a stray value cannot break the file.
 - `foundSource` is `true` whenever `source` holds anything, and `false` when it is
   empty. An unresolved citation that printed a DOI keeps that DOI as `source`, so
