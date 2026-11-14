@@ -379,11 +379,12 @@ them are worth spelling out:
 
 - `id` is `r` plus the number the PDF prints (`r12`). A list with no printed numbers
   is numbered in page order (`r1`, `r2`, ...), continuing across requests, so the
-  numbering stays consistent from page to page. If the same number is printed twice,
-  the second entry keeps its id with a letter suffix (`r12b`) instead of replacing
-  the first. References are never merged or dropped; the only exception is one entry
-  a page boundary cut in half, which is put back together as the single reference it
-  is.
+  numbering stays consistent from page to page. Only numbers actually printed in the
+  document count: a number the model adds to an unnumbered list is ignored, and the
+  ids still run `r1`, `r2`, ... If the same number is printed twice, the second entry
+  keeps its id with a letter suffix (`r12b`) instead of replacing the first.
+  References are never merged or dropped; the only exception is one entry a page
+  boundary cut in half, which is put back together as the single reference it is.
 - `year` is always a string, never a number, so a stray value cannot break the file.
 - `foundSource` is `true` whenever `source` holds anything, and `false` when it is
   empty. An unresolved citation that printed a DOI keeps that DOI as `source`, so

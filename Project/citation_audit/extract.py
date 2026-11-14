@@ -53,6 +53,7 @@ class Extraction:
     total_pages: int
     pages: list[Page]
     chunk_count: int
+    numbers: set[int]
 
 
 def _strip_control_chars(value: str) -> str:
@@ -90,6 +91,26 @@ def _printed_number(raw_reference_text: str) -> int | None:
     if match is None:
         return None
     return int(match.group(1) or match.group(2) or match.group(3))
+
+
+def printed_numbers(pages: list[Page]) -> set[int]:
+    """The numbers the bibliography actually prints, read from the extracted text.
+
+    The model cannot be trusted to tell a printed number from one it invented: a small
+    model asked about an unnumbered list often writes "[1]", "[2]", ... and restarts at
+    1 in every chunk. Reading the numbers from the text first lets the ids follow the
+    PDF instead. An empty set means the list prints no numbers at all.
+    """
+    numbers: set[int] = set()
+    for page in pages:
+        for line in page.text.splitlines():
+            stripped = line.strip().lstrip("-*+>").strip()
+            if not stripped:
+                continue
+            match = _PRINTED_NUMBER.match(stripped)
+            if match is not None:
+                numbers.add(int(match.group(1) or match.group(2) or match.group(3)))
+    return numbers
 
 
 def _join_split_entry(left: RawCitation, right: RawCitation) -> RawCitation | None:
@@ -193,8 +214,12 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
 
 
 def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instruction: str,
-               log, trace, on_update=None) -> tuple[list[RawCitation], int]:
+               log, trace, numbers: set[int],
+               on_update=None) -> tuple[list[RawCitation], int]:
     """Send pages to the model in budget-sized groups and merge what comes back.
+
+    `numbers` are the entry numbers the PDF actually prints, passed on to `on_update` so
+    a partial write numbers its entries the same way the final write will.
 
     `on_update`, when given, is called after each group with the citations merged so
     far, so a caller can write a partial file while the run is still going.
@@ -217,7 +242,7 @@ def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instructio
         batches.append(found)
         log(f"      found {len(found)} reference(s)")
         if on_update is not None:
-            on_update(merge_citations(batches))
+            on_update(merge_citations(batches), numbers)
 
     citations = merge_citations(batches)
     dropped = sum(_repair_citation(citation) for citation in citations)
@@ -255,15 +280,17 @@ def extract_raw_citations(
         )
 
     working = reference_section(pages) if reference_only else pages
+    numbers = printed_numbers(working)
     citations, chunk_count = _run_model(
-        working, cfg, router, instruction, log, trace, on_update=on_update
+        working, cfg, router, instruction, log, trace, numbers, on_update=on_update
     )
 
     if reference_only and not citations and len(working) != len(pages):
         log("      no reference section found entries; retrying on the whole document.")
         working = pages
+        numbers = printed_numbers(working)
         citations, chunk_count = _run_model(
-            working, cfg, router, instruction, log, trace, on_update=on_update
+            working, cfg, router, instruction, log, trace, numbers, on_update=on_update
         )
 
     return Extraction(
@@ -271,10 +298,11 @@ def extract_raw_citations(
         total_pages=total_pages,
         pages=working,
         chunk_count=chunk_count,
+        numbers=numbers,
     )
 
 
-def _assign_ids(citations: list[RawCitation]) -> list[str]:
+def _assign_ids(citations: list[RawCitation], numbers: set[int] | None = None) -> list[str]:
     """Number the entries from what the PDF prints, adding numbers only where it has none.
 
     A printed number is the entry's identity, so it becomes the id unchanged. When the
@@ -282,8 +310,15 @@ def _assign_ids(citations: list[RawCitation]) -> list[str]:
     chunks because the assignment runs over the whole merged list rather than per
     request. A number printed twice is kept for both entries and disambiguated with a
     letter, so no reference is lost to a collision.
+
+    `numbers` is the set of entry numbers the PDF actually prints. A number outside it
+    was invented by the model (an unnumbered list is a common case), so it does not
+    become an id: the entry is numbered in page order with the rest. Pass None to trust
+    every number the text starts with.
     """
     printed = [_printed_number(citation.raw_reference_text) for citation in citations]
+    if numbers is not None:
+        printed = [number if number in numbers else None for number in printed]
     reserved = {number for number in printed if number is not None}
     ids: list[str] = []
     next_free = 1
@@ -307,19 +342,22 @@ def _assign_ids(citations: list[RawCitation]) -> list[str]:
     return ids
 
 
-def citations_to_items(citations: list[RawCitation]) -> list[CitationItem]:
+def citations_to_items(
+    citations: list[RawCitation], *, numbers: set[int] | None = None
+) -> list[CitationItem]:
     """Turn raw citations into the interchange format, numbered as the PDF numbers them.
 
     `id` is `r` plus the number the entry prints (`r12`); an unnumbered list is
     numbered in page order (`r1`, `r2`, ...), continuing across chunk boundaries. A
     printed number that appears twice gets a letter suffix on the second entry instead
-    of being dropped. This is a straight copy otherwise: the title, authors, year and
-    venue are what the document says, and the correction fields stay null. The printed
-    DOI or URL becomes `source` verbatim; neither is turned into a link, because that
-    is function two's job.
+    of being dropped. `numbers` is the set the PDF actually prints, so a number the
+    model invented does not become an id; leave it None to trust every parsed number.
+    This is a straight copy otherwise: the title, authors, year and venue are what the
+    document says, and the correction fields stay null. The printed DOI or URL becomes
+    `source` verbatim; neither is turned into a link, because that is function two's job.
     """
     items: list[CitationItem] = []
-    for citation, citation_id in zip(citations, _assign_ids(citations), strict=True):
+    for citation, citation_id in zip(citations, _assign_ids(citations, numbers), strict=True):
         source = citation.url.strip() or citation.doi.strip()
         items.append(
             CitationItem(
@@ -430,7 +468,7 @@ def extract_citations_to_json(
         else default_json_path(pdf_path)
     )
 
-    def on_update(citations: list[RawCitation]) -> None:
+    def on_update(citations: list[RawCitation], numbers: set[int]) -> None:
         """Rewrite the output file after every chunk, so progress is visible live.
 
         Each write holds the whole merged list so far, not just the newest chunk, so
@@ -441,7 +479,7 @@ def extract_citations_to_json(
             return
         for citation in citations:
             _repair_citation(citation)
-        items = citations_to_items(citations)
+        items = citations_to_items(citations, numbers=numbers)
         try:
             write_json_atomic(target, [item.to_dict() for item in items])
         except OutputError as exc:
@@ -470,7 +508,7 @@ def extract_citations_to_json(
     if router.switched:
         log(f"Note: the model changed during this run ({len(router.switches)} switch(es)).")
 
-    items = citations_to_items(result.citations)
+    items = citations_to_items(result.citations, numbers=result.numbers)
     if not items:
         log("No references were found in the extracted text.")
 

@@ -97,7 +97,9 @@ committed no matter which directory it is run from.
   one entry a page boundary cut in half (same printed number, one text a prefix of the
   other). `id` is `r` plus the number the entry prints; an unnumbered list gets `r1`,
   `r2`, ... in page order across chunks; a repeated printed number gets a letter
-  suffix (`r12b`) instead of dropping an entry.
+  suffix (`r12b`) instead of dropping an entry. The numbers are read from the PDF text
+  before the model runs (`printed_numbers`), so the ids follow what the document
+  prints; a number the model invents for an unnumbered list is ignored.
 - **Matching stays conservative**: `score_match` threshold 0.75 with vetoes and an
   ambiguity guard; anything from the forgiving second pass is labelled
   `GUESS (not verified)` in the note, never "Verified". Unresolved is a normal,
@@ -245,7 +247,13 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   a repeated number. Chunk boundaries move past a page that ends mid-reference, so
   the model always sees the whole entry and no numbering context is passed between
   requests. The id rules are structural, not the field normalization the rule above
-  rules out.
+  rules out. The set of printed numbers comes from the extracted page text, not from
+  the model, because `qwen3:4b` adds `[1]`, `[2]`, ... to an unnumbered list and
+  restarts at 1 in each chunk; those invented numbers are ignored and the list still
+  gets `r1`, `r2`, ... in page order. The prompt tells the model that a `[[page N]]`
+  marker is a page break, not the end of an entry, so an entry continuing on the next
+  page is copied joined; `gpt-oss-120b` does this, while `qwen3:4b` still returns only
+  the part before the marker (a model limitation, not a code path).
 - **Example material lives inside `Project/`** (user decision 2026-10-25): the PDFs
   and both output files sit directly in `Example material/`, which the root
   `.gitignore` ignores as a whole, so nothing inside it is tracked and the folder never
