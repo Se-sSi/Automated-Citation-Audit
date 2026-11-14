@@ -175,9 +175,11 @@ def _repair_tokens(
     "bene!ts", both code 33, come out right: the italic face reads 33 as "ff" and the
     roman face as "fi", and only one of the two spellings is a word.
 
-    Only a code with a letter on each side is considered, which is what separates a
-    ligature from punctuation that happens to share the character: "#" opening a
-    heading and "|" holding a table together both have no letter beside them.
+    Only a code followed by a letter is considered. That covers a code between two
+    letters and a word-initial ligature such as "!ndings", while a "#" opening a
+    heading is left alone because a space follows it. A reading only replaces the code
+    when it spells a word the document really contains, so a quote or punctuation mark
+    that happens to share the code stays as it is.
     """
     if not candidates:
         return text
@@ -189,9 +191,7 @@ def _repair_tokens(
         char = text[index]
         if (
             ord(char) not in candidates
-            or index == 0
             or index == length - 1
-            or not text[index - 1].isalpha()
             or not text[index + 1].isalpha()
         ):
             out.append(char)
@@ -207,6 +207,14 @@ def _repair_tokens(
         run = text[start : end + 1]
 
         damaged = [position for position, c in enumerate(run) if ord(c) in candidates]
+        # The word's leading letters were already copied out one character at a time on
+        # the way here. Drop exactly those characters from the end of the output —
+        # counting them, not slicing by position, because an earlier repair has made the
+        # output longer than the input and an absolute index would cut into it. Without
+        # this, "on re#exive" became "onreflexive" and "associated bene!ts" lost its "d".
+        drop = index - start
+        if drop:
+            out = ["".join(out)[:-drop]]
         if len(damaged) == 1:
             position = damaged[0]
             head, tail = run[:position], run[position + 1 :]
@@ -219,10 +227,6 @@ def _repair_tokens(
                 # More than one reading is a real word, so keep the shortest, which is
                 # the ligature reading, rather than inventing a third possibility.
                 run = min(known, key=len)
-        # `out` holds exactly text[:index], so the word's leading letters were already
-        # copied out one character at a time on the way here. Trim them off by
-        # position, or the word is emitted twice: "bene!ts" becomes "benebenefits".
-        out = ["".join(out)[:start]]
         # A word with two damaged codes is left as extracted. Guessing twice over is
         # worse than leaving one word wrong, and no such word occurs in practice.
         out.append(run)
