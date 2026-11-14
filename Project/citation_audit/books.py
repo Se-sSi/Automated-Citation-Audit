@@ -37,11 +37,20 @@ BOOK_YEAR_SLACK = 3
 _MAX_CANDIDATES = 5
 
 
+# The publication year inside an OpenLibrary date: "2013", "November 16, 2004".
+_YEAR_IN_DATE = re.compile(r"\b(1[5-9]\d\d|20\d\d|21\d\d)\b")
+
+
 def _first(value: Any) -> str:
     if isinstance(value, list) and value:
         head = value[0]
         return head if isinstance(head, str) else ""
     return value if isinstance(value, str) else ""
+
+
+def _year_from_date(value: Any) -> int | None:
+    match = _YEAR_IN_DATE.search(str(value or ""))
+    return int(match.group(1)) if match else None
 
 
 def _record_of(doc: dict[str, Any]) -> dict[str, Any]:
@@ -115,18 +124,42 @@ def score_book(citation: RawCitation, doc: dict[str, Any]) -> tuple[float, list[
     return round(score, 4), matched
 
 
+# Leading words some databases print before the real title ("EBOOK: ..."). They are
+# labels, not a main title, so the text after the colon is the title to search for.
+# Only observed labels are listed; "Book" and "Online" can be real first words.
+_TITLE_LABELS = frozenset({"ebook", "e-book"})
+
+# A trailing edition note is not part of the title OpenLibrary stores: the record is
+# "Introducing qualitative research in psychology", not "... (3rd ed.)". Searching
+# with the note returns nothing, so it is dropped for the search only.
+_EDITION_SUFFIX = re.compile(
+    r"\s*\((?:[^()]*\b(?:ed|edn|edition|vol|volume)\b[^()]*)\)\s*[.,;]?\s*$",
+    re.IGNORECASE,
+)
+
+
 def main_title(title: str) -> str:
     """Drop a trailing subtitle, leaving only the main title.
 
     OpenLibrary matches the title field as a phrase, so a record whose own title has
     no subtitle is not found when the reference list supplies one. The full title
     with its subtitle can return nothing at all, while the main title alone is a
-    reliable search.
+    reliable search. A database label before the colon is dropped the other way round:
+    "EBOOK: introducing ..." searches for "introducing ...", not for "EBOOK". A
+    trailing edition note such as "(3rd ed.)" is dropped because catalogue records do
+    not store it in the title.
     """
+    title = _EDITION_SUFFIX.sub("", title).strip()
     for separator in (":", " - ", "\u2013 "):
-        head, found, _tail = title.partition(separator)
-        if found and head.strip():
-            return head.strip()
+        head, found, tail = title.partition(separator)
+        if not found:
+            continue
+        head = head.strip()
+        tail = tail.strip()
+        if head and tail and head.lower() in _TITLE_LABELS:
+            return tail
+        if head:
+            return head
     return title.strip()
 
 
@@ -142,11 +175,12 @@ class OpenLibraryResolver:
         self._timeout = timeout
         self._session = session or requests.Session()
         self._cache: dict[str, Resolution] = {}
+        self._edition_years: dict[str, int | None] = {}
 
-    def _get(self, params: dict[str, str]) -> Any:
+    def _request(self, url: str, params: dict[str, str] | None = None) -> Any:
         try:
             response = self._session.get(
-                OPENLIBRARY_SEARCH_URL,
+                url,
                 params=params,
                 timeout=self._timeout,
                 headers={"User-Agent": USER_AGENT},
@@ -161,6 +195,24 @@ class OpenLibraryResolver:
             return response.json()
         except ValueError:
             return None
+
+    def _get(self, params: dict[str, str]) -> Any:
+        return self._request(OPENLIBRARY_SEARCH_URL, params)
+
+    def _edition_year(self, isbn: str) -> int | None:
+        """The year this ISBN's edition was published, when OpenLibrary knows it.
+
+        The work record's first_publish_year is the earliest edition, not the edition
+        the ISBN identifies: the 2nd edition of a book published in 2004 would be
+        "corrected" to its 1999 first edition. A reader checking the linked edition
+        would find the audit's year wrong.
+        """
+        if isbn in self._edition_years:
+            return self._edition_years[isbn]
+        payload = self._request(f"https://openlibrary.org/isbn/{isbn}.json")
+        year = _year_from_date(payload.get("publish_date")) if isinstance(payload, dict) else None
+        self._edition_years[isbn] = year
+        return year
 
     def _search(self, title: str, author: str) -> list[dict[str, Any]]:
         params = {
@@ -227,13 +279,17 @@ class OpenLibraryResolver:
             # result: it resolves to the specific edition and offers lending, which
             # a search result page does not.
             landing = f"https://openlibrary.org/isbn/{isbn}"
+            record = _record_of(doc)
+            edition_year = self._edition_year(isbn)
+            if edition_year is not None:
+                record["record_year"] = edition_year
             return Resolution(
                 isbn=isbn,
                 landing_url=landing,
                 confidence=round(score, 4),
                 matched_fields=fields,
                 resolved_via="openlibrary",
-                **_record_of(doc),
+                **record,
             )
 
         if printed_isbn:
