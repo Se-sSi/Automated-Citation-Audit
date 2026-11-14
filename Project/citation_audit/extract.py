@@ -39,10 +39,10 @@ from .pdf_text import (
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
 _TEXT_FIELDS = ("title", "venue", "doi", "url", "raw_reference_text")
 
-# A reference number at the start of the entry: "[12]", "(12)" or "12.". The dotted
-# form is limited to three digits so a year such as "2020." cannot be mistaken for an
-# entry number; a bracketed number has no such limit.
-_PRINTED_NUMBER = re.compile(r"^\s*(?:\[(\d+)\]|\((\d+)\)|(\d{1,3})[.)](?=\s|$))")
+# A reference number at the start of the entry: "[12]", "(12)" or "12.". Every form is
+# limited to three digits so a year such as "2020." or a body line starting "(2024)"
+# cannot be mistaken for an entry number and join the set of printed numbers.
+_PRINTED_NUMBER = re.compile(r"^\s*(?:\[(\d{1,3})\]|\((\d{1,3})\)|(\d{1,3})[.)](?=\s|$))")
 
 
 @dataclass
@@ -182,6 +182,34 @@ def default_json_path(pdf_path: str | Path) -> Path:
     return path.with_name(f"{path.stem}_citations.json")
 
 
+def _split_page_at_reference(page: Page) -> tuple[Page, Page] | None:
+    """Split one page at the reference nearest its middle, or return None.
+
+    Page groups are normally split at page boundaries, but a dense bibliography page
+    can be too long for one answer on its own. Cutting at a line that starts a
+    reference keeps both halves self-contained, so the merge does not have to repair
+    an entry the cut went through. A page with no such line is left whole.
+    """
+    lines = page.text.splitlines(keepends=True)
+    if len(lines) < 2:
+        return None
+    middle = len(page.text) / 2
+    candidates = [
+        index
+        for index, line in enumerate(lines)
+        if 0 < index < len(lines) - 1
+        and _PRINTED_NUMBER.match(line.strip().lstrip("-*+>").strip())
+    ]
+    if not candidates:
+        return None
+    index = min(candidates, key=lambda position: abs(sum(map(len, lines[:position])) - middle))
+    left = "".join(lines[:index]).strip()
+    right = "".join(lines[index:]).strip()
+    if not left or not right:
+        return None
+    return Page(number=page.number, text=left), Page(number=page.number, text=right)
+
+
 def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
                    instruction: str, log, trace) -> list[RawCitation]:
     """Ask the model for one group of pages, halving the group when the answer is cut off.
@@ -196,11 +224,21 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
     try:
         result = router.complete(cfg.system_prompt, user, CitationList)
     except TruncatedResponseError:
-        if len(group) < 2:
+        if len(group) == 1:
+            halves = _split_page_at_reference(group[0])
+            if halves is not None:
+                log(
+                    "      the model's answer was cut off; retrying the two halves of "
+                    f"page {group[0].number} separately."
+                )
+                return _extract_group([halves[0]], cfg, router, instruction, log, trace) + (
+                    _extract_group([halves[1]], cfg, router, instruction, log, trace)
+                )
             log(
-                "      the model's answer was cut off and this is a single page, so "
-                "there is nothing left to split. Raise max_completion_tokens for this "
-                "provider in config.toml to give it room to finish."
+                "      the model's answer was cut off and this page has no reference "
+                "boundary to split on, so its entries were lost. Raise "
+                "max_completion_tokens for this provider in config.toml to give it "
+                "room to finish."
             )
             return []
         half = split_index_at_reference_boundary(group, len(group) // 2)
