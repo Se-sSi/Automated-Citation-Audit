@@ -292,7 +292,9 @@ gives a free key and states that it does not train on what you send it.
   <https://console.groq.com/keys>. Uncomment its block in `config.toml`.
   `max_completion_tokens` is required there: its gpt-oss models reason before they
   answer and would otherwise spend the provider's whole default allowance thinking,
-  returning no JSON at all. Groq's gpt-oss models reject
+  returning no JSON at all. Set `reasoning_effort = "low"` as well: without it the
+  model can spend the 16k allowance thinking and cut off a dense bibliography page,
+  losing every reference on it. Groq's gpt-oss models reject
   `reasoning_effort = "none"` with a 400 — they take only `low`, `medium`, `high`.
 - **OpenRouter** — its `:free` models are served only by providers that may train
   on your text, which this project rules out, so it is not included. Paid models
