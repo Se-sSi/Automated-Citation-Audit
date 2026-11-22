@@ -4,6 +4,7 @@ import x_img from "../assets/x.svg"
 import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
 import save_img from "../assets/save-icon.svg"
+import manual_img from "../assets/Manual.svg"
 
 // API function call for getting results back
 async function checkResults(filenames) {
@@ -104,6 +105,20 @@ function CorrectToggle({ value, onChange }) {
             >✗</button>
         </span>
     )
+}
+
+// legend 
+
+function Legend(){
+    return (
+        <div className="legend-container">
+            <div><span className="color-box"></span> Correct</div>
+            <div><span className="color-box" style={{backgroundColor:"orange"}}></span> Partially Correct</div>
+            <div><span className="color-box" style={{backgroundColor:"red"}}></span>Incorrect</div>
+            <div><span className="color-box" style={{backgroundColor:"gray"}}></span>Incorrect</div>
+            <div><img src={manual_img} className="icon-box"></img>Manual Input</div>
+        </div>
+    );
 }
 
 // Reference jsx object inside the references window
@@ -284,23 +299,24 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                         />
                     ))}
                 </div>
-            <div className="references-button-container">
-                <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue)}>
-                    <img src={save_img}></img>
-                </div>
-                <div
-                    className={`references-button${editMode ? " references-button-active" : ""}`}
-                    title={editMode ? "Leave edit mode" : "Edit"}
-                    onClick={() => setEditMode((prev) => !prev)}
-                >
-                    <img src={pen_img}></img>
-                </div>
-                <div className="references-button" title="Add reference" onClick={add_empty_reference}>
-                    <img src={plus_img}></img>
-                </div>
-                
-            </div>
 
+                <Legend />
+                <div className="references-button-container">
+                    <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue)}>
+                        <img src={save_img}></img>
+                    </div>
+                    <div
+                        className={`references-button${editMode ? " references-button-active" : ""}`}
+                        title={editMode ? "Leave edit mode" : "Edit"}
+                        onClick={() => setEditMode((prev) => !prev)}
+                    >
+                        <img src={pen_img}></img>
+                    </div>
+                    <div className="references-button" title="Add reference" onClick={add_empty_reference}>
+                        <img src={plus_img}></img>
+                    </div>
+                    
+                </div>
             </div>
         </div>
     )
