@@ -5,6 +5,7 @@
 #base_url = "https://api.groq.com/openai/v1"
 #key_env = "GROQ_API_KEY"
 #max_completion_tokens = 16384
+#reasoning_effort = "low"
 #models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 
 [[providers]]
