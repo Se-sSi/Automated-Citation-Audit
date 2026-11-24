@@ -53,8 +53,10 @@ class RawCitation(BaseModel):
     raw_reference_text: str = Field(
         default="",
         description=(
-            "The reference entry copied verbatim from the PDF, starting with its"
-            " bracketed number like '[1] Some title...'. No leading dash, bullet or"
+            "The reference entry copied verbatim from the PDF. When the entry is"
+            " numbered, start with its printed bracketed number like '[1] Some"
+            " title...'; when it is not, start with the entry's first printed"
+            " character and never add a number. No leading dash, bullet or"
             " blockquote marker."
         ),
     )
