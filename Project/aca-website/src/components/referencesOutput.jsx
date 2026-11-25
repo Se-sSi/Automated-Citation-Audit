@@ -4,6 +4,7 @@ import x_img from "../assets/x.svg"
 import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
 import save_img from "../assets/save-icon.svg"
+import GeneratedValues from "./generatedValues.jsx"
 
 // API function call for getting results back
 async function checkResults(filenames) {
@@ -166,14 +167,16 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                         <CorrectToggle
                             value={meta.correctYear}
                             onChange={(v) => onFieldChange(item.id, "correctYear", v)}
-                        />
+                      />
                     )}
                 </p>
+                {hasContent(item.metaData) && (
+                    <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
+                )}
             </div>
         </div>
     )
 }
-
 // This is a custom hook for synchronazation with localstorage
 // https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
 export const UseLocalStorage = (key, initialValue) => {
@@ -210,13 +213,15 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         localStorage.setItem("saved", false);
     }
 
-    // Updates one field in the active metadata block of one reference
+    // Updates one field of one reference.
+    // Changes always go into metaData (manual input), so genMetaData keeps what the tool generated.
     function handleFieldChange(refId, field, value) {
         setLocalStorageValue((prev) =>
             prev.map((item) => {
                 if (item.id !== refId) return item;
-                const key = getActiveKey(item);
-                return { ...item, [key]: { ...item[key], [field]: value } };
+                
+                const base = hasContent(item.metaData) ? item.metaData : item.genMetaData;
+                return { ...item, metaData: { ...base, [field]: value } };
             })
         );
         localStorage.setItem("saved", false);

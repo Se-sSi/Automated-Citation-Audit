@@ -1,0 +1,30 @@
+.reference-generated-container {
+    margin-top: 6px;
+    padding-left: 8px;
+    border-left: 2px solid gray;
+    font-size: 0.8em;
+    opacity: 0.75;
+}
+
+.reference-generated-title {
+    margin: 0 0 2px 0;
+    font-style: italic;
+}
+
+.reference-generated-line {
+    margin: 0;
+    overflow-wrap: anywhere;
+}
+
+.reference-generated-flag {
+    margin-left: 6px;
+    font-weight: bold;
+}
+
+.reference-generated-flag-yes {
+    color: green;
+}
+
+.reference-generated-flag-no {
+    color: red;
+}
