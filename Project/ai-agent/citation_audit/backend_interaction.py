@@ -30,6 +30,8 @@ def update_reference_list(filename, result_dir, output_dir):
                         "year" : str(item.get("year","")),
                         "correctYear" : None,
                         "source" : (""),
+                        "venue": item.get("venue",""),
+                        "rawText": item.get("rawText",""),
                         }
                     break
 
@@ -43,6 +45,8 @@ def update_reference_list(filename, result_dir, output_dir):
                     "year" : (""),
                     "correctYear" : None,
                     "source" : (""),
+                    "venue": (""),
+                    "rawText": (""),
                 },
                 "genMetaData": {
                     "name" : item.get("name",""),
@@ -51,6 +55,8 @@ def update_reference_list(filename, result_dir, output_dir):
                     "year" : str(item.get("year","")),
                     "correctYear" : None,
                     "source" : (""),
+                    "venue": item.get("venue",""),
+                    "rawText": item.get("rawText",""),
                 }
             }
             formatted.append(ref)
@@ -93,25 +99,26 @@ def update_reference_resolved(filename, result_dir, output_dir):
         if orginal_authors == correct_authors and orginal_authors is not None:
             author_authenttication = True
 
-        if orginal_year == correct_year:    
+        if orginal_year == correct_year and orginal_authors != None and correct_authors!= None:    
             year_validation = True
             
         # Add the copunt for correctli validated references 
         if author_authenttication and year_validation:
             validated += 1
 
+        updated_fields = {
+            "name" : item.get("name",""),
+            "authors" : item.get("authors",""),
+            "correctAuthors" : item.get("correctAuthors", ""),
+            "year" : str(item.get("year","")),
+            "correctYear" : str(item.get("correctYear","")),
+            "source" : item.get("source", None),
+        }
         # If the reference already exist only change the genMetaData 
         if item.get("id") in existing_ids:
             for ref in formatted:
                 if ref["id"] == item.get("id"):
-                    ref["genMetaData"] = {
-                        "name" : item.get("name",""),
-                        "authors" : item.get("authors",""),
-                        "correctAuthors" : author_authenttication,
-                        "year" : str(item.get("year","")),
-                        "correctYear" : year_validation,
-                        "source" : item.get("source", None),
-                    }
+                    ref["genMetaData"].update(updated_fields)
                     break
 
         # Add new reference to the list if it does not exist
@@ -125,15 +132,10 @@ def update_reference_resolved(filename, result_dir, output_dir):
                     "year" : (""),
                     "correctYear" : None,
                     "source" : (""),
+                    "venue": (""),
+                    "rawText": (""),
                 },
-                "genMetaData": {
-                    "name" : item.get("name",""),
-                    "authors" : item.get("authors",""),
-                    "correctAuthors" : author_authenttication,
-                    "year" : str(item.get("year","")),
-                    "correctYear" : year_validation,
-                    "source" : item.get("source", None),
-                }
+                "genMetaData": updated_fields
             }
             formatted.append(ref)
         
