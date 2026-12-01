@@ -27,11 +27,12 @@ async function checkResults(filenames) {
 
 // API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
-async function saveReferenceList(filename, references) {
+async function saveReferenceList(filename, references, amountRefValidated) {
     const baseUrl = "http://localhost:8000/api/save-reference-list"
     const formData = new FormData();
     formData.append("pdf", filename);
     formData.append("reference_list", JSON.stringify(references));
+    formData.append("amountRefValidated", amountRefValidated);
     try {
         const res = await fetch(baseUrl, {
             method: "POST",
@@ -104,22 +105,11 @@ function getActiveKey2(item){
     const keys = Object.keys(activeItem);
     let filteredMeta = {};
     let active = JSON.parse(localStorage.getItem("activeIds"));
-    let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let hasActive = active.hasOwnProperty(item.id);
 
     function metaDataAddModified(key){
         filteredMeta[key] = item.metaData[key];
         localStorageTrack("manual-input", item.id, key)
-    }
-
-    function metaDataRemoveModified(key){
-        filteredMeta[key] = item.genMetaData[key];
-        if(manualInput.hasOwnProperty(key)){
-            delete manualInput[item.id][key];
-            if(Object.keys(myEmptyObj).length === 0 && myEmptyObj.constructor === Object)
-                delete manualInput[item.id];
-        }
-        localStorage.setItem("manual-input", JSON.stringify(manualInput));
     }
 
     keys.forEach(key => {
@@ -131,14 +121,14 @@ function getActiveKey2(item){
                 metaDataAddModified(key);
             }
             else{
-                metaDataRemoveModified(key);
+                filteredMeta[key] = item.genMetaData[key];
             }
         }
         else if(item.metaData[key] != null){
             metaDataAddModified(key);
         }
         else{
-            metaDataRemoveModified(key);
+            filteredMeta[key] = item.genMetaData[key];
         }
     });
     filteredMeta.id = item.id;
@@ -202,12 +192,15 @@ function CorrectToggle({ value, onChange }) {
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
     const meta = getActiveKey2(item);
-    const manualInput = JSON.parse(localStorage.getItem("manual-input"));
+    let manualInput = JSON.parse(localStorage.getItem("manual-input"));
+    let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
+    
+
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
-                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
+                    {referenceManualInputExists && manualInput[item.id] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear) }}>
                         {item.id}
                     </strong>
@@ -222,7 +215,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
-                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
+                {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
                     <EditableText
@@ -233,7 +226,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <p className="reference-line">
-                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
+                {referenceManualInputExists && (manualInput[item.id]["correctAuthors"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctAuthors) }}>Author</strong>
                     <span>:</span>
                     <EditableText
@@ -250,7 +243,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     )}
                 </p>
                 <p className="reference-line">
-                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
+                {referenceManualInputExists && (manualInput[item.id]["year"]  || manualInput[item.id]["correctYear"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctYear) }}>Year</strong>
                     <span>:</span>
                     <EditableText
@@ -386,7 +379,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
                 <Legend />
                 <div className="references-button-container">
-                    <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue)}>
+                    <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue, validated)}>
                         <img src={save_img}></img>
                     </div>
                     <div
