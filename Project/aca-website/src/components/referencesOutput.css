@@ -193,8 +193,10 @@ To perhaps be moved to a seperate compnent file
 
 
 .reference-modified{
-    display: inline-block;    
+    display: inline-block; 
+    position: absolute;
+    left: -20px;
 }
-.reference-line { display: flex; align-items: center; gap: 8px; width: 100%; }
+.reference-line { display: flex; position: relative; align-items: center; gap: 8px; width: 100%; }
 .reference-label { min-width: 60px; }
 .references-button-active { outline: 2px solid var(--accent); }
