@@ -200,7 +200,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
-                    {referenceManualInputExists && manualInput[item.id] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear) }}>
                         {item.id}
                     </strong>
