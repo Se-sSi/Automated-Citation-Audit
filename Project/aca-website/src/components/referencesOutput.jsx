@@ -5,6 +5,7 @@ import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
 import save_img from "../assets/save-icon.svg"
 import Legend from "./legend.jsx"
+import manual_img from "../assets/Manual.svg"
 
 
 // API function call for getting results back
@@ -38,7 +39,8 @@ async function saveReferenceList(filename, references) {
         });
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         localStorage.setItem("saved", true);
-        localStorage.setItem("activeIds", false);
+        localStorage.setItem("activeIds", JSON.stringify({}));
+        localStorage.setItem("manual-input", JSON.stringify({}));
     } catch (err) {
         console.error("Fetch failed:", err);
         alert("Could not save the reference list");
@@ -86,12 +88,39 @@ function getActiveKey(item) {
 }
 */
 
-function getActiveKey2(item){
+
+
+function localStorageTrack(storage_id, refId, field){
+    let activeFields = JSON.parse(localStorage.getItem(storage_id));
+    if(!activeFields.hasOwnProperty(refId)){
+        activeFields[refId] = {};
+    }
+    activeFields[refId][field] = true;
+    localStorage.setItem(storage_id, JSON.stringify(activeFields));
+}
+
+function getActiveKey2(item){  
     let activeItem = !!item.genMetaData ? item.genMetaData : item.metaData;
     const keys = Object.keys(activeItem);
     let filteredMeta = {};
     let active = JSON.parse(localStorage.getItem("activeIds"));
+    let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let hasActive = active.hasOwnProperty(item.id);
+
+    function metaDataAddModified(key){
+        filteredMeta[key] = item.metaData[key];
+        localStorageTrack("manual-input", item.id, key)
+    }
+
+    function metaDataRemoveModified(key){
+        filteredMeta[key] = item.genMetaData[key];
+        if(manualInput.hasOwnProperty(key)){
+            delete manualInput[item.id][key];
+            if(Object.keys(myEmptyObj).length === 0 && myEmptyObj.constructor === Object)
+                delete manualInput[item.id];
+        }
+        localStorage.setItem("manual-input", JSON.stringify(manualInput));
+    }
 
     keys.forEach(key => {
         if(hasActive && active[item.id].hasOwnProperty(key)){
@@ -99,22 +128,26 @@ function getActiveKey2(item){
         }
         else if(typeof item.metaData[key] == 'string'){
             if(item.metaData[key] != ""){
-                filteredMeta[key] = item.metaData[key];
+                metaDataAddModified(key);
             }
             else{
-                filteredMeta[key] = item.genMetaData[key];
+                metaDataRemoveModified(key);
             }
         }
         else if(item.metaData[key] != null){
-            filteredMeta[key] = item.metaData[key];
+            metaDataAddModified(key);
         }
         else{
-            filteredMeta[key] = item.genMetaData[key];
+            metaDataRemoveModified(key);
         }
     });
     filteredMeta.id = item.id;
     return filteredMeta;
 }
+
+
+
+
 
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
@@ -134,12 +167,15 @@ function flagColor(value) {
 function EditableText({ value, editMode, placeholder, onChange }) {
     if (!editMode) return <span>{value || "-"}</span>;
     return (
-        <input
-            className="reference-input"
-            value={value ?? ""}
-            placeholder={placeholder}
-            onChange={(e) => onChange(e.target.value)}
-        />
+        <>
+            <input
+                className="reference-input"
+                value={value ?? ""}
+                placeholder={placeholder}
+                onChange={(e) => onChange(e.target.value)}
+            />
+        </>
+
     );
 }
 
@@ -161,13 +197,17 @@ function CorrectToggle({ value, onChange }) {
     )
 }
 
+
+
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
     const meta = getActiveKey2(item);
+    const manualInput = JSON.parse(localStorage.getItem("manual-input"));
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
+                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
                     <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear) }}>
                         {item.id}
                     </strong>
@@ -182,6 +222,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
+                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
                     <EditableText
@@ -192,6 +233,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <p className="reference-line">
+                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
                     <strong className="reference-label" style={{ color: flagColor(meta.correctAuthors) }}>Author</strong>
                     <span>:</span>
                     <EditableText
@@ -208,6 +250,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     )}
                 </p>
                 <p className="reference-line">
+                    <span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>
                     <strong className="reference-label" style={{ color: flagColor(meta.correctYear) }}>Year</strong>
                     <span>:</span>
                     <EditableText
@@ -269,18 +312,11 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         setLocalStorageValue((prev) =>
             prev.map((item) => {
                 if (item.id !== refId) return item;
-                return { ...item, "activeFeild":field, "metaData": { ...item["metaData"], [field]: value }};
+                return { ...item, "metaData": { ...item["metaData"], [field]: value }};
             })
         );
         localStorage.setItem("saved", false);
-        let activeFields = JSON.parse(localStorage.getItem("activeIds"));
-        console.log(activeFields);
-
-        if(!activeFields.hasOwnProperty(refId)){
-            activeFields[refId] = {};
-        }
-        activeFields[refId][field] = true;
-        localStorage.setItem("activeIds", JSON.stringify(activeFields));
+        localStorageTrack("activeIds", refId, field);
     }
 
     // function to fetch content on initial run
@@ -290,6 +326,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         setLocalStorageValue([]);
         localStorage.setItem("saved", true);
         localStorage.setItem("activeIds", JSON.stringify({}));
+        localStorage.setItem("manual-input", JSON.stringify({}));
         checkResults([filename]).then((result) => {
             if (!cancelled && result?.length > 0) {
                 // Serealization to store in local storage so that re-rendering works

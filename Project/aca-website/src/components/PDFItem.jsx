@@ -11,13 +11,19 @@ function PDFItem({name= "No name", status = "", statusColor="black"}) {
         localStorage.removeItem("content");
         localStorage.removeItem("status");
         localStorage.removeItem("activeIds");
+        localStorage.removeItem("manual-input");
         localStorage.setItem("saved", true);
     }
 
     return(
         <>
             {showingReferences && <ReferencesOutput filename={name} exit_func={clear}/>}
-            <button className="panel-pdf-container" onClick={() => {setShowingReferences(true); localStorage.setItem("pdf-name", name)}}>
+            <button className="panel-pdf-container" onClick={() => {
+                setShowingReferences(true); 
+                localStorage.setItem("pdf-name", name);
+                localStorage.setItem("activeIds", JSON.stringify({}));
+                localStorage.setItem("manual-input", JSON.stringify({}));
+                }}>
                 <div className="panel-pdf-name-container">
                     <p>{name}</p>
                 </div>

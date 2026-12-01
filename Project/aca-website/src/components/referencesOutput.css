@@ -191,6 +191,10 @@ To perhaps be moved to a seperate compnent file
 .correct-toggle-active-yes { background: green; color: white; }
 .correct-toggle-active-no { background: red; color: white; }
 
+
+.reference-modified{
+    display: inline-block;    
+}
 .reference-line { display: flex; align-items: center; gap: 8px; width: 100%; }
 .reference-label { min-width: 60px; }
 .references-button-active { outline: 2px solid var(--accent); }
