@@ -10,6 +10,7 @@ function PDFItem({name= "No name", status = "", statusColor="black"}) {
         localStorage.setItem("pdf-name", null); 
         localStorage.removeItem("content");
         localStorage.removeItem("status");
+        localStorage.removeItem("activeIds");
         localStorage.setItem("saved", true);
     }
 

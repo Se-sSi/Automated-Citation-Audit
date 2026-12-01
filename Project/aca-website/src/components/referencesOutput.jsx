@@ -38,6 +38,7 @@ async function saveReferenceList(filename, references) {
         });
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         localStorage.setItem("saved", true);
+        localStorage.setItem("activeIds", false);
     } catch (err) {
         console.error("Fetch failed:", err);
         alert("Could not save the reference list");
@@ -61,6 +62,58 @@ function hasContent(meta) {
 // Decides which block is shown and edited.
 function getActiveKey(item) {
     return !hasContent(item.metaData) && hasContent(item.genMetaData) ? "genMetaData" : "metaData";
+}
+
+/*
+{
+  "id": "r1",
+  "metaData": {
+    "name": "TCP SYN (Stealth) Scan (-sS) my name is jeff",
+    "authors": "G. F. Lyon",
+    "correctAuthors": false,
+    "year": "2023",
+    "correctYear": false,
+    "source": "https://nmap.org/book/synscan.html"
+  },
+  "genMetaData": {
+    "name": "TCP SYN (Stealth) Scan (-sS)",
+    "authors": "G. F. Lyon",
+    "correctAuthors": false,
+    "year": "2023",
+    "correctYear": false,
+    "source": "https://nmap.org/book/synscan.html"
+  }
+}
+*/
+
+function getActiveKey2(item){
+    let activeItem = !!item.genMetaData ? item.genMetaData : item.metaData;
+    const keys = Object.keys(activeItem);
+    let filteredMeta = {};
+    let active = JSON.parse(localStorage.getItem("activeIds"));
+    let hasActive = active.hasOwnProperty(item.id);
+
+    keys.forEach(key => {
+        if(hasActive && active[item.id].hasOwnProperty(key)){
+            filteredMeta[key] = item.metaData[key]
+        }
+        else if(typeof item.metaData[key] == 'string'){
+            if(item.metaData[key] != ""){
+                filteredMeta[key] = item.metaData[key];
+            }
+            else{
+                filteredMeta[key] = item.genMetaData[key];
+            }
+        }
+        else if(item.metaData[key] != null){
+            filteredMeta[key] = item.metaData[key];
+        }
+        else{
+            filteredMeta[key] = item.genMetaData[key];
+        }
+    });
+    filteredMeta.id = item.id;
+    return filteredMeta;
 }
 
 // Helper function that tells the color of the references
@@ -110,8 +163,7 @@ function CorrectToggle({ value, onChange }) {
 
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
-    const meta = item[getActiveKey(item)];
-
+    const meta = getActiveKey2(item);
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
@@ -217,11 +269,18 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         setLocalStorageValue((prev) =>
             prev.map((item) => {
                 if (item.id !== refId) return item;
-                const key = getActiveKey(item);
-                return { ...item, [key]: { ...item[key], [field]: value } };
+                return { ...item, "activeFeild":field, "metaData": { ...item["metaData"], [field]: value }};
             })
         );
         localStorage.setItem("saved", false);
+        let activeFields = JSON.parse(localStorage.getItem("activeIds"));
+        console.log(activeFields);
+
+        if(!activeFields.hasOwnProperty(refId)){
+            activeFields[refId] = {};
+        }
+        activeFields[refId][field] = true;
+        localStorage.setItem("activeIds", JSON.stringify(activeFields));
     }
 
     // function to fetch content on initial run
@@ -230,6 +289,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         // Clear the previous PDF's references so they are not shown for this one
         setLocalStorageValue([]);
         localStorage.setItem("saved", true);
+        localStorage.setItem("activeIds", JSON.stringify({}));
         checkResults([filename]).then((result) => {
             if (!cancelled && result?.length > 0) {
                 // Serealization to store in local storage so that re-rendering works
@@ -241,7 +301,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
     // Counted locally so it updates while editing
     const validated = localStorageValue.filter((item) => {
-        const m = item[getActiveKey(item)];
+        const m = getActiveKey2(item);
         return m.correctAuthors === true && m.correctYear === true;
     }).length;
 
