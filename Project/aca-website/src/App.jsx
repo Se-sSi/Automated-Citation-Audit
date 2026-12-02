@@ -22,8 +22,8 @@ async function sendData() {
 
 // File states for the user
 const STATUS_LABELS = {
-  loading: 'uploading...',
-  uploaded: 'uploaded',
+  loading: 'Uploading...',
+  uploaded: 'Uploaded',
   error: 'Error with uploading',
 };
 

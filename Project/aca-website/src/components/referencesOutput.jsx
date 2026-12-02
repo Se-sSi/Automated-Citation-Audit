@@ -67,30 +67,6 @@ function getActiveKey(item) {
     return !hasContent(item.metaData) && hasContent(item.genMetaData) ? "genMetaData" : "metaData";
 }
 
-/*
-{
-  "id": "r1",
-  "metaData": {
-    "name": "TCP SYN (Stealth) Scan (-sS) my name is jeff",
-    "authors": "G. F. Lyon",
-    "correctAuthors": false,
-    "year": "2023",
-    "correctYear": false,
-    "source": "https://nmap.org/book/synscan.html"
-  },
-  "genMetaData": {
-    "name": "TCP SYN (Stealth) Scan (-sS)",
-    "authors": "G. F. Lyon",
-    "correctAuthors": false,
-    "year": "2023",
-    "correctYear": false,
-    "source": "https://nmap.org/book/synscan.html"
-  }
-}
-*/
-
-
-
 function localStorageTrack(storage_id, refId, field){
     let activeFields = JSON.parse(localStorage.getItem(storage_id));
     if(!activeFields.hasOwnProperty(refId)){
@@ -134,10 +110,6 @@ function getActiveKey2(item){
     filteredMeta.id = item.id;
     return filteredMeta;
 }
-
-
-
-
 
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
@@ -186,8 +158,6 @@ function CorrectToggle({ value, onChange }) {
         </span>
     )
 }
-
-
 
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {

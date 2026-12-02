@@ -7,7 +7,7 @@ function Legend(){
             <div><span className="color-box"></span> Correct</div>
             <div><span className="color-box" style={{backgroundColor:"orange"}}></span> Partially Correct</div>
             <div><span className="color-box" style={{backgroundColor:"red"}}></span>Incorrect</div>
-            <div><span className="color-box" style={{backgroundColor:"gray"}}></span>Incorrect</div>
+            <div><span className="color-box" style={{backgroundColor:"gray"}}></span>Unknown</div>
             <div><img src={manual_img} className="icon-box"></img>Manual Input</div>
         </div>
     );
