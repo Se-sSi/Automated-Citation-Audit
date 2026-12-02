@@ -59,6 +59,7 @@ SLEEP_TIMER = 5
 # which model answered each chunk, and every model switch with its reason.
 DEBUG = True
 
+
 def main() -> None:
     while True:
         filename = get_unprocessed_filename(UNPROCESSED_DIR)
@@ -111,7 +112,7 @@ def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
         target = Path(resolved_json_file)
 
         update_reference_list(filename, RESULT_DIR, OUTPUT_DIR)
-        
+
         for position, citation in enumerate(raw, start=1):
             resolved.append(
                 resolve_single_citation(
@@ -136,6 +137,7 @@ def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
 
     print(f"\nExtracted citations: {raw_path}")
     print(f"Resolved citations:  {target}")
+
 
 if __name__ == "__main__":
     main()

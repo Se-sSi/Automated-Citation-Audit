@@ -5,6 +5,9 @@ import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
 import save_img from "../assets/save-icon.svg"
 import GeneratedValues from "./generatedValues.jsx"
+import Legend from "./legend.jsx"
+import manual_img from "../assets/Manual.svg"
+
 
 // API function call for getting results back
 async function checkResults(filenames) {
@@ -25,11 +28,12 @@ async function checkResults(filenames) {
 
 // API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
-async function saveReferenceList(filename, references) {
+async function saveReferenceList(filename, references, amountRefValidated) {
     const baseUrl = "http://localhost:8000/api/save-reference-list"
     const formData = new FormData();
     formData.append("pdf", filename);
     formData.append("reference_list", JSON.stringify(references));
+    formData.append("amountRefValidated", amountRefValidated);
     try {
         const res = await fetch(baseUrl, {
             method: "POST",
@@ -37,6 +41,8 @@ async function saveReferenceList(filename, references) {
         });
         if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
         localStorage.setItem("saved", true);
+        localStorage.setItem("activeIds", JSON.stringify({}));
+        localStorage.setItem("manual-input", JSON.stringify({}));
     } catch (err) {
         console.error("Fetch failed:", err);
         alert("Could not save the reference list");
@@ -62,6 +68,50 @@ function getActiveKey(item) {
     return !hasContent(item.metaData) && hasContent(item.genMetaData) ? "genMetaData" : "metaData";
 }
 
+function localStorageTrack(storage_id, refId, field){
+    let activeFields = JSON.parse(localStorage.getItem(storage_id));
+    if(!activeFields.hasOwnProperty(refId)){
+        activeFields[refId] = {};
+    }
+    activeFields[refId][field] = true;
+    localStorage.setItem(storage_id, JSON.stringify(activeFields));
+}
+
+function getActiveKey2(item){  
+    let activeItem = !!item.genMetaData ? item.genMetaData : item.metaData;
+    const keys = Object.keys(activeItem);
+    let filteredMeta = {};
+    let active = JSON.parse(localStorage.getItem("activeIds"));
+    let hasActive = active.hasOwnProperty(item.id);
+
+    function metaDataAddModified(key){
+        filteredMeta[key] = item.metaData[key];
+        localStorageTrack("manual-input", item.id, key)
+    }
+
+    keys.forEach(key => {
+        if(hasActive && active[item.id].hasOwnProperty(key)){
+            filteredMeta[key] = item.metaData[key]
+        }
+        else if(typeof item.metaData[key] == 'string'){
+            if(item.metaData[key] != ""){
+                metaDataAddModified(key);
+            }
+            else{
+                filteredMeta[key] = item.genMetaData[key];
+            }
+        }
+        else if(item.metaData[key] != null){
+            metaDataAddModified(key);
+        }
+        else{
+            filteredMeta[key] = item.genMetaData[key];
+        }
+    });
+    filteredMeta.id = item.id;
+    return filteredMeta;
+}
+
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthors, correctYear) {
     if (!source) return "red";
@@ -80,12 +130,15 @@ function flagColor(value) {
 function EditableText({ value, editMode, placeholder, onChange }) {
     if (!editMode) return <span>{value || "-"}</span>;
     return (
-        <input
-            className="reference-input"
-            value={value ?? ""}
-            placeholder={placeholder}
-            onChange={(e) => onChange(e.target.value)}
-        />
+        <>
+            <input
+                className="reference-input"
+                value={value ?? ""}
+                placeholder={placeholder}
+                onChange={(e) => onChange(e.target.value)}
+            />
+        </>
+
     );
 }
 
@@ -109,12 +162,16 @@ function CorrectToggle({ value, onChange }) {
 
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
-    const meta = item[getActiveKey(item)];
+    const meta = getActiveKey2(item);
+    let manualInput = JSON.parse(localStorage.getItem("manual-input"));
+    let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
+    
 
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
+                    {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear) }}>
                         {item.id}
                     </strong>
@@ -129,6 +186,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
+                {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
                     <EditableText
@@ -139,6 +197,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <p className="reference-line">
+                {referenceManualInputExists && (manualInput[item.id]["correctAuthors"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctAuthors) }}>Author</strong>
                     <span>:</span>
                     <EditableText
@@ -155,6 +214,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     )}
                 </p>
                 <p className="reference-line">
+                {referenceManualInputExists && (manualInput[item.id]["year"]  || manualInput[item.id]["correctYear"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctYear) }}>Year</strong>
                     <span>:</span>
                     <EditableText
@@ -219,12 +279,11 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         setLocalStorageValue((prev) =>
             prev.map((item) => {
                 if (item.id !== refId) return item;
-                
-                const base = hasContent(item.metaData) ? item.metaData : item.genMetaData;
-                return { ...item, metaData: { ...base, [field]: value } };
+                return { ...item, "metaData": { ...item["metaData"], [field]: value }};
             })
         );
         localStorage.setItem("saved", false);
+        localStorageTrack("activeIds", refId, field);
     }
 
     // function to fetch content on initial run
@@ -233,6 +292,8 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         // Clear the previous PDF's references so they are not shown for this one
         setLocalStorageValue([]);
         localStorage.setItem("saved", true);
+        localStorage.setItem("activeIds", JSON.stringify({}));
+        localStorage.setItem("manual-input", JSON.stringify({}));
         checkResults([filename]).then((result) => {
             if (!cancelled && result?.length > 0) {
                 // Serealization to store in local storage so that re-rendering works
@@ -244,7 +305,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
     // Counted locally so it updates while editing
     const validated = localStorageValue.filter((item) => {
-        const m = item[getActiveKey(item)];
+        const m = getActiveKey2(item);
         return m.correctAuthors === true && m.correctYear === true;
     }).length;
 
@@ -289,23 +350,24 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                         />
                     ))}
                 </div>
-            <div className="references-button-container">
-                <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue)}>
-                    <img src={save_img}></img>
-                </div>
-                <div
-                    className={`references-button${editMode ? " references-button-active" : ""}`}
-                    title={editMode ? "Leave edit mode" : "Edit"}
-                    onClick={() => setEditMode((prev) => !prev)}
-                >
-                    <img src={pen_img}></img>
-                </div>
-                <div className="references-button" title="Add reference" onClick={add_empty_reference}>
-                    <img src={plus_img}></img>
-                </div>
-                
-            </div>
 
+                <Legend />
+                <div className="references-button-container">
+                    <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue, validated)}>
+                        <img src={save_img}></img>
+                    </div>
+                    <div
+                        className={`references-button${editMode ? " references-button-active" : ""}`}
+                        title={editMode ? "Leave edit mode" : "Edit"}
+                        onClick={() => setEditMode((prev) => !prev)}
+                    >
+                        <img src={pen_img}></img>
+                    </div>
+                    <div className="references-button" title="Add reference" onClick={add_empty_reference}>
+                        <img src={plus_img}></img>
+                    </div>
+                    
+                </div>
             </div>
         </div>
     )

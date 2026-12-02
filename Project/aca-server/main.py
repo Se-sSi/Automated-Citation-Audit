@@ -44,8 +44,8 @@ def root():
     return {"message": "Server is running"}
 
 @app.post(SIG + "/save-reference-list", status_code=status.HTTP_200_OK)
-def save_reference_list(pdf: str = Form(...), reference_list: str = Form(...)):
-    result = save_references(pdf, reference_list)
+def save_reference_list(pdf: str = Form(...), reference_list: str = Form(...), amountRefValidated: str = Form(...)):
+    result = save_references(pdf, reference_list, amountRefValidated)
     if result != "":
         return Response(status_code=status.HTTP_200_OK)
     return Response(status_code=status.HTTP_304_NOT_MODIFIED)
