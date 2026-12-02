@@ -36,6 +36,17 @@ _LIGATURE_GLYPHS = {
 _DIFFERENCES_PATTERN = re.compile(r"/Differences\s*\[(.*?)\]", re.DOTALL)
 _BASEFONT_PATTERN = re.compile(r"/BaseFont\s*/([^\s/>]+)")
 
+# Lines left behind by a page footer or a bare page number. They say nothing about
+# whether the reference above them is finished, so the boundary check skips them.
+_FOOTER_LINE = re.compile(r"^\s*(?:page\s+)?\d+\s*(?:/|of)\s*\d+\s*$", re.IGNORECASE)
+# Uppercase only: lower-case roman letters would match ordinary words such as "mid".
+_BARE_NUMBER_LINE = re.compile(r"^\s*(?:\d+|[IVXLCDM]+)\s*$")
+# Entries can end without a full stop: a URL, a DOI, or a bare page range in styles
+# that drop the final one.
+_URL_ENDING = re.compile(r"(?:https?://|doi\.org/|10\.\d{4,}/)\S+$", re.IGNORECASE)
+_PAGE_RANGE_ENDING = re.compile(r"\d+\s*[-\u2013]\s*\d+$")
+_END_PUNCTUATION = (".", "!", "?", ")", "]", '"', "'")
+
 
 @dataclass(frozen=True)
 class Page:
@@ -164,9 +175,11 @@ def _repair_tokens(
     "bene!ts", both code 33, come out right: the italic face reads 33 as "ff" and the
     roman face as "fi", and only one of the two spellings is a word.
 
-    Only a code with a letter on each side is considered, which is what separates a
-    ligature from punctuation that happens to share the character: "#" opening a
-    heading and "|" holding a table together both have no letter beside them.
+    Only a code followed by a letter is considered. That covers a code between two
+    letters and a word-initial ligature such as "!ndings", while a "#" opening a
+    heading is left alone because a space follows it. A reading only replaces the code
+    when it spells a word the document really contains, so a quote or punctuation mark
+    that happens to share the code stays as it is.
     """
     if not candidates:
         return text
@@ -178,9 +191,7 @@ def _repair_tokens(
         char = text[index]
         if (
             ord(char) not in candidates
-            or index == 0
             or index == length - 1
-            or not text[index - 1].isalpha()
             or not text[index + 1].isalpha()
         ):
             out.append(char)
@@ -196,6 +207,14 @@ def _repair_tokens(
         run = text[start : end + 1]
 
         damaged = [position for position, c in enumerate(run) if ord(c) in candidates]
+        # The word's leading letters were already copied out one character at a time on
+        # the way here. Drop exactly those characters from the end of the output —
+        # counting them, not slicing by position, because an earlier repair has made the
+        # output longer than the input and an absolute index would cut into it. Without
+        # this, "on re#exive" became "onreflexive" and "associated bene!ts" lost its "d".
+        drop = index - start
+        if drop:
+            out = ["".join(out)[:-drop]]
         if len(damaged) == 1:
             position = damaged[0]
             head, tail = run[:position], run[position + 1 :]
@@ -208,10 +227,6 @@ def _repair_tokens(
                 # More than one reading is a real word, so keep the shortest, which is
                 # the ligature reading, rather than inventing a third possibility.
                 run = min(known, key=len)
-        # `out` holds exactly text[:index], so the word's leading letters were already
-        # copied out one character at a time on the way here. Trim them off by
-        # position, or the word is emitted twice: "bene!ts" becomes "benebenefits".
-        out = ["".join(out)[:start]]
         # A word with two damaged codes is left as extracted. Guessing twice over is
         # worse than leaving one word wrong, and no such word occurs in practice.
         out.append(run)
@@ -350,6 +365,43 @@ def extract_pages(pdf_path: str | Path) -> list[Page]:
     return pages
 
 
+def page_ends_reference(page: Page) -> bool:
+    """Whether the page's last real line finishes a bibliography entry.
+
+    Used only to choose chunk boundaries. Entries end with a full stop, a closing
+    bracket, a URL or a page range; a page that ends without one is holding a
+    half-finished entry, and starting a new request there would cut that entry in two.
+    """
+    lines = [line.strip() for line in page.text.splitlines() if line.strip()]
+    while lines and (_FOOTER_LINE.match(lines[-1]) or _BARE_NUMBER_LINE.match(lines[-1])):
+        lines.pop()
+    if not lines:
+        return True
+    last = lines[-1]
+    if last.endswith("-"):
+        return False
+    if _URL_ENDING.search(last) or _PAGE_RANGE_ENDING.search(last):
+        return True
+    return last.endswith(_END_PUNCTUATION)
+
+
+def split_index_at_reference_boundary(pages: list[Page], preferred: int) -> int:
+    """The boundary nearest `preferred` where the left group ends a reference.
+
+    The caller falls back to `preferred` when every boundary cuts an entry, because a
+    cut-off answer still has to be split somewhere. The two halves can then be joined
+    again by `merge_citations` if both report the entry.
+    """
+    if len(pages) < 2:
+        return preferred
+    preferred = min(max(preferred, 1), len(pages) - 1)
+    for distance in range(len(pages)):
+        for index in (preferred - distance, preferred + distance):
+            if 1 <= index < len(pages) and page_ends_reference(pages[index - 1]):
+                return index
+    return preferred
+
+
 def chunk_pages(pages: list[Page], token_budget: int) -> list[list[Page]]:
     """Group pages so each group stays within the token budget.
 
@@ -357,6 +409,12 @@ def chunk_pages(pages: list[Page], token_budget: int) -> list[list[Page]]:
     whole document is sent in a single request and nothing is split. With a positive
     budget, a single page larger than it is kept whole rather than split, so no page
     is ever silently truncated.
+
+    A page boundary is not used when the page before it ends in the middle of an
+    entry: the next page joins the current group instead, so the model always sees
+    the whole reference. That can push a group past the budget by a page, which is
+    far cheaper than a continuation the model never sees. The overrun is capped at
+    twice the budget, after which the boundary is used regardless.
     """
     if not pages:
         return []
@@ -369,9 +427,11 @@ def chunk_pages(pages: list[Page], token_budget: int) -> list[list[Page]]:
     for page in pages:
         tokens = estimate_tokens(page.text)
         if current and current_tokens + tokens > budget:
-            groups.append(current)
-            current = []
-            current_tokens = 0
+            safe = page_ends_reference(current[-1]) or current_tokens >= budget * 2
+            if safe:
+                groups.append(current)
+                current = []
+                current_tokens = 0
         current.append(page)
         current_tokens += tokens
     if current:
