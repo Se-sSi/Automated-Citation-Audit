@@ -8,6 +8,38 @@ import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
 
+// Constants
+const EMPTY_META = {
+    name: "",
+    authors: "",
+    correctAuthors: "",
+    year: "",
+    correctYear: "",
+    source: "",
+    venue: "",
+    rawText: "",    
+}
+
+const COLORS = {
+    ok: "var(--accent)",
+    warning: "orange",
+    bad: "red",
+    unknown: "gray",
+};
+
+// Helper function that tells the color of the references
+function getStatusTitleColor(source, correctAuthors, correctYear, authors, year) {
+    if (!source) return COLORS.bad;
+    if (correctAuthors == authors && correctYear == year) return COLORS.ok;
+    return COLORS.warning;
+}
+
+// Flag colours
+function flagColor(value) {
+    if (value === true) return COLORS.ok;
+    if (value === false) return COLORS.bad;
+    return COLORS.unknown;
+}
 
 // API function call for getting results back
 async function checkResults(filenames) {
@@ -49,23 +81,9 @@ async function saveReferenceList(filename, references, amountRefValidated) {
     }
 }
 
-const EMPTY_META = {
-    name: "",
-    authors: "",
-    correctAuthors: null,
-    year: "",
-    correctYear: null,
-    source: ""
-}
-
 function hasContent(meta) {
     return !!meta && !!(meta.name || meta.authors || meta.year || meta.source);
 
-}
-
-// Decides which block is shown and edited.
-function getActiveKey(item) {
-    return !hasContent(item.metaData) && hasContent(item.genMetaData) ? "genMetaData" : "metaData";
 }
 
 function localStorageTrack(storage_id, refId, field){
@@ -77,7 +95,7 @@ function localStorageTrack(storage_id, refId, field){
     localStorage.setItem(storage_id, JSON.stringify(activeFields));
 }
 
-function getActiveKey2(item){  
+function getActiveKey(item){  
     let activeItem = !!item.genMetaData ? item.genMetaData : item.metaData;
     const keys = Object.keys(activeItem);
     let filteredMeta = {};
@@ -110,20 +128,6 @@ function getActiveKey2(item){
     });
     filteredMeta.id = item.id;
     return filteredMeta;
-}
-
-// Helper function that tells the color of the references
-function getStatusTitleColor(source, correctAuthors, correctYear) {
-    if (!source) return "red";
-    if (correctAuthors === true && correctYear === true) return "var(--accent)";
-    return "orange";
-}
-
-// Flag colours
-function flagColor(value) {
-    if (value === true) return "green";
-    if (value === false) return "red";
-    return "gray";
 }
 
 // Text edit
@@ -162,17 +166,16 @@ function CorrectToggle({ value, onChange }) {
 
 // Reference jsx object inside the references window
 function ReferenceItem({ item, editMode, onFieldChange }) {
-    const meta = getActiveKey2(item);
+    const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
     
-
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
-                    <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear) }}>
+                    <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear, meta.authors, meta.year) }}>
                         {item.id}
                     </strong>
                     <span>:</span>
@@ -198,7 +201,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                 </p>
                 <p className="reference-line">
                 {referenceManualInputExists && (manualInput[item.id]["correctAuthors"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
-                    <strong className="reference-label" style={{ color: flagColor(meta.correctAuthors) }}>Author</strong>
+                    <strong className="reference-label" style={{ color: flagColor(meta.authors == meta.correctAuthors) }}>Author</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.authors}
@@ -215,7 +218,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                 </p>
                 <p className="reference-line">
                 {referenceManualInputExists && (manualInput[item.id]["year"]  || manualInput[item.id]["correctYear"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
-                    <strong className="reference-label" style={{ color: flagColor(meta.correctYear) }}>Year</strong>
+                    <strong className="reference-label" style={{ color: flagColor(meta.year == meta.correctYear) }}>Year</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.year}
@@ -229,6 +232,28 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                             onChange={(v) => onFieldChange(item.id, "correctYear", v)}
                       />
                     )}
+                </p>
+                <p className="reference-line">
+                {referenceManualInputExists && manualInput[item.id]["venue"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    <strong className="reference-label" style={{ color: flagColor(null) }}>Venue</strong>
+                    <span>:</span>
+                    <EditableText
+                        value={meta.venue}
+                        editMode={editMode}
+                        placeholder="Venue"
+                        onChange={(v) => onFieldChange(item.id, "venue", v)}
+                    />
+                </p>
+                <p className="reference-line">
+                {referenceManualInputExists && manualInput[item.id]["rawText"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    <strong className="reference-label" style={{ color: flagColor(null) }}>Raw Text</strong>
+                    <span>:</span>
+                    <EditableText
+                        value={meta.rawText}
+                        editMode={editMode}
+                        placeholder="Raw Text"
+                        onChange={(v) => onFieldChange(item.id, "rawText", v)}
+                    />
                 </p>
                 {hasContent(item.metaData) && (
                     <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
@@ -305,8 +330,8 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
     // Counted locally so it updates while editing
     const validated = localStorageValue.filter((item) => {
-        const m = getActiveKey2(item);
-        return m.correctAuthors === true && m.correctYear === true;
+        const m = getActiveKey(item);
+        return m.correctAuthors == m.authors && m.correctYear == m.year;
     }).length;
 
     return(
