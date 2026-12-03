@@ -30,6 +30,10 @@
     border-radius: 10px;
 }
 
+/*
+To perhaps be moved to a seperate compnent file
+*/
+
 .references-button-container{
     position: absolute;
     right: -40px;
@@ -187,6 +191,12 @@
 .correct-toggle-active-yes { background: green; color: white; }
 .correct-toggle-active-no { background: red; color: white; }
 
-.reference-line { display: flex; align-items: center; gap: 8px; width: 100%; }
+
+.reference-modified{
+    display: inline-block; 
+    position: absolute;
+    left: -20px;
+}
+.reference-line { display: flex; position: relative; align-items: center; gap: 8px; width: 100%; }
 .reference-label { min-width: 60px; }
 .references-button-active { outline: 2px solid var(--accent); }

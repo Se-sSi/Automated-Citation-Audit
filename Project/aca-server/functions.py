@@ -151,7 +151,7 @@ def create_result_json(filename) -> None:
     with open(f"{RESULT_DIR}/{Path(filename).stem}_result.json", "w") as fh:
         fh.write(json.dumps(start_dic, indent=4))
 
-def save_references(pdf: str, reference_list: str):
+def save_references(pdf: str, reference_list: str, amountRefValidated: str):
     END = "_result.json"
     PDF_END = ".pdf"
     files = os.listdir(RESULT_DIR)
@@ -162,6 +162,7 @@ def save_references(pdf: str, reference_list: str):
             content = json.load(fh)
             new_content = json.loads(reference_list)
             content["references"] = new_content
+            content["amountRefValidated"] = amountRefValidated
             fh.seek(0)
             fh.write(json.dumps(content, indent=4))
             fh.truncate()
