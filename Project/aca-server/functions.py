@@ -11,9 +11,6 @@ from config import PROCESSED_DIR
 from config import RESULT_END
 from config import AI_OUTPUT_DIR
 
-
-
-
 # Functions for API calls
 def get_results(filenames: list[str]) -> list[dict]:
     # Initial variables
@@ -42,6 +39,7 @@ def get_results(filenames: list[str]) -> list[dict]:
                     
     return result
 
+# function to update AI output
 def update_from_ai(file:str) -> None:
     stem = file[:-len(RESULT_END)]
     pdf_name = f"{stem}.pdf"
@@ -171,6 +169,7 @@ def save_references(pdf: str, reference_list: str):
     except ValueError:
         return ""
 
+# THESE FUNCTIONS ARE CURRENTLY DUPLICATE, THEY EXIST ON "ai-agent", SHOULD BE SOLVED IN THE FUTURE
 def update_reference_list(filename, result_dir, output_dir):
     reference_filename = f"{Path(filename).stem}_references.json"
 
