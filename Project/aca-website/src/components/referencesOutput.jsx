@@ -13,8 +13,10 @@ const EMPTY_META = {
     name: "",
     authors: "",
     correctAuthors: "",
+    correctAuthorsBool: null,
     year: "",
     correctYear: "",
+    correctYearBool: null,
     source: "",
     venue: "",
     rawText: "",    
@@ -28,9 +30,9 @@ const COLORS = {
 };
 
 // Helper function that tells the color of the references
-function getStatusTitleColor(source, correctAuthors, correctYear, authors, year) {
+function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
     if (!source) return COLORS.bad;
-    if (correctAuthors == authors && correctYear == year) return COLORS.ok;
+    if (correctAuthorsBool && correctYearBool) return COLORS.ok;
     return COLORS.warning;
 }
 
@@ -175,7 +177,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
             <div className="reference-output-name-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
-                    <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthors, meta.correctYear, meta.authors, meta.year) }}>
+                    <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthorsBool, meta.correctYearBool) }}>
                         {item.id}
                     </strong>
                     <span>:</span>
@@ -200,8 +202,8 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <p className="reference-line">
-                {referenceManualInputExists && (manualInput[item.id]["correctAuthors"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
-                    <strong className="reference-label" style={{ color: flagColor(meta.authors == meta.correctAuthors) }}>Author</strong>
+                {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    <strong className="reference-label" style={{ color: flagColor(meta.correctAuthorsBool) }}>Author</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.authors}
@@ -211,14 +213,14 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                     {editMode && (
                         <CorrectToggle
-                            value={meta.correctAuthors}
-                            onChange={(v) => onFieldChange(item.id, "correctAuthors", v)}
+                            value={meta.correctAuthorsBool}
+                            onChange={(v) => onFieldChange(item.id, "correctAuthorsBool", v)}
                         />
                     )}
                 </p>
                 <p className="reference-line">
-                {referenceManualInputExists && (manualInput[item.id]["year"]  || manualInput[item.id]["correctYear"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
-                    <strong className="reference-label" style={{ color: flagColor(meta.year == meta.correctYear) }}>Year</strong>
+                {referenceManualInputExists && (manualInput[item.id]["year"]  || manualInput[item.id]["correctYearBool"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    <strong className="reference-label" style={{ color: flagColor(meta.correctYearBool) }}>Year</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.year}
@@ -228,8 +230,8 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                     {editMode && (
                         <CorrectToggle
-                            value={meta.correctYear}
-                            onChange={(v) => onFieldChange(item.id, "correctYear", v)}
+                            value={meta.correctYearBool}
+                            onChange={(v) => onFieldChange(item.id, "correctYearBool", v)}
                       />
                     )}
                 </p>
@@ -331,7 +333,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
     // Counted locally so it updates while editing
     const validated = localStorageValue.filter((item) => {
         const m = getActiveKey(item);
-        return m.correctAuthors == m.authors && m.correctYear == m.year;
+        return m.correctAuthorsBool && m.correctYearBool;
     }).length;
 
     return(

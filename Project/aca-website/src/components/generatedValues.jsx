@@ -2,20 +2,26 @@ import "./generatedValues.css"
 
 // The saved data that is generated
 // flag - if the value is correct / incorrect for that row.
-const ROWS = [{ label: "Name", field: "name" }, { label: "Source", field: "source" }, { label: "Author", field: "authors", flag: "correctAuthors" }, { label: "Year", field: "year", flag: "correctYear" }]
+const ROWS = [{ label: "Name", field: "name" }, { label: "Source", field: "source" }, { label: "Author", field: "authors", flag: "correctAuthorsBool" }, { label: "Year", field: "year", flag: "correctYearBool" }]
 
 const FLAG_SYMBOL = { true: "✓", false: "✕" }
 const FLAG_TEXT = { true: "Tool: correct", false: "Tool: incorrect" }
 
 // null, undefined and "" is showed as "empty". So that they are not "changed"
 function normalize(value) {
-    return typeof value === "string" ? value.trim() : (value ?? "")
+    if (value === null || value === undefined) return ""
+    return String(value).trim()
 }
 
 // If the text showed in columnes is not the same as the manual. The generated is showed
 function isChanged(row, manual, generated) {
-    if (normalize(manual[row.field]) !== normalize(generated[row.field])) return true
-    return !!row.flag && normalize(manual[row.flag]) !== normalize(generated[row.flag])
+    const manualVal = normalize(manual[row.field])
+
+    // Nothing was manually entered for this field, so it hasn't changed
+    if (manualVal === "") return false
+
+    const generatedVal = normalize(generated[row.field])
+    return manualVal !== generatedVal
 }
 
 // Shows what the tool generated. Below the normal citation.
