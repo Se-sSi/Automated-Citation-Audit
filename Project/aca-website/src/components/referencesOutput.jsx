@@ -257,9 +257,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                         onChange={(v) => onFieldChange(item.id, "rawText", v)}
                     />
                 </p>
-                {hasContent(item.metaData) && (
-                    <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
-                )}
+                <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
             </div>
         </div>
     )

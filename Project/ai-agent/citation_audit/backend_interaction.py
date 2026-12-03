@@ -136,16 +136,20 @@ def update_reference_resolved(filename, result_dir, output_dir):
                 "metaData": {
                     "name" : (""),
                     "authors" : (""),
-                    "correctAuthors" : None,
+                    "correctAuthors" : (""),
                     "correctAuthorsBool" : None,
                     "year" : (""),
-                    "correctYear" : None,
+                    "correctYear" : (""),
                     "correctYearBool" : None,
                     "source" : (""),
                     "venue": (""),
                     "rawText": (""),
                 },
-                "genMetaData": updated_fields
+                "genMetaData": {
+                    "venue": "",
+                    "rawText": "",
+                    **updated_fields
+                }
             }
             formatted.append(ref)
         

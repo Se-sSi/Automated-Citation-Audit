@@ -2,7 +2,14 @@ import "./generatedValues.css"
 
 // The saved data that is generated
 // flag - if the value is correct / incorrect for that row.
-const ROWS = [{ label: "Name", field: "name" }, { label: "Source", field: "source" }, { label: "Author", field: "authors", flag: "correctAuthorsBool" }, { label: "Year", field: "year", flag: "correctYearBool" }]
+const ROWS = [
+    { label: "Name", field: "name" },
+    { label: "Source", field: "source" },
+    { label: "Author", field: "authors", flag: "correctAuthorsBool" },
+    { label: "Correct Authors", field: "correctAuthors", showWhenFalse: "correctAuthorsBool" },
+    { label: "Year", field: "year", flag: "correctYearBool" },
+    { label: "Correct Year", field: "correctYear", showWhenFalse: "correctYearBool" }
+]
 
 const FLAG_SYMBOL = { true: "✓", false: "✕" }
 const FLAG_TEXT = { true: "Tool: correct", false: "Tool: incorrect" }
@@ -16,6 +23,15 @@ function normalize(value) {
 // If the text showed in columnes is not the same as the manual. The generated is showed
 function isChanged(row, manual, generated) {
     const manualVal = normalize(manual[row.field])
+
+    const flagVal =
+        manual?.[row.showWhenFalse] !== null && manual?.[row.showWhenFalse] !== undefined
+            ? manual[row.showWhenFalse]
+            : generated[row.showWhenFalse]
+
+    if (row.showWhenFalse && flagVal === false && normalize(generated[row.field]) !== "") {
+        return true
+    }
 
     // Nothing was manually entered for this field, so it hasn't changed
     if (manualVal === "") return false
