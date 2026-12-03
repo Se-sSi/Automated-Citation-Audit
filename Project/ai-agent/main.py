@@ -130,7 +130,7 @@ def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
             write_json_atomic(target, resolved)
             print(f"  [{position}/{len(raw)}] wrote {target.name}")
 
-        update_reference_resolved(filename, RESULT_DIR, OUTPUT_DIR)
+            update_reference_resolved(filename, RESULT_DIR, OUTPUT_DIR)
 
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")

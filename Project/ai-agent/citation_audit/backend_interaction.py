@@ -86,7 +86,7 @@ def update_reference_resolved(filename, result_dir, output_dir):
 
     formatted = []
     # How many references are correctly validated 
-    validated = result["amountRefValidated"]
+    validated = 0
     formatted = result["references"]
 
     existing_ids = {ref["id"] for ref in formatted}

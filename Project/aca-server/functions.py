@@ -1,6 +1,7 @@
 # Imports
 import os
 import json
+import sys
 from pathlib import Path
 
 # Global variables
@@ -8,6 +9,7 @@ from config import RESULT_DIR
 from config import UNPROCESSED_DIR
 from config import PROCESSED_DIR
 from config import RESULT_END
+from config import AI_OUTPUT_DIR
 
 # Functions for API calls
 def get_results(filenames: list[str]) -> list[dict]:
@@ -31,10 +33,23 @@ def get_results(filenames: list[str]) -> list[dict]:
 
     # Reads the json file and adds to a list
     for file in exist_files:
+        #update_from_ai(file)
         with open(f"{RESULT_DIR}/{file}", "r", encoding="utf-8") as fh:
             result.append(json.load(fh))
+                    
     return result
 
+# function to update AI output
+def update_from_ai(file:str) -> None:
+    stem = file[:-len(RESULT_END)]
+    pdf_name = f"{stem}.pdf"
+    ref_path = Path(AI_OUTPUT_DIR) / f"{stem}_references.json"
+    resolved_path = Path(AI_OUTPUT_DIR) / f"{stem}_references_resolved.json"
+    
+    if resolved_path.exists():
+        update_reference_resolved(pdf_name, RESULT_DIR, AI_OUTPUT_DIR) # Should be imported from AI-agent 
+    elif ref_path.exists():
+        update_reference_list(pdf_name, RESULT_DIR, AI_OUTPUT_DIR)  # Should be imported from AI-agent
 
 
 def get_status() -> list[dict]:
