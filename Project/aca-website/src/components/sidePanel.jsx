@@ -3,23 +3,7 @@ import { useState, useEffect } from "react"
 import PDFItem from "./PDFItem.jsx"
 import wrench_img from "../assets/wrench.png"
 import checkmark_img from "../assets/checkmark.png"
-
-
-// GET API call to the backend to check status
-async function checkStatus() {
-  const baseUrl = "http://localhost:8000/api/check-status"
-
-  try {
-    const res = await fetch(baseUrl);
-    if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-    const data = await res.json();
-    return data;
-  } catch (err) {
-    console.error("Fetch failed:", err);
-    return;
-  }
-}
-
+import { checkStatus } from "../utils/API_calls.js"
 
 function sidePanel() {
     const [content, setContent] = useState([{name: "loading...", status: "loading..", statusColor: "red", complete: false}])

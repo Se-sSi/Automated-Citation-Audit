@@ -7,6 +7,7 @@ import save_img from "../assets/save-icon.svg"
 import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
+import { checkResults, saveReferenceList } from "../utils/API_calls.js" 
 
 // Constants
 const EMPTY_META = {
@@ -43,42 +44,17 @@ function flagColor(value) {
     return COLORS.unknown;
 }
 
-// API function call for getting results back
-async function checkResults(filenames) {
-    const baseUrl = "http://localhost:8000/api/check-results"
-
-    const params = new URLSearchParams();
-    filenames.forEach((name) => params.append("filenames", name));
-
-    try {
-        const res = await fetch(`${baseUrl}?${params}`);
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const data = await res.json();
-        return data;
-    } catch (err) {
-        console.error("Fetch failed:", err);
-    }
-}
-
-// API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
-async function saveReferenceList(filename, references, amountRefValidated) {
-    const baseUrl = "http://localhost:8000/api/save-reference-list"
-    const formData = new FormData();
-    formData.append("pdf", filename);
-    formData.append("reference_list", JSON.stringify(references));
-    formData.append("amountRefValidated", amountRefValidated);
+async function updateRefList(filename, references, amountRefValidated) {
     try {
-        const res = await fetch(baseUrl, {
-            method: "POST",
-            body: formData
-        });
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        localStorage.setItem("saved", true);
+        await saveReferenceList(filename, references, amountRefValidated);
+
+        // only runs if the save succeeded
+        localStorage.setItem("saved", "true");
         localStorage.setItem("activeIds", JSON.stringify({}));
         localStorage.setItem("manual-input", JSON.stringify({}));
     } catch (err) {
-        console.error("Fetch failed:", err);
+        console.error("Save failed:", err);
         alert("Could not save the reference list");
     }
 }
@@ -378,7 +354,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
                 <Legend />
                 <div className="references-button-container">
-                    <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue, validated)}>
+                    <div className="references-button" title="Save" onClick={() => updateRefList(filename, localStorageValue, validated)}>
                         <img src={save_img}></img>
                     </div>
                     <div

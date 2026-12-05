@@ -1,21 +1,20 @@
 import { useState, useCallback, useRef } from 'react';
 import './App.css';
 import SidePanel from "./components/sidePanel.jsx"
+import { uploadFiles } from "./utils/API_calls.js"
 
 // Sends data to backend
 async function sendData() {
   let filesElement = document.querySelector("#myfile");
+
   const formData = new FormData();
+
   for (const file of filesElement.files) {
     formData.append("files", file);
   }
 
-  const response = await fetch("http://127.0.0.1:8000/api/upload", {
-    method: 'POST',
-    body: formData
-  });
+  data = uploadFiles(formData)
 
-  let data = await response.json();
   return data;
 }
 
