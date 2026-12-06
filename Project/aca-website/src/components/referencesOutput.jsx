@@ -105,7 +105,7 @@ function getActiveKey(item){
 
 // Text edit
 function EditableText({ value, editMode, placeholder, onChange, isHyperlink=false }) {
-    if (!editMode && isHyperlink && value) return <span><a href={value}>{value || "-"}</a></span>;
+    if (!editMode && isHyperlink && value) return <span><a href={value} target="_blank">{value || "-"}</a></span>;
     if (!editMode) return <span>{value || "-"}</span>;
     return (
         <>
