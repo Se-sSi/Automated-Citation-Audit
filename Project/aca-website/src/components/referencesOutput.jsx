@@ -170,13 +170,13 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                 {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
-                    <a href={meta.source}>
-                    <EditableText
-                        value={meta.source}
-                        editMode={editMode}
-                        placeholder="Source"
-                        onChange={(v) => onFieldChange(item.id, "source", v)}
-                    />
+                    <a href={meta.source} target="_blank">
+                        <EditableText
+                            value={meta.source}
+                            editMode={editMode}
+                            placeholder="Source"
+                            onChange={(v) => onFieldChange(item.id, "source", v)}
+                        />
                     </a>
                 </p>
                 <p className="reference-line">
