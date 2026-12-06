@@ -7,7 +7,7 @@ import save_img from "../assets/save-icon.svg"
 import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
-import { checkResults, saveReferenceList } from "../utils/API_calls.js" 
+import { checkResults, saveReferenceList } from "../utils/APICalls.js" 
 
 // Constants
 const EMPTY_META = {
@@ -170,12 +170,14 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                 {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
+                    <a href={meta.source}>
                     <EditableText
                         value={meta.source}
                         editMode={editMode}
                         placeholder="Source"
                         onChange={(v) => onFieldChange(item.id, "source", v)}
                     />
+                    </a>
                 </p>
                 <p className="reference-line">
                 {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}

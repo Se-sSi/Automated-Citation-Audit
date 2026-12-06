@@ -3,7 +3,7 @@ import { useState, useEffect } from "react"
 import PDFItem from "./PDFItem.jsx"
 import wrench_img from "../assets/wrench.png"
 import checkmark_img from "../assets/checkmark.png"
-import { checkStatus } from "../utils/API_calls.js"
+import { checkStatus } from "../utils/APICalls.js"
 
 function sidePanel() {
     const [content, setContent] = useState([{name: "loading...", status: "loading..", statusColor: "red", complete: false}])

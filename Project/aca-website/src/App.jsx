@@ -1,7 +1,7 @@
 import { useState, useCallback, useRef } from 'react';
 import './App.css';
 import SidePanel from "./components/sidePanel.jsx"
-import { uploadFiles } from "./utils/API_calls.js"
+import { uploadFiles } from "./utils/APICalls.js"
 
 // Sends data to backend
 async function sendData() {
