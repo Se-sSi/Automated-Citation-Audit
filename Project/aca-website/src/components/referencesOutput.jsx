@@ -59,11 +59,6 @@ async function updateRefList(filename, references, amountRefValidated) {
     }
 }
 
-function hasContent(meta) {
-    return !!meta && !!(meta.name || meta.authors || meta.year || meta.source);
-
-}
-
 function localStorageTrack(storage_id, refId, field){
     let activeFields = JSON.parse(localStorage.getItem(storage_id));
     if(!activeFields.hasOwnProperty(refId)){
@@ -170,14 +165,12 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                 {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
-                    <a href={meta.source} target="_blank">
-                        <EditableText
-                            value={meta.source}
-                            editMode={editMode}
-                            placeholder="Source"
-                            onChange={(v) => onFieldChange(item.id, "source", v)}
-                        />
-                    </a>
+                    <EditableText
+                        value={meta.source}
+                        editMode={editMode}
+                        placeholder="Source"
+                        onChange={(v) => onFieldChange(item.id, "source", v)}
+                    />
                 </p>
                 <p className="reference-line">
                 {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
