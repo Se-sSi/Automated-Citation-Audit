@@ -104,7 +104,8 @@ function getActiveKey(item){
 }
 
 // Text edit
-function EditableText({ value, editMode, placeholder, onChange }) {
+function EditableText({ value, editMode, placeholder, onChange, isHyperlink=false }) {
+    if (!editMode && isHyperlink && value) return <span><a href={value}>{value || "-"}</a></span>;
     if (!editMode) return <span>{value || "-"}</span>;
     return (
         <>
@@ -170,6 +171,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                         editMode={editMode}
                         placeholder="Source"
                         onChange={(v) => onFieldChange(item.id, "source", v)}
+                        isHyperlink={true}
                     />
                 </p>
                 <p className="reference-line">
