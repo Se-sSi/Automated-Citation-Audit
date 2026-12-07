@@ -11,7 +11,7 @@ const SIG = "/api"
  * the "files" key before calling this function.
  *
  * @param {FormData} formData - The files to upload
- * @returns {Promise<any>} The parsed JSON response
+ * @returns {Promise<string[]>} The filenames that were successfully uploaded
 */
 export async function uploadFiles(files) {
     const baseUrl = `http://${IP_ADDRESS}:${PORT}${SIG}/upload`
@@ -35,7 +35,7 @@ export async function uploadFiles(files) {
  * response status is not in the 200-299 range.
  *
  * @param {string[]} filenames - The names of the PDF files to check
- * @returns {Promise<any>} The parsed JSON response
+ * @returns {Promise<Array<Object<string, any>>>} An array of result objects
 */
 export async function checkResults(filenames) {
     const baseUrl = `http://${IP_ADDRESS}:${PORT}${SIG}/check-results`
@@ -60,7 +60,7 @@ export async function checkResults(filenames) {
  * 200-299 range. Network failures and invalid JSON
  * also cause errors, so handle them where this is called.
  *
- * @returns {Promise<any>} The parsed JSON response
+ * @returns {Promise<Array<Object<string, any>>>} A list of status objects
 */
 export async function checkStatus() {
     const baseUrl = `http://${IP_ADDRESS}:${PORT}${SIG}/check-status`
