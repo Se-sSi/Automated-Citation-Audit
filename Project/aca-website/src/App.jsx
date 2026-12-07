@@ -13,8 +13,7 @@ async function sendData() {
     formData.append("files", file);
   }
 
-  data = uploadFiles(formData)
-
+  const data = await uploadFiles(formData)
   return data;
 }
 
