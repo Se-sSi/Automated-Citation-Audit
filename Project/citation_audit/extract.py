@@ -31,7 +31,7 @@ from .pdf_text import (
     Page,
     chunk_pages,
     extract_pages,
-    reference_section,
+    reference_section_start,
     render_pages,
     split_index_at_reference_boundary,
 )
@@ -58,6 +58,9 @@ class Extraction:
     pages: list[Page]
     chunk_count: int
     numbers: set[int]
+    # False when the caller asked for the bibliography only and the PDF has no
+    # references heading. Nothing was sent to the model in that case.
+    found_reference_section: bool = True
 
 
 def _strip_control_chars(value: str) -> str:
@@ -308,8 +311,9 @@ def extract_raw_citations(
     """Read a PDF and return the citations the model copied out of it.
 
     With `reference_only`, the body text is dropped first and only the bibliography is
-    sent. When that narrowing finds nothing and the document was in fact narrowed, the
-    full document is tried once, so an unusual layout cannot cause a silent miss.
+    sent. A document with no references heading produces an empty result and no model
+    request at all: an exam paper or a body-text-only PDF must never have its prose
+    read as bibliography entries.
 
     `on_update`, when given, is called after each chunk with the citations merged so
     far, so the caller can write a partial file while the run is still going.
@@ -322,19 +326,29 @@ def extract_raw_citations(
             "first, then run the audit again."
         )
 
-    working = reference_section(pages) if reference_only else pages
+    if reference_only:
+        start = reference_section_start(pages)
+        if start is None:
+            log(
+                "      no References or Bibliography heading was found, so nothing "
+                "was sent to the model and the citation list is empty."
+            )
+            return Extraction(
+                citations=[],
+                total_pages=total_pages,
+                pages=[],
+                chunk_count=0,
+                numbers=set(),
+                found_reference_section=False,
+            )
+        working = list(pages[start:])
+    else:
+        working = pages
+
     numbers = printed_numbers(working)
     citations, chunk_count = _run_model(
         working, cfg, router, instruction, log, trace, numbers, on_update=on_update
     )
-
-    if reference_only and not citations and len(working) != len(pages):
-        log("      no reference section found entries; retrying on the whole document.")
-        working = pages
-        numbers = printed_numbers(working)
-        citations, chunk_count = _run_model(
-            working, cfg, router, instruction, log, trace, numbers, on_update=on_update
-        )
 
     return Extraction(
         citations=citations,
@@ -552,7 +566,7 @@ def extract_citations_to_json(
         log(f"Note: the model changed during this run ({len(router.switches)} switch(es)).")
 
     items = citations_to_items(result.citations, numbers=result.numbers)
-    if not items:
+    if not items and result.found_reference_section:
         log("No references were found in the extracted text.")
 
     write_json_atomic(target, [item.to_dict() for item in items])

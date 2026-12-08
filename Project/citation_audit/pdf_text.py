@@ -481,6 +481,20 @@ def _heading_name(line: str) -> str:
     return text.strip().lower()
 
 
+def reference_section_start(pages: list[Page]) -> int | None:
+    """The index of the page whose text holds the bibliography heading, or None.
+
+    Only a line that is nothing but a known heading counts, and the last such line
+    wins, because a table of contents also lists the heading long before the section
+    itself.
+    """
+    start: int | None = None
+    for index, page in enumerate(pages):
+        if any(_heading_name(line) in _REFERENCE_HEADINGS for line in page.text.splitlines()):
+            start = index
+    return start
+
+
 def reference_section(pages: list[Page]) -> list[Page]:
     """The pages from the bibliography heading to the end of the document.
 
@@ -490,13 +504,11 @@ def reference_section(pages: list[Page]) -> list[Page]:
     because a table of contents also lists "References" long before the section
     itself.
 
-    When no heading is found, every page is returned: an unusual layout must not
-    silently shorten the document and lose citations.
+    When no heading is found, every page is returned: callers that need to tell "no
+    bibliography" apart from "the whole file is the bibliography" use
+    `reference_section_start` instead.
     """
-    start: int | None = None
-    for index, page in enumerate(pages):
-        if any(_heading_name(line) in _REFERENCE_HEADINGS for line in page.text.splitlines()):
-            start = index
+    start = reference_section_start(pages)
     if start is None or start == 0:
         return list(pages)
     return list(pages[start:])

@@ -75,29 +75,36 @@ def main() -> None:
         if not isinstance(raw, list):
             raise CitationAuditError("the extraction did not produce a JSON array")
 
-        # Load the settings and build the resolvers once. Reusing them across the whole
-        # list shares the lookup caches and throttles requests to the public APIs,
-        # instead of starting over for every citation.
-        settings = load()
-        link_resolver, book_resolver = make_resolvers(settings)
-        resolved = []
         target = Path(RESOLVED_JSON_FILE)
-        for position, citation in enumerate(raw, start=1):
-            resolved.append(
-                resolve_single_citation(
-                    citation,
-                    settings=settings,
-                    link_resolver=link_resolver,
-                    book_resolver=book_resolver,
-                    progress=True,
+        if not raw:
+            # No references heading, or a bibliography with no entries. Write the
+            # empty result so a stale file from an earlier run cannot be mistaken for
+            # this run's output, and skip the lookup network entirely.
+            write_json_atomic(target, [])
+            print("No references were found; wrote empty citation lists.")
+        else:
+            # Load the settings and build the resolvers once. Reusing them across the
+            # whole list shares the lookup caches and throttles requests to the public
+            # APIs, instead of starting over for every citation.
+            settings = load()
+            link_resolver, book_resolver = make_resolvers(settings)
+            resolved = []
+            for position, citation in enumerate(raw, start=1):
+                resolved.append(
+                    resolve_single_citation(
+                        citation,
+                        settings=settings,
+                        link_resolver=link_resolver,
+                        book_resolver=book_resolver,
+                        progress=True,
+                    )
                 )
-            )
-            # Rewrite the file after every citation, so a lookup that fails or a run
-            # that is interrupted still leaves everything found so far on disk. The
-            # write goes through a temporary file first, so the JSON in the target is
-            # never half-written no matter when it is opened.
-            write_json_atomic(target, resolved)
-            print(f"  [{position}/{len(raw)}] wrote {target.name}")
+                # Rewrite the file after every citation, so a lookup that fails or a
+                # run that is interrupted still leaves everything found so far on
+                # disk. The write goes through a temporary file first, so the JSON in
+                # the target is never half-written no matter when it is opened.
+                write_json_atomic(target, resolved)
+                print(f"  [{position}/{len(raw)}] wrote {target.name}")
     except CitationAuditError as exc:
         sys.exit(f"error: {exc}")
 
