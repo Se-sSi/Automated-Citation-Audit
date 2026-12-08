@@ -23,6 +23,7 @@ from .resolve import (
     CrossrefResolver,
     looks_like_book,
     normalize_doi,
+    normalize_isbn,
     normalize_text,
 )
 
@@ -81,11 +82,20 @@ def resolve_one(
     and year closely enough to look like a verified hit. Asking Crossref first
     therefore produces confidently wrong links for exactly the references that need
     the most care.
+
+    When OpenLibrary has nothing, OpenAlex gets the next turn: it indexes books and
+    chapters that Crossref misses, and its record still has to clear the same strict
+    matching rules. Only a confident Crossref record is allowed after that; the
+    forgiving second pass always returns *something* for a book title, and that
+    something is usually an article about the book.
     """
     if book_resolver is not None and looks_like_book(citation):
         resolution = book_resolver.resolve(citation)
         if resolution.linked:
             return resolution
+        openalex = link_resolver.resolve_openalex(citation)
+        if openalex.linked:
+            return openalex
         # The catalogue had nothing usable. A book chapter or an edition with its own
         # DOI can still be the right record, so Crossref gets a turn, but only a
         # confident one. Its forgiving second pass will always return *something* for
@@ -184,14 +194,56 @@ def _notes(item: CitationItem, resolution: Resolution) -> str:
     return " ".join(parts)
 
 
+def _infer_reference_type(item: CitationItem) -> str:
+    """Name the kind of work from the printed entry when no record matched.
+
+    The five lookup fields are function two's report, and an entry with no link still
+    has a kind: a printed ISBN or a publisher in the venue is a book, a printed DOI is
+    an article, and a bare URL is a webpage.
+    """
+    raw = citation_to_raw(item)
+    if normalize_isbn(item.raw_text) or normalize_isbn(item.source):
+        return "book"
+    if raw.doi:
+        return "article"
+    if item.source.strip().lower().startswith(("http://", "https://")):
+        return "webpage"
+    if looks_like_book(raw):
+        return "book"
+    return "unknown"
+
+
 def apply_resolution(item: CitationItem, resolution: Resolution) -> CitationItem:
     """Fold a resolution back into the interchange format.
 
     The printed fields are preserved; the differences live in the correction fields
     and in the notes. A verified title replaces the printed one because there is no
     `correctName` slot, and a printed source is kept when the lookup found nothing.
+
+    The five lookup fields say where the accepted record came from. An entry with no
+    catalogue match reports a printed link, when the PDF gave one, as `Printed`; the
+    confidence stays null because nothing was verified.
     """
-    source = _resolved_source(resolution) or _fallback_source(item.source)
+    matched_source = _resolved_source(resolution)
+    fallback_source = "" if matched_source else _fallback_source(item.source)
+    source = matched_source or fallback_source
+
+    if resolution.linked:
+        database = resolution.database or None
+        method = resolution.method or None
+        terms = resolution.terms or None
+        confidence = round(resolution.confidence, 4)
+    elif fallback_source:
+        database = "Printed"
+        method = "doi" if normalize_doi(item.source) else "url"
+        terms = item.source.strip()
+        confidence = None
+    else:
+        database = None
+        method = None
+        terms = None
+        confidence = None
+
     verified_authors = _verified_authors(resolution)
     return CitationItem(
         id=item.id,
@@ -204,6 +256,11 @@ def apply_resolution(item: CitationItem, resolution: Resolution) -> CitationItem
         source=source,
         found_source=bool(source),
         raw_text=_notes(item, resolution),
+        lookup_database=database,
+        lookup_method=method,
+        lookup_terms=terms,
+        lookup_confidence=confidence,
+        reference_type=resolution.reference_type or _infer_reference_type(item),
     )
 
 
@@ -267,8 +324,8 @@ def resolve_single_citation(
 
     result = apply_resolution(item, resolution)
     if output_path is not None:
-        write_json(output_path, result.to_dict())
-    return result.to_dict()
+        write_json(output_path, result.to_dict(lookup=True))
+    return result.to_dict(lookup=True)
 
 
 __all__ = [

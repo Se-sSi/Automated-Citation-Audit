@@ -226,19 +226,23 @@ class OpenLibraryResolver:
         docs = payload.get("docs") if isinstance(payload, dict) else None
         return [doc for doc in docs if isinstance(doc, dict)] if isinstance(docs, list) else []
 
-    def _docs(self, citation: RawCitation) -> list[dict[str, Any]]:
-        """Look the book up, retrying without a subtitle if the exact title misses."""
+    def _docs(self, citation: RawCitation) -> tuple[str, list[dict[str, Any]]]:
+        """Look the book up, retrying without a subtitle if the exact title misses.
+
+        Returns the title that was actually searched, so the resolved JSON can report
+        the terms that produced the record rather than the longer printed title.
+        """
         author = citation.authors[0] if citation.authors else ""
         docs = self._search(citation.title, author)
         if docs:
-            return docs
+            return citation.title, docs
         shortened = main_title(citation.title)
         if shortened and normalize_text(shortened) != normalize_text(citation.title):
             logger.info(
                 "No OpenLibrary hit for %r; retrying as %r", citation.title, shortened
             )
-            return self._search(shortened, author)
-        return docs
+            return shortened, self._search(shortened, author)
+        return citation.title, docs
 
     def resolve(self, citation: RawCitation) -> Resolution:
         key = f"book:{normalize_text(citation.title)}|{citation.authors[:1]}|{citation.year}"
@@ -254,8 +258,10 @@ class OpenLibraryResolver:
         # so it wins outright over any ISBN inferred from a catalogue record.
         printed_isbn = normalize_isbn(citation.raw_reference_text)
 
+        searched_title, docs = self._docs(citation)
+
         ranked: list[tuple[float, list[str], dict[str, Any]]] = []
-        for doc in self._docs(citation):
+        for doc in docs:
             score, fields = score_book(citation, doc)
             ranked.append((score, fields, doc))
         ranked.sort(key=lambda entry: entry[0], reverse=True)
@@ -269,6 +275,7 @@ class OpenLibraryResolver:
                 return Resolution(
                     confidence=round(score, 4),
                     matched_fields=fields,
+                    reference_type="book",
                     note=(
                         "This looks like a book and the title matches an OpenLibrary "
                         "record, but that record has no ISBN, so there is nothing "
@@ -289,6 +296,10 @@ class OpenLibraryResolver:
                 confidence=round(score, 4),
                 matched_fields=fields,
                 resolved_via="openlibrary",
+                database="OpenLibrary",
+                method="isbn" if printed_isbn else "title",
+                terms=printed_isbn or searched_title,
+                reference_type="book",
                 **record,
             )
 
@@ -299,6 +310,10 @@ class OpenLibraryResolver:
                 confidence=1.0,
                 matched_fields=["isbn"],
                 resolved_via="openlibrary-isbn",
+                database="OpenLibrary",
+                method="isbn",
+                terms=printed_isbn,
+                reference_type="book",
                 is_guess=True,
                 note=(
                     "The ISBN is printed in your reference list, so this link is "
@@ -310,6 +325,7 @@ class OpenLibraryResolver:
         return Resolution(
             confidence=round(best[0], 4) if best else 0.0,
             matched_fields=best[1] if best else [],
+            reference_type="book",
             note=(
                 "This looks like a book, but no OpenLibrary record matched the title, "
                 "author and year closely enough."
