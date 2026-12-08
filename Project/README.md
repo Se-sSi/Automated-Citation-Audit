@@ -131,11 +131,12 @@ That is the whole program. It runs two steps and prints where each file went:
 
 Extraction narrows the document to its bibliography first: it looks for a
 `References` or `Bibliography` heading and sends only the pages from there on, which
-is faster and much less likely to invent an entry from body prose. When no heading is
-found it sends the whole document, and if the narrowing finds nothing it retries on
-the whole document once. The log line `used the reference section only (N of M
-page(s))` shows when this happened. Call `extract_citations_to_json(...,
-reference_only=False)` to always send everything.
+is faster and much less likely to invent an entry from body prose. If the PDF has no
+such heading, extraction stops before any model request, writes an empty list, and
+the run exits successfully — an exam paper or a body-text-only document is never read
+as a bibliography. The log line `used the reference section only (N of M page(s))`
+shows when the narrowing happened. Call `extract_citations_to_json(...,
+reference_only=False)` to audit an unlabelled list and send the whole document.
 
 Both functions are importable, so your own code can run the same two steps:
 
@@ -187,7 +188,7 @@ Everything lives in `config.toml`. The models you have keys for go in a list of
 | `[limits] chunk_tokens` | Text per request, in tokens. Default `3000`; `0` = one request. |
 | `[limits] match_threshold` | Confidence needed to call a link verified. Default `0.75`. |
 | `[resolution] mailto` | Your email. Unlocks Crossref's polite pool. Recommended. |
-| `[resolution] openalex_key_env` | Optional. Environment variable holding the OpenAlex key. |
+| `[resolution] openalex_key_env` | Optional. Environment variable holding the OpenAlex key. Anonymous requests work; a key raises the daily budget. |
 | `[resolution] books` | Resolve books through OpenLibrary. Default `true`. |
 
 ## How a reference gets its link
@@ -200,15 +201,25 @@ verified, and anything less is reported as a guess or left unresolved.
   that resolves can still belong to a different paper. The record is compared with
   the citation first; if it disagrees, the DOI is rejected with an explanation and
   the search starts over.
-- **A DOI Crossref does not hold does not end the search.** The reference is still
-  looked up by title, author and year.
-- **Books go to OpenLibrary, not Crossref.** Crossref is built for articles, so
+- **A DOI Crossref does not hold does not end the search.** OpenAlex is asked for the
+  same DOI, and the reference is still looked up by title, author and year.
+- **OpenAlex is the fallback for everything Crossref misses.** A strict Crossref pass
+  that finds nothing is followed by an OpenAlex search, then by Crossref's forgiving
+  pass. OpenAlex indexes books and chapters that Crossref does not, and its records
+  face the same strict matching rules. It answers anonymous requests, so no key is
+  needed.
+- **Books go to OpenLibrary first, not Crossref.** Crossref is built for articles, so
   searching it for a book title tends to return an article *about* that book, which
   matches on title and year and looks like a clean hit. Books get an ISBN instead.
+  When OpenLibrary finds nothing, OpenAlex gets a turn, then a strict Crossref pass.
 - **A venue mismatch demotes the match to a guess.** A conference paper and its
   journal version share a title and authors, so the venue is what tells them apart.
   A record from a different venue is still reported, but as a guess with the mismatch
   spelled out.
+
+Every accepted record reports which catalogue produced it, how it was found and what
+kind of work it is; the five lookup fields are described under
+[What the output looks like](#what-the-output-looks-like).
 
 ## Choosing where the JSON files go
 
@@ -239,7 +250,7 @@ base_url = "http://localhost:11434/v1"
 models = ["qwen3:4b"]
 ```
 
-Four things worth knowing:
+Six things worth knowing:
 
 - **Switching only, never back.** A model that ran out of capacity is not asked
   again for the rest of the run, so you pay the failure once, not per chunk.
@@ -249,6 +260,16 @@ Four things worth knowing:
   capacity problem, so it stops the run instead of quietly degrading every chunk.
 - **An unset variable means skip, not error.** Keep unused providers in the file;
   they are ignored until the environment variable named by `key_env` is set.
+- **An unreachable endpoint is skipped too.** A refused connection or a timeout moves
+  to the next model. If none answer, the run stops with one line naming the endpoints
+  it tried and what to start, instead of a connection traceback.
+- **A too-large request is split, a rate limit is not.** A size or context refusal
+  (HTTP 413 without a rate-limit body, or a context-length message) halves the page
+  group and retries, because another model would receive the same oversized request.
+  A single page with no reference boundary to split on stops with an explanation
+  instead of silently losing its entries. A 413 that reports a per-minute token
+  budget (`rate_limit_exceeded`, as Groq's free tier does) is a rate limit: the run
+  moves to the next model, whose budget is separate.
 
 ### Seeing the switches
 
@@ -371,13 +392,18 @@ replaces `rawText` with a note saying what was checked and what changed:
   "venue": "Information and Software Technology",
   "source": "https://doi.org/10.1016/j.infsof.2008.08.006",
   "foundSource": true,
-  "rawText": "Verified via crossref-doi (confidence 1.00). Corrections: source corrected to https://doi.org/10.1016/j.infsof.2008.08.006."
+  "rawText": "Verified via crossref-doi (confidence 1.00). Corrections: source corrected to https://doi.org/10.1016/j.infsof.2008.08.006.",
+  "lookupDatabase": "Crossref",
+  "lookupMethod": "doi",
+  "lookupTerms": "10.1016/j.infsof.2008.08.006",
+  "lookupConfidence": 1.0,
+  "referenceType": "article"
 }
 ```
 
-The ten fields never change between the two functions: `id, name, authors,
-correctAuthors, year, correctYear, venue, source, foundSource, rawText`. Five of
-them are worth spelling out:
+Function one writes ten fields: `id, name, authors, correctAuthors, year,
+correctYear, venue, source, foundSource, rawText`. Function two keeps all ten and
+adds five lookup fields. Five of the printed fields are worth spelling out:
 
 - `id` is `r` plus the number the PDF prints (`r12`). A list with no printed numbers
   is numbered in page order (`r1`, `r2`, ...), continuing across requests, so the
@@ -396,6 +422,22 @@ them are worth spelling out:
   reads it to tell a conference paper from its journal version, and to spot a book.
 - `correctAuthors` and `correctYear` are `null` until function two finds a record,
   and stay `null` when it finds nothing.
+
+The five lookup fields function two adds:
+
+- `lookupDatabase` — the catalogue that produced the accepted record: `Crossref`,
+  `OpenAlex`, `OpenLibrary`, or `Printed` when only the PDF's own DOI or URL was
+  kept. `null` when nothing matched and nothing was printed.
+- `lookupMethod` — how it was found: `doi`, `isbn`, `title`, `bibliographic`, `url`,
+  or `null`.
+- `lookupTerms` — the exact DOI, ISBN or query string sent to the catalogue.
+- `lookupConfidence` — the final score, after any venue discount or guess penalty.
+  `null` when no record matched.
+- `referenceType` — `article`, `conference-paper`, `book`, `book-chapter`, `thesis`,
+  `report`, `preprint`, `webpage`, `other`, or `unknown`. It is inferred from the
+  printed entry when nothing matched.
+
+Function one's file never contains these five keys.
 
 Being left unresolved is the normal, correct outcome for anything the tool
 cannot verify. It never invents a link, because a wrong link is worse than none.
@@ -458,7 +500,8 @@ directly. This is handled inside `pdf_text.py` and needs no configuration.
 Free. Every provider listed above gives a free key or runs on your own machine, so
 you are limited by request rate rather than money. Crossref and OpenAlex are free
 too. Sending your email as `[resolution] mailto` gets you into Crossref's polite
-pool, which has the higher limits.
+pool, which has the higher limits. OpenAlex answers anonymous requests; a key set
+through `[resolution] openalex_key_env` only raises its daily budget.
 
 ## How it fits together
 
@@ -479,8 +522,8 @@ citation_audit/
 ```
 
 The chain: `pdf_text` extracts text, `extract` asks the model for citations as
-JSON, `resolve` and `books` check each one against Crossref or OpenLibrary, and
-`verify` folds the answers back into the JSON.
+JSON, `resolve` and `books` check each one against Crossref, OpenAlex or OpenLibrary,
+and `verify` folds the answers back into the JSON.
 
 ## Troubleshooting
 
@@ -538,12 +581,20 @@ by extracting it directly and comparing, since a damaged scan looks similar.
 `[limits] match_threshold` to accept weaker matches, at the cost of some wrong
 matches.
 
-**Accents are missing from a few words** — Google's OpenAI-compatible endpoint
-intermittently returns a NUL character where an accented letter belongs, so the
-letter is lost before the tool ever sees it. Damaged characters are stripped and the
-run reports how many were dropped. Re-running is
-usually enough, since it is intermittent. Names are read from the PDF by the model,
-so accents are otherwise preserved correctly.
+**Accents are missing from a few words** — first check the PDF's own text layer: a
+damaged font encoding can deliver `Acu�a` before the model is involved. The tool
+writes what the layer contains, including `�`, so the loss is visible rather than
+hidden. Some endpoints additionally return a NUL where an accent belongs; those
+unwritable characters, and any lone surrogate, are stripped and the run reports how
+many. Valid accented characters are always written literally, never as `\u` escapes.
+
+**The output is an empty list** — the PDF had no `References` or `Bibliography`
+heading, so nothing was sent to the model. If the list is unlabelled, call
+`extract_citations_to_json(..., reference_only=False)`.
+
+**`Could not reach any configured model endpoint`** — nothing answered. Start the
+local server (`ollama serve`) or set the key for another provider; the message lists
+the endpoints it tried and the last error.
 
 **`HTTP 429 ... quota`** — you hit a free tier's rate limit or daily quota. The run
 moves to the next model by itself; if every model is throttled, wait for the limit

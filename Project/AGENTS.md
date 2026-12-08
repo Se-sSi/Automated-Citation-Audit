@@ -26,7 +26,7 @@ A citation-audit tool (course PA1485). Two public functions, both exported from
 Run it: set `PDF_FILE` (plus optionally `RAW_JSON_FILE`, `RESOLVED_JSON_FILE`,
 `DEBUG`) at the top of `main.py`, then `python main.py`.
 
-### The JSON object — 10 fields, fixed contract
+### The JSON object — 10 printed fields, plus 5 lookup fields from function two
 
 `id, name, authors, correctAuthors, year, correctYear, venue, source, foundSource, rawText`
 
@@ -36,6 +36,14 @@ Run it: set `PDF_FILE` (plus optionally `RAW_JSON_FILE`, `RESOLVED_JSON_FILE`,
   the matched catalogue record, brings `name`/`source` up to the verified values, and
   replaces `rawText` with a code-written note (`Verified via ...` /
   `GUESS (not verified) ...` / `Unresolved: ...`).
+- Function two also adds five flat lookup fields: `lookupDatabase`, `lookupMethod`,
+  `lookupTerms`, `lookupConfidence`, `referenceType`. `CitationItem.to_dict()` omits
+  them unless `lookup=True`, so function one's file keeps the ten-field contract.
+  Database is `Crossref`, `OpenAlex`, `OpenLibrary` or `Printed`; method is `doi`,
+  `isbn`, `title`, `bibliographic` or `url`; terms is the exact DOI/ISBN/query sent;
+  confidence is the final post-discount score; reference type is `article`,
+  `conference-paper`, `book`, `book-chapter`, `thesis`, `report`, `preprint`,
+  `webpage`, `other` or `unknown` (inferred from the printed entry when unresolved).
 - `venue` is printed data and travels through unchanged; function two uses it to tell
   a conference paper from its journal version and to recognise books.
 - `year` is always a string. `foundSource` is true whenever `source` is non-empty.
@@ -61,7 +69,8 @@ citation_audit/
     books.py                OpenLibrary by ISBN
     models.py               RawCitation, CitationItem (camelCase aliases), Resolution
     errors.py               ConfigurationError, ModelRequestError,
-                            TruncatedResponseError, OutputError, PdfExtractionError
+                            RequestTooLargeError, TruncatedResponseError, OutputError,
+                            PdfExtractionError
 ```
 
 The repository root holds `LICENSE` and the only `.gitignore`. That file's
@@ -90,6 +99,18 @@ committed no matter which directory it is run from.
 - **Cut-off answers recover.** `finish_reason` of `length`/`max_tokens` raises
   `TruncatedResponseError`, the page group halves and retries recursively, so no
   reference is silently lost.
+- **Oversized requests split, and unavailable providers fail over.** A size or
+  context refusal raises `RequestTooLargeError`, which halves the page group the same
+  way; a single page with no reference boundary stops with an explanation instead of
+  returning an empty list. A 413 carrying a per-minute token budget is treated as a
+  rate limit, not a size problem, because the next model has its own budget. A
+  refused connection, a timeout or a rate limit counts as capacity, so the router
+  tries the next model; if none answer, the run stops with one message naming the
+  endpoints and `ollama serve`.
+- **No references section means no model request.** With `reference_only` on (the
+  default), a PDF with no References/Bibliography heading writes an empty list and
+  exits successfully. The old whole-document retry is gone; `reference_only=False`
+  remains the explicit whole-document opt-in.
 - **Every JSON write is atomic and live** (`write_json_atomic`: temp file +
   `os.replace`) — after each chunk in function one, after each lookup in `main.py`.
 - **No reference is merged away, and the id is the printed number.** Every entry the
@@ -104,6 +125,10 @@ committed no matter which directory it is run from.
   ambiguity guard; anything from the forgiving second pass is labelled
   `GUESS (not verified)` in the note, never "Verified". Unresolved is a normal,
   correct outcome; a wrong link is worse than no link.
+- **OpenAlex is a real fallback.** A printed DOI missing from Crossref is tried in
+  OpenAlex; a strict Crossref search with no match is followed by an OpenAlex search,
+  then the forgiving Crossref pass; a book goes OpenLibrary → OpenAlex → strict
+  Crossref. Anonymous requests are used unless `OPENALEX_API_KEY` is set.
 - `config.toml` is the single config — tracked, no secrets, comments one line only;
   longer instructions belong in README. Its `[prompt] task` **is** the instruction:
   there is no hardcoded fallback prompt, so it is required and must list exactly the
@@ -182,6 +207,12 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
 
 ## Current state and open threads
 
+- **Lookup metadata, OpenAlex fallback, no-reference stop, error recovery**
+  (2026-12-08): resolved entries carry five flat lookup fields; function one's file
+  stays at ten. OpenAlex is an anonymous fallback for DOIs, searches and books.
+  Extraction writes `[]` and exits 0 when there is no bibliography. Oversized
+  requests split (`RequestTooLargeError`), connection failures fail over, and
+  `main.py` prints a one-line error with exit code 1 instead of a traceback.
 - The text-report flow was **removed entirely** (commit "Remove the text-report flow
   and legacy config shims"): `pipeline.py`, `report.py`, `ResolvedCitation`,
   `reference_number`, `cited_on_pages`, the shared-DOI collision flag, the `[output]`
@@ -227,7 +258,8 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
 - **Defaults removed** (same decision): there is no hardcoded citation prompt — an
   empty `[prompt] task` is a `ConfigurationError`, and a blank `prompt=` override
   raises before any request. `max_pages` was deleted from both public functions;
-  extraction always reads the whole document and `reference_only` narrows it.
+  extraction reads the bibliography when `reference_only` is on, and stops before the
+  model when the PDF has no such section.
 - **Prompt-only field consistency** (decided by the user 2026-10-20): do not add
   deterministic normalization of model output. The `[prompt]` text and `RawCitation`
   descriptions now require full printed author names (no surname-only lists, no
