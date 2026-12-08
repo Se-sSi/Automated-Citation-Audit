@@ -37,6 +37,10 @@ from .pdf_text import (
 )
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# A lone surrogate cannot be encoded as UTF-8, so a model that returns one would
+# crash the write. Valid characters, including the U+FFFD a damaged PDF font layer
+# produces, are kept exactly as they came out of the document.
+_SURROGATES = re.compile(r"[\ud800-\udfff]")
 _TEXT_FIELDS = ("title", "venue", "doi", "url", "raw_reference_text")
 
 # A reference number at the start of the entry: "[12]", "(12)" or "12.". Every form is
@@ -57,16 +61,17 @@ class Extraction:
 
 
 def _strip_control_chars(value: str) -> str:
-    """Drop control characters that cannot occur in real bibliographic text."""
-    return _CONTROL_CHARS.sub("", value)
+    """Drop control characters and lone surrogates that cannot be written as UTF-8."""
+    return _SURROGATES.sub("", _CONTROL_CHARS.sub("", value))
 
 
 def _repair_citation(citation: RawCitation) -> int:
-    """Strip damaged characters from every text field, returning how many were dropped.
+    """Strip unwritable characters from every text field, returning how many were dropped.
 
     The OpenAI-compatible endpoint intermittently returns a NUL where an accented
-    character belongs, so the character is lost before we ever see it. Removing it
-    keeps the output readable instead of printing a NUL glyph.
+    character belongs, so the character is lost before we ever see it. A lone surrogate
+    would abort the UTF-8 write outright. Removing both keeps the output readable
+    instead of printing a NUL glyph or crashing the run.
     """
     dropped = 0
     for field in _TEXT_FIELDS:
@@ -285,7 +290,7 @@ def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instructio
     citations = merge_citations(batches)
     dropped = sum(_repair_citation(citation) for citation in citations)
     if dropped:
-        log(f"      dropped {dropped} damaged character(s) the model returned as NUL.")
+        log(f"      dropped {dropped} unwritable character(s) the model returned.")
     return citations, len(groups)
 
 
