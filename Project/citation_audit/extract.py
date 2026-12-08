@@ -23,6 +23,7 @@ from .errors import (
     ConfigurationError,
     ModelRequestError,
     OutputError,
+    RequestTooLargeError,
     TruncatedResponseError,
 )
 from .model_router import ModelRouter, make_router
@@ -220,10 +221,11 @@ def _split_page_at_reference(page: Page) -> tuple[Page, Page] | None:
 
 def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
                    instruction: str, log, trace) -> list[RawCitation]:
-    """Ask the model for one group of pages, halving the group when the answer is cut off.
+    """Ask the model for one group of pages, halving it when the request is rejected.
 
     A small model asked for a long list runs out of output tokens partway through, and
-    a truncated answer would silently lose every reference after the cut. The same
+    a truncated answer would silently lose every reference after the cut. A provider
+    can also reject the request outright as too large for its context or plan. The same
     pages asked as two smaller requests keep each list short enough to finish, so
     nothing is dropped without a second attempt.
     """
@@ -231,17 +233,30 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
     user = f"{instruction}\n\n--- DOCUMENT ---\n{document}\n--- END DOCUMENT ---"
     try:
         result = router.complete(cfg.system_prompt, user, CitationList)
-    except TruncatedResponseError:
+    except (TruncatedResponseError, RequestTooLargeError) as exc:
+        too_large = isinstance(exc, RequestTooLargeError)
+        problem = (
+            "the request was too large for the provider"
+            if too_large
+            else "the model's answer was cut off"
+        )
         if len(group) == 1:
             halves = _split_page_at_reference(group[0])
             if halves is not None:
                 log(
-                    "      the model's answer was cut off; retrying the two halves of "
-                    f"page {group[0].number} separately."
+                    f"      {problem}; retrying the two halves of page "
+                    f"{group[0].number} separately."
                 )
                 return _extract_group([halves[0]], cfg, router, instruction, log, trace) + (
                     _extract_group([halves[1]], cfg, router, instruction, log, trace)
                 )
+            if too_large:
+                raise RequestTooLargeError(
+                    f"Page {group[0].number} is still too large for the provider after "
+                    "splitting, and it has no reference boundary to split on. Lower "
+                    "[limits] chunk_tokens in config.toml, or raise the provider's "
+                    "token or context limit."
+                ) from exc
             log(
                 "      the model's answer was cut off and this page has no reference "
                 "boundary to split on, so its entries were lost. Raise "
@@ -252,7 +267,7 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
         half = split_index_at_reference_boundary(group, len(group) // 2)
         left = f"pages {group[0].number}-{group[half - 1].number}"
         right = f"pages {group[half].number}-{group[-1].number}"
-        log(f"      the model's answer was cut off; retrying {left} and {right} separately.")
+        log(f"      {problem}; retrying {left} and {right} separately.")
         return _extract_group(group[:half], cfg, router, instruction, log, trace) + (
             _extract_group(group[half:], cfg, router, instruction, log, trace)
         )

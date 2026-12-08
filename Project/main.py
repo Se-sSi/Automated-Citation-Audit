@@ -67,6 +67,10 @@ def main() -> None:
         level=logging.INFO if DEBUG else logging.WARNING,
         format="%(levelname)s: %(message)s",
     )
+    # The SDK and its HTTP layers log every retry at INFO, which with DEBUG on buries
+    # the model switches and the one error that matters under a stream of attempts.
+    for noisy in ("httpx", "httpcore", "openai"):
+        logging.getLogger(noisy).setLevel(logging.WARNING)
     try:
         raw_path = extract_citations_to_json(
             PDF_FILE, RAW_JSON_FILE, progress=True, debug=DEBUG
@@ -106,7 +110,11 @@ def main() -> None:
                 write_json_atomic(target, resolved)
                 print(f"  [{position}/{len(raw)}] wrote {target.name}")
     except CitationAuditError as exc:
-        sys.exit(f"error: {exc}")
+        print(f"error: {exc}", file=sys.stderr)
+        sys.exit(1)
+    except KeyboardInterrupt:
+        print("interrupted", file=sys.stderr)
+        sys.exit(130)
 
     print(f"\nExtracted citations: {raw_path}")
     print(f"Resolved citations:  {target}")

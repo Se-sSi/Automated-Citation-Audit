@@ -16,6 +16,7 @@ from .errors import (
     ModelRequestError,
     OutputError,
     PdfExtractionError,
+    RequestTooLargeError,
     TruncatedResponseError,
 )
 from .extract import extract_citations_to_json
@@ -44,6 +45,7 @@ __all__ = [
     "OutputError",
     "PdfExtractionError",
     "RawCitation",
+    "RequestTooLargeError",
     "Resolution",
     "Settings",
     "TruncatedResponseError",
