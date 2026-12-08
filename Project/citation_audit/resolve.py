@@ -717,7 +717,15 @@ class CrossrefResolver:
     ) -> Resolution:
         """Run one matching pass, returning an unresolved result if nothing clears it."""
         threshold = RELAXED_MATCH_THRESHOLD if relaxed else self._threshold
-        terms = self._query_terms(citation, relaxed=relaxed)
+        if database == "OpenAlex":
+            # OpenAlex searches title, abstract and full text, not the byline, and
+            # treats every word as required. Authors and a year in the query would
+            # therefore filter out the right record; the title alone finds it.
+            terms = " ".join(citation.title.split()) or normalize_text(
+                citation.raw_reference_text
+            )[:400]
+        else:
+            terms = self._query_terms(citation, relaxed=relaxed)
         if database == "OpenAlex":
             candidates = self._openalex_search(terms)
         else:
