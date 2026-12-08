@@ -58,6 +58,9 @@ def _short_reason(exc: Exception) -> str:
     else:
         rows = [row.strip() for row in text.splitlines() if row.strip()]
         line = rows[0] if rows else exc.__class__.__name__
+    # The callers add their own full stop; a reason that already ends in one would
+    # otherwise read "... Connection error.."
+    line = line.rstrip(". ")
     if len(line) > _MAX_REASON_CHARS:
         line = line[: _MAX_REASON_CHARS - 1].rstrip() + "…"
     return line
