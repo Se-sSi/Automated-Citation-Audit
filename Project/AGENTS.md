@@ -121,6 +121,14 @@ committed no matter which directory it is run from.
   suffix (`r12b`) instead of dropping an entry. The numbers are read from the PDF text
   before the model runs (`printed_numbers`), so the ids follow what the document
   prints; a number the model invents for an unnumbered list is ignored.
+- **Entries stay in the manuscript's page order.** `_document_order` groups a
+  request's citations by the page whose text contains them, sorts each page by the
+  numbers it prints (or by text position when it prints none), and keeps the pages in
+  document order. A two-column bibliography page can arrive column by column — the
+  example manuscript's page 10 text starts with [7]-[14], then [1]-[6], then
+  [15]-[30] — so copying the text in order would put the entries out of manuscript
+  order. One entry the page text cannot place leaves the model's order alone, because
+  a partial sort can be worse than none.
 - **Matching stays conservative**: `score_match` threshold 0.75 with vetoes and an
   ambiguity guard; anything from the forgiving second pass is labelled
   `GUESS (not verified)` in the note, never "Verified". Unresolved is a normal,
@@ -212,6 +220,13 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
 
 ## Current state and open threads
 
+- **Bibliography order follows the printed page** (2026-12-09): function one sorts
+  each page's entries by the numbers that page prints (or by text position when it
+  prints none) before assigning ids, and keeps pages in document order. This repairs
+  a two-column page whose text extraction arrives column by column: manuscript 2's
+  page 10 came back as [7]-[14], [1]-[6], [15]-[30] and now comes out r1, r2, ... in
+  printed order. An entry that cannot be found in the page text leaves the model's
+  order unchanged.
 - **Lookup metadata, OpenAlex fallback, no-reference stop, error recovery**
   (2026-12-08): resolved entries carry five flat lookup fields; function one's file
   stays at ten. OpenAlex is an anonymous fallback for DOIs, searches and books.

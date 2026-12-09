@@ -191,6 +191,93 @@ def default_json_path(pdf_path: str | Path) -> Path:
     return path.with_name(f"{path.stem}_citations.json")
 
 
+# How much of an entry's text to look for, longest first. A model may drop Markdown
+# emphasis or a printed number from the copy while the rest still matches, so a shorter
+# prefix is tried before giving up.
+_ORDER_NEEDLE_LENGTHS = (120, 60, 30)
+
+
+def _fold_for_order(value: str) -> str:
+    """Case and whitespace folded, so a line break or spacing cannot hide a match."""
+    return " ".join(value.casefold().split())
+
+
+def _locate_entry(haystack: str, citation: RawCitation) -> int:
+    """Where this entry starts in the folded page text, or -1 if it cannot be found."""
+    for value in (citation.raw_reference_text, citation.title, citation.doi, citation.url):
+        folded = _fold_for_order(value)
+        for length in _ORDER_NEEDLE_LENGTHS:
+            needle = folded[:length]
+            if needle:
+                position = haystack.find(needle)
+                if position >= 0:
+                    return position
+    return -1
+
+
+def _page_haystacks(pages: list[Page]) -> list[tuple[int, str, set[int]]]:
+    """One folded text and its printed numbers per page, joining a split page's halves."""
+    haystacks: list[tuple[int, str, set[int]]] = []
+    for page in pages:
+        folded = _fold_for_order(page.text)
+        numbers = printed_numbers([page])
+        if haystacks and haystacks[-1][0] == page.number:
+            previous = haystacks[-1]
+            haystacks[-1] = (page.number, f"{previous[1]}\n{folded}", previous[2] | numbers)
+        else:
+            haystacks.append((page.number, folded, numbers))
+    return haystacks
+
+
+def _document_order(pages: list[Page], citations: list[RawCitation]) -> list[RawCitation]:
+    """Put each page's entries in the order that page prints them.
+
+    A two-column page can reach the text column by column rather than line by line:
+    the example manuscript's bibliography page arrives as [7]-[14], then [1]-[6], then
+    [15]-[30], so copying the text in order looks as if the references were shuffled.
+    The number each entry prints is the manuscript's own ordering, so a page that
+    prints numbers is sorted by them. A page with no numbers is sorted by where each
+    entry's text starts, because there is no better key; a number the model adds to an
+    unnumbered list does not count, just as it does not become an id.
+
+    Pages keep their document order: only the entries inside a page move. If an entry
+    cannot be found in the page text, the model's order is left alone, because a
+    partial sort could move a placed entry past one that should follow it.
+    """
+    if len(citations) < 2:
+        return citations
+    haystacks = _page_haystacks(pages)
+    placements: list[tuple[int, int]] = []
+    for citation in citations:
+        for index, (_number, text, _printed) in enumerate(haystacks):
+            position = _locate_entry(text, citation)
+            if position >= 0:
+                placements.append((index, position))
+                break
+        else:
+            return citations
+
+    ordered: list[RawCitation] = []
+    for index in range(len(haystacks)):
+        members = [
+            (position, citation)
+            for (page_index, position), citation in zip(placements, citations, strict=True)
+            if page_index == index
+        ]
+        if len(members) > 1:
+            printed = haystacks[index][2]
+            numbers = [
+                _printed_number(citation.raw_reference_text) for _position, citation in members
+            ]
+            numbered = all(number in printed for number in numbers)
+            if numbered and len(set(numbers)) == len(numbers):
+                members.sort(key=lambda pair: _printed_number(pair[1].raw_reference_text))
+            else:
+                members.sort(key=lambda pair: pair[0])
+        ordered.extend(citation for _position, citation in members)
+    return ordered
+
+
 def _split_page_at_reference(page: Page) -> tuple[Page, Page] | None:
     """Split one page at the reference nearest its middle, or return None.
 
@@ -295,7 +382,9 @@ def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instructio
         span = f"pages {group[0].number}-{group[-1].number}"
         log(f"  [{position}/{len(groups)}] extracting citations from {span}...")
         trace(f"  [{position}/{len(groups)}] asking {router.label}")
-        found = _extract_group(group, cfg, router, instruction, log, trace)
+        found = _document_order(
+            group, _extract_group(group, cfg, router, instruction, log, trace)
+        )
         for switch in router.switches[switched:]:
             trace(f"  !! model switch: {switch.from_label} -> {switch.to_label}")
             trace(f"     reason: {switch.reason}")

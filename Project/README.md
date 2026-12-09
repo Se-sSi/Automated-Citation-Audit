@@ -420,6 +420,11 @@ adds five lookup fields. Five of the printed fields are worth spelling out:
   keeps its id with a letter suffix (`r12b`) instead of replacing the first.
   References are never merged or dropped; the only exception is one entry a page
   boundary cut in half, which is put back together as the single reference it is.
+  The list reads in the order the manuscript prints it: each page's entries are
+  ordered by their printed number, or by where their text starts when the page prints
+  no numbers, and the pages keep their document order. This matters because a
+  two-column page can reach the text column by column, so the printed order is not
+  always the order the text arrives in.
 - `year` is always a string, never a number, so a stray value cannot break the file.
 - `foundSource` is `true` whenever `source` holds anything, and `false` when it is
   empty. An unresolved citation that printed a DOI keeps that DOI as `source`, so
