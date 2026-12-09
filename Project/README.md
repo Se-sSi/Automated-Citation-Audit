@@ -602,7 +602,10 @@ many. Valid accented characters are always written literally, never as `\u` esca
 
 **The output is an empty list** — the PDF had no `References` or `Bibliography`
 heading, so nothing was sent to the model. If the list is unlabelled, call
-`extract_citations_to_json(..., reference_only=False)`.
+`extract_citations_to_json(..., reference_only=False)`. An empty list is not written
+just because a model failed on a reference section that prints numbers: that answer is
+retried, then split into smaller requests, and finally stops with an error naming the
+page instead.
 
 **`Could not reach any configured model endpoint`** — nothing answered. Start the
 local server (`ollama serve`) or set the key for another provider; the message lists

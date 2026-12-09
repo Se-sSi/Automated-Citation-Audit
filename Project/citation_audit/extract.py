@@ -95,8 +95,15 @@ def _repair_citation(citation: RawCitation) -> int:
 
 
 def _printed_number(raw_reference_text: str) -> int | None:
-    """The number the PDF prints at the start of the entry, or None when unnumbered."""
-    match = _PRINTED_NUMBER.match(raw_reference_text)
+    """The number the PDF prints at the start of the entry, or None when unnumbered.
+
+    A model occasionally leaves the Markdown list marker on the entry even though the
+    prompt forbids it (`- [14] ...`). The dash is formatting, not part of the number,
+    so it is stripped before the match just as `printed_numbers` strips it from the
+    page text.
+    """
+    probe = raw_reference_text.strip().lstrip("-*+>").strip()
+    match = _PRINTED_NUMBER.match(probe)
     if match is None:
         return None
     return int(match.group(1) or match.group(2) or match.group(3))
@@ -358,7 +365,61 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
         return _extract_group(group[:half], cfg, router, instruction, log, trace) + (
             _extract_group(group[half:], cfg, router, instruction, log, trace)
         )
-    return [c for c in result.citations if has_content(c)]
+    found = [c for c in result.citations if has_content(c)]
+    if found or not printed_numbers(group):
+        return found
+
+    # Pages that print numbered entries cannot really contain none. A dense
+    # two-column bibliography has made a model answer with an empty list; asking the
+    # same pages again usually returns them, and the list is never silently written as
+    # empty.
+    log(
+        "      the model returned no entries for pages that print numbered "
+        "references; asking again."
+    )
+    try:
+        retry = router.complete(cfg.system_prompt, user, CitationList)
+    except (TruncatedResponseError, RequestTooLargeError):
+        retry = None
+    if retry is not None:
+        found = [c for c in retry.citations if has_content(c)]
+        if found:
+            return found
+    return _split_empty_group(group, cfg, router, instruction, log, trace)
+
+
+def _split_empty_group(group: list[Page], cfg: Settings, router: ModelRouter,
+                       instruction: str, log, trace) -> list[RawCitation]:
+    """Split pages the model insists hold no entries, then ask again per part.
+
+    The caller reaches this only when the pages print numbered references and the model
+    returned an empty list twice. Asking the same dense bibliography as smaller
+    requests is the last recovery before giving up. Returning `[]` here would tell the
+    caller the document has no references, which is known to be false.
+    """
+    if len(group) == 1:
+        page = group[0]
+        halves = _split_page_at_reference(page)
+        if halves is not None:
+            log(
+                f"      the model still returned no entries for page {page.number}; "
+                "retrying its two halves separately."
+            )
+            return _extract_group([halves[0]], cfg, router, instruction, log, trace) + (
+                _extract_group([halves[1]], cfg, router, instruction, log, trace)
+            )
+        raise ModelRequestError(
+            f"The model returned no entries for page {page.number}, which prints numbered "
+            "references. Try a different model, or lower [limits] chunk_tokens in "
+            "config.toml."
+        )
+    half = split_index_at_reference_boundary(group, len(group) // 2)
+    left = f"pages {group[0].number}-{group[half - 1].number}"
+    right = f"pages {group[half].number}-{group[-1].number}"
+    log(f"      the model still returned no entries; retrying {left} and {right} separately.")
+    return _extract_group(group[:half], cfg, router, instruction, log, trace) + (
+        _extract_group(group[half:], cfg, router, instruction, log, trace)
+    )
 
 
 def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instruction: str,

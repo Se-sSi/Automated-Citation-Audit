@@ -111,6 +111,12 @@ committed no matter which directory it is run from.
   default), a PDF with no References/Bibliography heading writes an empty list and
   exits successfully. The old whole-document retry is gone; `reference_only=False`
   remains the explicit whole-document opt-in.
+- **An empty answer for numbered pages is retried, never written as empty.** When the
+  pages print entry numbers, a model answer with no entries is a lapse, not an empty
+  bibliography. The same request is sent once more; if it is still empty the page group
+  splits and retries, and a single page with no reference boundary stops with an error
+  naming the page. This is what kept a dense two-column bibliography from being written
+  as `[]`.
 - **Every JSON write is atomic and live** (`write_json_atomic`: temp file +
   `os.replace`) — after each chunk in function one, after each lookup in `main.py`.
 - **No reference is merged away, and the id is the printed number.** Every entry the
@@ -225,8 +231,9 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   prints none) before assigning ids, and keeps pages in document order. This repairs
   a two-column page whose text extraction arrives column by column: manuscript 2's
   page 10 came back as [7]-[14], [1]-[6], [15]-[30] and now comes out r1, r2, ... in
-  printed order. An entry that cannot be found in the page text leaves the model's
-  order unchanged.
+  printed order. A leading Markdown bullet on an entry is ignored when reading its
+  number, because a model occasionally leaves one on. An empty answer for pages that
+  print numbers is retried and then split, never written as an empty list.
 - **Lookup metadata, OpenAlex fallback, no-reference stop, error recovery**
   (2026-12-08): resolved entries carry five flat lookup fields; function one's file
   stays at ten. OpenAlex is an anonymous fallback for DOIs, searches and books.
