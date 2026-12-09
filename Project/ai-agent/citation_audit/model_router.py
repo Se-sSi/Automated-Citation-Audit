@@ -17,8 +17,8 @@ from typing import TypeVar
 from pydantic import BaseModel
 
 from .config import ModelTarget, Settings, default_request_timeout
-from .errors import ModelRequestError
-from .llm_client import OpenAIChatBackend, is_capacity_error
+from .errors import ModelRequestError, RequestTooLargeError
+from .llm_client import OpenAIChatBackend, is_capacity_error, is_connection_error
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +58,9 @@ def _short_reason(exc: Exception) -> str:
     else:
         rows = [row.strip() for row in text.splitlines() if row.strip()]
         line = rows[0] if rows else exc.__class__.__name__
+    # The callers add their own full stop; a reason that already ends in one would
+    # otherwise read "... Connection error.."
+    line = line.rstrip(". ")
     if len(line) > _MAX_REASON_CHARS:
         line = line[: _MAX_REASON_CHARS - 1].rstrip() + "…"
     return line
@@ -170,6 +173,7 @@ class ModelRouter:
     def complete(self, system: str, user: str, schema: type[T]) -> T:
         """Run one request, failing over to the next model when one is out of capacity."""
         attempted: list[str] = []
+        failures: list[Exception] = []
         last: Exception | None = None
 
         while True:
@@ -179,6 +183,11 @@ class ModelRouter:
                 return self._backend(target).complete(system, user, schema)
             except ModelRequestError as exc:
                 last = exc
+                failures.append(exc)
+                if isinstance(exc, RequestTooLargeError):
+                    # The caller splits the input and retries. Another model would
+                    # receive exactly the same oversized request.
+                    raise
                 schema_failure = _is_schema_failure(exc)
                 if not (is_capacity_error(exc) or schema_failure):
                     raise
@@ -193,8 +202,15 @@ class ModelRouter:
                     break
                 self._retire_current(exc)
 
+        if failures and all(is_connection_error(exc) for exc in failures):
+            raise ModelRequestError(
+                "Could not reach any configured model endpoint. Tried "
+                f"{' then '.join(attempted)}. Last error: {_short_reason(last)}. "
+                "Start the local server (for example `ollama serve`) or enable "
+                "another provider in config.toml."
+            ) from last
         raise ModelRequestError(
             "Every configured model is out of capacity, so the audit cannot continue. "
             f"Tried {' then '.join(attempted)}. Last error: {_short_reason(last)}. "
             "Add another model or provider to config.toml, or wait for the limit to reset."
-        )
+        ) from last

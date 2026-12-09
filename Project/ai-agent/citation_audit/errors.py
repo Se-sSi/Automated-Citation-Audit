@@ -23,6 +23,14 @@ class TruncatedResponseError(ModelRequestError):
     """
 
 
+class RequestTooLargeError(ModelRequestError):
+    """The request exceeded the provider's token or context allowance.
+
+    Raised instead of ModelRequestError so the caller splits the pages and retries;
+    switching to another model would only send the same oversized request again.
+    """
+
+
 class ConfigurationError(CitationAuditError):
     """A setting is missing, or still holds an example value."""
 

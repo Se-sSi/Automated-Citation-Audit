@@ -1,12 +1,16 @@
 """Turning a citation into a verified, downloadable link.
 
-The model only reads references. This module finds the links, using Crossref as
-the primary source and OpenAlex as an optional pass for open-access PDFs.
+The model only reads references. This module finds the links, using Crossref as the
+primary source, OpenAlex as a fallback when Crossref has nothing (OpenAlex also
+indexes books and chapters Crossref misses), and OpenLibrary for books in `books.py`.
+Each accepted record carries where it came from, how it was found and what kind of
+work it is, so the resolved JSON can show its working.
 """
 
 from __future__ import annotations
 
 import difflib
+import html
 import logging
 import re
 import time
@@ -49,6 +53,10 @@ _DOI_PATTERN = re.compile(r"10\.\s?\d{4,9}\s?/\s?[^\s\"'<>,;]+", re.IGNORECASE)
 _ISBN_PATTERN = re.compile(r"\b97[89][\d\- ]{10,17}\b")
 _NON_WORD_PATTERN = re.compile(r"[^a-z0-9\s]+")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
+# Inline markup a catalogue record can carry in a title, such as <i> or <sub>. The
+# pattern needs a letter straight after "<", so a title that prints a real less-than
+# sign ("x < y") is left alone.
+_TAG_PATTERN = re.compile(r"</?[a-zA-Z][^<>]*>")
 
 # Publisher and edition words in a reference's venue field mark it as a book.
 # Crossref searches for book titles otherwise return articles about the book, which
@@ -144,6 +152,88 @@ NON_WORK_TYPES = frozenset(
         "component-list",
     }
 )
+
+# The small vocabulary reported as `referenceType`. Crossref's `type` and OpenAlex's
+# `type_crossref` share most names; OpenAlex's coarser `type` adds the rest. Anything
+# not listed is "other": a real record, but not a kind this tool distinguishes.
+REFERENCE_TYPES = {
+    "journal-article": "article",
+    "article": "article",
+    "proceedings-article": "conference-paper",
+    "conference-paper": "conference-paper",
+    "book": "book",
+    "monograph": "book",
+    "edited-book": "book",
+    "reference-book": "book",
+    "book-set": "book",
+    "book-chapter": "book-chapter",
+    "book-section": "book-chapter",
+    "book-part": "book-chapter",
+    "book-track": "book-chapter",
+    "dissertation": "thesis",
+    "thesis": "thesis",
+    "report": "report",
+    "posted-content": "preprint",
+    "preprint": "preprint",
+    "webpage": "webpage",
+    "dataset": "other",
+    "peer-review": "other",
+    "standard": "other",
+    "component": "other",
+    "other": "other",
+}
+
+
+def reference_type_of(item: dict[str, Any]) -> str:
+    """Map a catalogue record's own type onto the reference-type vocabulary."""
+    value = str(item.get("type_crossref") or item.get("type") or "").strip().lower()
+    return REFERENCE_TYPES.get(value, "other")
+
+
+def _openalex_candidate(item: dict[str, Any]) -> dict[str, Any]:
+    """Rewrite an OpenAlex work as the Crossref-shaped record the scorer reads.
+
+    A translation, not a second scoring path: title, author, year and venue mean the
+    same thing in both catalogues, so one matcher can judge both and the conservative
+    rules already agreed for Crossref apply unchanged.
+    """
+    location = item.get("primary_location")
+    venue = ""
+    landing = ""
+    if isinstance(location, dict):
+        source = location.get("source")
+        if isinstance(source, dict):
+            venue = plain_record_text(str(source.get("display_name") or ""))
+        landing = str(location.get("landing_page_url") or "")
+    best = item.get("best_oa_location")
+    if isinstance(best, dict) and not landing:
+        landing = str(best.get("landing_page_url") or "")
+
+    doi = str(item.get("doi") or "")
+    prefix = "https://doi.org/"
+    if doi.lower().startswith(prefix):
+        doi = doi[len(prefix) :]
+
+    year = item.get("publication_year")
+    authors: list[dict[str, str]] = []
+    for authorship in item.get("authorships") or []:
+        if not isinstance(authorship, dict):
+            continue
+        author = authorship.get("author")
+        if isinstance(author, dict) and isinstance(author.get("display_name"), str):
+            name = plain_record_text(author["display_name"])
+            if name:
+                authors.append({"given": "", "family": name})
+
+    return {
+        "DOI": doi,
+        "title": [plain_record_text(str(item.get("display_name") or item.get("title") or ""))],
+        "author": authors,
+        "issued": {"date-parts": [[year]]} if isinstance(year, int) else {},
+        "container-title": [venue] if venue else [],
+        "URL": landing,
+        "type": str(item.get("type_crossref") or item.get("type") or ""),
+    }
 
 
 def normalize_text(value: str) -> str:
@@ -351,11 +441,30 @@ def _guess_note(citation: RawCitation, resolution: Resolution) -> str:
     )
 
 
+def plain_record_text(value: str) -> str:
+    """Turn a catalogue string into the text it is meant to display.
+
+    Publishers deposit titles and names with HTML escapes, sometimes escaped twice:
+    Crossref holds `&amp;#x201C;Active listening&amp;#x201D;` for a title whose first
+    character is a curly quote, and other records carry `&lt;i&gt;` or `<sub>`. Copying
+    that into the resolved JSON shows the marking, not the title. Unescaping until the
+    string stops changing decodes one or two layers; what is left in angle brackets is
+    inline markup and is dropped.
+    """
+    text = value
+    for _ in range(3):
+        decoded = html.unescape(text)
+        if decoded == text:
+            break
+        text = decoded
+    return _TAG_PATTERN.sub("", text).strip()
+
+
 def _first(value: Any) -> str:
     if isinstance(value, list) and value:
         head = value[0]
-        return head if isinstance(head, str) else ""
-    return value if isinstance(value, str) else ""
+        return plain_record_text(head) if isinstance(head, str) else ""
+    return plain_record_text(value) if isinstance(value, str) else ""
 
 
 def _crossref_authors(item: dict[str, Any]) -> list[str]:
@@ -367,7 +476,7 @@ def _crossref_authors(item: dict[str, Any]) -> list[str]:
             part for part in (author.get("given"), author.get("family")) if isinstance(part, str)
         ).strip()
         if name:
-            names.append(name)
+            names.append(plain_record_text(name))
     return names
 
 
@@ -489,8 +598,8 @@ class CrossrefResolver:
         item = payload.get("message")
         return (None, item) if not isinstance(item, dict) else (Resolution(), item)
 
-    def _candidates(self, citation: RawCitation, *, relaxed: bool = False) -> list[dict[str, Any]]:
-        """Ask Crossref for records that might be the cited work.
+    def _query_terms(self, citation: RawCitation, *, relaxed: bool) -> str:
+        """The bibliographic query sent to Crossref or OpenAlex.
 
         The title leads the query. A conference venue is a long string of its own,
         so letting it into the query alongside the title pushes the correct record
@@ -502,11 +611,14 @@ class CrossrefResolver:
             parts.append(citation.venue)
         if not relaxed:
             # A year the citation got wrong actively pushes the right record down
-            # Crossref's ranking, so only the strict pass sends one.
+            # the catalogue's ranking, so only the strict pass sends one.
             parts.append(str(citation.year or ""))
         query = " ".join(part for part in parts if part).strip()
         if not query:
             query = normalize_text(citation.raw_reference_text)[:400]
+        return query
+
+    def _crossref_candidates(self, query: str, *, relaxed: bool) -> list[dict[str, Any]]:
         if not query:
             return []
         params = self._base_params()
@@ -522,6 +634,35 @@ class CrossrefResolver:
         message = payload.get("message")
         items = message.get("items") if isinstance(message, dict) else None
         return [item for item in items if isinstance(item, dict)] if isinstance(items, list) else []
+
+    def _openalex_params(self, extra: dict[str, str] | None = None) -> dict[str, str]:
+        """OpenAlex accepts anonymous requests; a key only raises the daily budget."""
+        params = dict(extra or {})
+        if self._openalex_api_key:
+            params["api_key"] = self._openalex_api_key
+        return params
+
+    def _openalex_by_doi(self, doi: str) -> dict[str, Any] | None:
+        payload = self._get(
+            f"{OPENALEX_WORKS_URL}/https://doi.org/{doi}", self._openalex_params()
+        )
+        if not isinstance(payload, dict) or not payload.get("id"):
+            return None
+        return payload
+
+    def _openalex_search(self, query: str) -> list[dict[str, Any]]:
+        if not query:
+            return []
+        payload = self._get(
+            OPENALEX_WORKS_URL,
+            self._openalex_params(
+                {"search": query, "per-page": str(CROSSREF_MAX_CANDIDATES)}
+            ),
+        )
+        results = payload.get("results") if isinstance(payload, dict) else None
+        if not isinstance(results, list):
+            return []
+        return [_openalex_candidate(item) for item in results if isinstance(item, dict)]
 
     def _enrich_from_openalex(self, resolution: Resolution) -> None:
         if not self._openalex_api_key or not resolution.doi:
@@ -554,7 +695,11 @@ class CrossrefResolver:
         return resolution
 
     def _rank(
-        self, citation: RawCitation, *, relaxed: bool = False
+        self,
+        citation: RawCitation,
+        candidates: list[dict[str, Any]],
+        *,
+        relaxed: bool = False,
     ) -> tuple[list[tuple[float, list[str], dict[str, Any]]], set[int | None]]:
         """Score every candidate, best first, plus the years that were rejected.
 
@@ -566,7 +711,7 @@ class CrossrefResolver:
         conflict_years: set[int | None] = set()
         gap = RELAXED_YEAR_CONFLICT_GAP if relaxed else YEAR_CONFLICT_GAP
 
-        for candidate in self._candidates(citation, relaxed=relaxed):
+        for candidate in candidates:
             if not _candidate_is_usable(citation, candidate):
                 continue
             year = _crossref_year(candidate)
@@ -593,10 +738,25 @@ class CrossrefResolver:
         )
         return ranked, conflict_years
 
-    def _resolve_by_search(self, citation: RawCitation, *, relaxed: bool) -> Resolution:
+    def _resolve_by_search(
+        self, citation: RawCitation, *, relaxed: bool, database: str = "Crossref"
+    ) -> Resolution:
         """Run one matching pass, returning an unresolved result if nothing clears it."""
         threshold = RELAXED_MATCH_THRESHOLD if relaxed else self._threshold
-        ranked, conflicts = self._rank(citation, relaxed=relaxed)
+        if database == "OpenAlex":
+            # OpenAlex searches title, abstract and full text, not the byline, and
+            # treats every word as required. Authors and a year in the query would
+            # therefore filter out the right record; the title alone finds it.
+            terms = " ".join(citation.title.split()) or normalize_text(
+                citation.raw_reference_text
+            )[:400]
+        else:
+            terms = self._query_terms(citation, relaxed=relaxed)
+        if database == "OpenAlex":
+            candidates = self._openalex_search(terms)
+        else:
+            candidates = self._crossref_candidates(terms, relaxed=relaxed)
+        ranked, conflicts = self._rank(citation, candidates, relaxed=relaxed)
         if not ranked:
             if conflicts:
                 years = sorted({str(c) for c in conflicts})
@@ -611,7 +771,7 @@ class CrossrefResolver:
                 )
             return Resolution(
                 confidence=0.0,
-                note="Crossref returned no candidates.",
+                note=f"{database} returned no candidates.",
             )
 
         best_score, best_fields, best_item = ranked[0]
@@ -641,6 +801,12 @@ class CrossrefResolver:
             )
 
         found_doi = normalize_doi(str(best_item.get("DOI") or ""))
+        if database == "OpenAlex":
+            resolved_via = "openalex-bibliographic"
+        elif relaxed:
+            resolved_via = "crossref-bibliographic-relaxed"
+        else:
+            resolved_via = "crossref-bibliographic"
         resolution = Resolution(
             doi=found_doi,
             doi_url=f"https://doi.org/{found_doi}" if found_doi else "",
@@ -648,9 +814,11 @@ class CrossrefResolver:
             oa_pdf_url="",
             confidence=round(best_score, 4),
             matched_fields=best_fields,
-            resolved_via=(
-                "crossref-bibliographic-relaxed" if relaxed else "crossref-bibliographic"
-            ),
+            resolved_via=resolved_via,
+            database=database,
+            method="bibliographic",
+            terms=terms,
+            reference_type=reference_type_of(best_item),
             **_record_of(best_item),
         )
 
@@ -663,13 +831,27 @@ class CrossrefResolver:
             resolution.confidence = round(best_score * VENUE_CONFLICT_DISCOUNT, 4)
             resolution.is_guess = True
             resolution.note = (
-                f"This is the closest record Crossref has, but it is published in "
+                f"This is the closest record {database} has, but it is published in "
                 f"{record_venue or 'an unnamed venue'}, and your reference list says "
                 f"{citation.venue}. It is probably a different work, so treat this "
                 "as a guess and check it by hand."
             )
 
-        self._enrich_from_openalex(resolution)
+        if database == "Crossref":
+            self._enrich_from_openalex(resolution)
+        return resolution
+
+    def resolve_openalex(self, citation: RawCitation) -> Resolution:
+        """Search OpenAlex alone, for book references OpenLibrary could not link.
+
+        Cached separately from `resolve`, because a book goes through OpenLibrary and
+        a Crossref pass before this one; reusing the answer avoids asking twice.
+        """
+        key = f"openalex:{citation_key(citation)}"
+        if key in self._cache:
+            return self._cache[key]
+        resolution = self._resolve_by_search(citation, relaxed=False, database="OpenAlex")
+        self._cache[key] = resolution
         return resolution
 
     def _resolve_uncached(self, citation: RawCitation) -> Resolution:
@@ -689,6 +871,10 @@ class CrossrefResolver:
         strict = self._resolve_by_search(citation, relaxed=False)
         if strict.linked:
             return strict
+
+        openalex = self.resolve_openalex(citation)
+        if openalex.linked:
+            return openalex
 
         relaxed = self._resolve_by_search(citation, relaxed=True)
         if relaxed.linked:
@@ -710,11 +896,18 @@ class CrossrefResolver:
         record is compared with the citation first.
         """
         _, item = self._resolve_by_doi(doi)
+        database = "Crossref"
+        if item is None:
+            work = self._openalex_by_doi(doi)
+            if work is not None:
+                item = _openalex_candidate(work)
+                database = "OpenAlex"
         if item is None:
             return Resolution(
                 note=(
-                    f"The reference list prints DOI {doi}, but Crossref has no record "
-                    "under it. No link is shown for a DOI that does not resolve."
+                    f"The reference list prints DOI {doi}, but neither Crossref nor "
+                    "OpenAlex has a record under it. No link is shown for a DOI that "
+                    "does not resolve."
                 ),
             )
 
@@ -722,7 +915,7 @@ class CrossrefResolver:
         if item_type in NON_WORK_TYPES:
             return Resolution(
                 note=(
-                    f"The reference list prints DOI {doi}, but Crossref classifies it "
+                    f"The reference list prints DOI {doi}, but {database} classifies it "
                     f"as a {item_type}, not a citable work. This is usually a stray "
                     "identifier rather than the paper that was cited."
                 ),
@@ -754,8 +947,13 @@ class CrossrefResolver:
             landing_url=str(item.get("URL") or ""),
             confidence=round(score, 4),
             matched_fields=[*fields, "doi"],
-            resolved_via="crossref-doi",
+            resolved_via=f"{database.lower()}-doi",
+            database=database,
+            method="doi",
+            terms=doi,
+            reference_type=reference_type_of(item),
             **_record_of(item),
         )
-        self._enrich_from_openalex(resolution)
+        if database == "Crossref":
+            self._enrich_from_openalex(resolution)
         return resolution

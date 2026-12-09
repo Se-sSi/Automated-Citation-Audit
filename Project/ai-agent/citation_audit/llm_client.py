@@ -8,7 +8,7 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel
 
-from .errors import ModelRequestError, TruncatedResponseError
+from .errors import ModelRequestError, RequestTooLargeError, TruncatedResponseError
 
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
@@ -39,6 +39,47 @@ _CAPACITY_MARKERS = (
     "capacity",
     "try again later",
     "timeout",
+)
+
+# Wording that means the endpoint could not be reached at all. Retrying another
+# provider is the only useful response: the request never reached a model.
+_CONNECTION_MARKERS = (
+    "connection error",
+    "connection refused",
+    "connection reset",
+    "connect error",
+    "server disconnected",
+    "network is unreachable",
+    "no route to host",
+    "name resolution",
+    "getaddrinfo",
+    "temporary failure",
+    "timed out",
+    "timeout",
+)
+
+# Wording that means the request itself is too big for the model or the plan. Splitting
+# the pages is the fix; switching models would send the same oversized request again.
+_REQUEST_TOO_LARGE_MARKERS = (
+    "request too large",
+    "payload too large",
+    "context_length_exceeded",
+    "maximum context length",
+    "context length",
+    "too many tokens",
+    "reduce the length",
+)
+
+# A provider can report a per-minute token budget as HTTP 413, not just 429: Groq does,
+# with `"code": "rate_limit_exceeded"` and "on tokens per minute (TPM)". Splitting the
+# pages cannot help there, because the same minutes are spent either way; the answer is
+# the next model, whose budget is separate. These markers override the size reading.
+_RATE_LIMIT_MARKERS = (
+    "rate_limit_exceeded",
+    "tokens per minute",
+    "requests per minute",
+    "(tpm)",
+    "(rpm)",
 )
 
 # Wording that means the target is misconfigured, so switching models cannot help.
@@ -86,18 +127,60 @@ def _looks_like_completion_cap(exc: Exception) -> bool:
     return any(marker in message for marker in _COMPLETION_CAP_MARKERS)
 
 
-def is_capacity_error(exc: Exception) -> bool:
-    """True when the request failed because this model or key is out of capacity.
+def is_connection_error(exc: Exception) -> bool:
+    """True when the endpoint could not be reached, rather than refusing the request.
 
-    Covers HTTP 429 and 503 from any provider, plus the wording they use. Only these
-    failures are worth retrying somewhere else: a rejected key or a bad model name
-    will be rejected by the next target too, so failing loudly is the honest answer.
+    A refused connection, a DNS failure and a timeout all mean the same thing to the
+    caller: this provider is not answering, so try the next one.
+    """
+    from openai import APIConnectionError, APITimeoutError
+
+    if isinstance(exc, APIConnectionError | APITimeoutError):
+        return True
+    message = str(exc).lower()
+    return any(marker in message for marker in _CONNECTION_MARKERS)
+
+
+def _is_rate_limit_message(exc: Exception) -> bool:
+    message = str(exc).lower()
+    return any(marker in message for marker in _RATE_LIMIT_MARKERS)
+
+
+def is_request_too_large(exc: Exception) -> bool:
+    """True when the request exceeded the model's context or size allowance.
+
+    A 413 is usually a size refusal, but Groq also uses it for a per-minute token
+    budget. That one says so in the body, and belongs to `is_capacity_error` instead:
+    no amount of splitting makes a minute's budget last longer.
     """
     from openai import APIStatusError
 
+    if _is_rate_limit_message(exc):
+        return False
+    if isinstance(exc, APIStatusError) and exc.status_code == 413:
+        return True
+    message = str(exc).lower()
+    return any(marker in message for marker in _REQUEST_TOO_LARGE_MARKERS)
+
+
+def is_capacity_error(exc: Exception) -> bool:
+    """True when the request failed because this model, key or endpoint is unavailable.
+
+    Covers HTTP 429 and 503 from any provider, a 413 that reports a per-minute token
+    budget, the wording they use, and an endpoint that cannot be reached at all. Only
+    these failures are worth retrying somewhere else: a rejected key or a bad model
+    name will be rejected by the next target too, so failing loudly is the honest
+    answer.
+    """
+    from openai import APIConnectionError, APIStatusError, APITimeoutError
+
+    if isinstance(exc, APIConnectionError | APITimeoutError):
+        return True
     if isinstance(exc, APIStatusError) and exc.status_code in _RETRYABLE_STATUS:
         return True
     message = str(exc).lower()
+    if is_connection_error(exc):
+        return True
     looks_full = _CAPACITY_STATUS_PATTERN.search(message) or any(
         marker in message for marker in _CAPACITY_MARKERS
     )
@@ -214,6 +297,10 @@ class OpenAIChatBackend:
                     **self._request_extras(),
                 )
             except BadRequestError as exc:
+                if is_request_too_large(exc):
+                    raise RequestTooLargeError(
+                        f"The request was too large for {self._model}: {exc}"
+                    ) from exc
                 if _looks_like_completion_cap(exc):
                     raise _CompletionBudgetExceeded(str(exc)) from exc
                 # Lead with what the provider actually said rather than guessing at the
@@ -225,6 +312,14 @@ class OpenAIChatBackend:
                     f"valid for this endpoint."
                 ) from exc
             except Exception as exc:
+                # A size 413 arrives here as the SDK's generic status error, and a
+                # context overrun as a plain 400; both mean the page group must be
+                # split. A 413 carrying a per-minute token budget is a rate limit and
+                # falls through to the plain error, where the router fails over.
+                if is_request_too_large(exc):
+                    raise RequestTooLargeError(
+                        f"The request was too large for {self._model}: {exc}"
+                    ) from exc
                 # The SDK raises this itself when structured output ran out of tokens,
                 # before any of the handlers above can see the completion object.
                 if type(exc).__name__ == "LengthFinishReasonError":

@@ -6,6 +6,16 @@ from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
 
+# The fields function two adds to the interchange object. Kept in one place so the
+# raw writer and the resolved writer cannot drift apart.
+_LOOKUP_KEYS = (
+    "lookupDatabase",
+    "lookupMethod",
+    "lookupTerms",
+    "lookupConfidence",
+    "referenceType",
+)
+
 
 class RawCitation(BaseModel):
     """One reference as read out of the PDF by the model."""
@@ -84,6 +94,14 @@ class Resolution(BaseModel):
     note: str = ""
     is_guess: bool = False
 
+    # Where the accepted record came from, how it was found, and what kind of work it
+    # is. Function two copies these into the five flat lookup fields, so the resolver
+    # that actually made the call decides them and the note writer only reports them.
+    database: str = ""
+    method: str = ""
+    terms: str = ""
+    reference_type: str = ""
+
     # What the catalogue record itself says. Kept separate from the citation because
     # the two are compared: the difference is what a caller reports as a correction.
     record_title: str = ""
@@ -105,6 +123,10 @@ class CitationItem(BaseModel):
     verbatim from function one, and the audit notes from function two. `venue` is
     printed data like the rest and travels through unchanged; the resolver reads it
     to tell a conference paper from its journal version and to spot books.
+
+    The five lookup fields are filled only by function two. `to_dict()` leaves them
+    out unless `lookup=True`, so function one's file keeps the original ten-field
+    contract while function two's file says how each record was found.
     """
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
@@ -119,7 +141,20 @@ class CitationItem(BaseModel):
     source: str = ""
     found_source: bool = Field(default=False, alias="foundSource")
     raw_text: str = Field(default="", alias="rawText")
+    lookup_database: str | None = Field(default=None, alias="lookupDatabase")
+    lookup_method: str | None = Field(default=None, alias="lookupMethod")
+    lookup_terms: str | None = Field(default=None, alias="lookupTerms")
+    lookup_confidence: float | None = Field(default=None, alias="lookupConfidence")
+    reference_type: str | None = Field(default=None, alias="referenceType")
 
-    def to_dict(self) -> dict[str, Any]:
-        """The object as it is written to JSON, with the camelCase keys."""
-        return self.model_dump(by_alias=True)
+    def to_dict(self, *, lookup: bool = False) -> dict[str, Any]:
+        """The object as it is written to JSON, with the camelCase keys.
+
+        The lookup fields are omitted by default so function one's output stays the
+        ten-field contract. Function two passes `lookup=True` to add them.
+        """
+        data = self.model_dump(by_alias=True)
+        if not lookup:
+            for key in _LOOKUP_KEYS:
+                data.pop(key, None)
+        return data
