@@ -10,6 +10,7 @@ work it is, so the resolved JSON can show its working.
 from __future__ import annotations
 
 import difflib
+import html
 import logging
 import re
 import time
@@ -52,6 +53,10 @@ _DOI_PATTERN = re.compile(r"10\.\s?\d{4,9}\s?/\s?[^\s\"'<>,;]+", re.IGNORECASE)
 _ISBN_PATTERN = re.compile(r"\b97[89][\d\- ]{10,17}\b")
 _NON_WORD_PATTERN = re.compile(r"[^a-z0-9\s]+")
 _WHITESPACE_PATTERN = re.compile(r"\s+")
+# Inline markup a catalogue record can carry in a title, such as <i> or <sub>. The
+# pattern needs a letter straight after "<", so a title that prints a real less-than
+# sign ("x < y") is left alone.
+_TAG_PATTERN = re.compile(r"</?[a-zA-Z][^<>]*>")
 
 # Publisher and edition words in a reference's venue field mark it as a book.
 # Crossref searches for book titles otherwise return articles about the book, which
@@ -198,7 +203,7 @@ def _openalex_candidate(item: dict[str, Any]) -> dict[str, Any]:
     if isinstance(location, dict):
         source = location.get("source")
         if isinstance(source, dict):
-            venue = str(source.get("display_name") or "")
+            venue = plain_record_text(str(source.get("display_name") or ""))
         landing = str(location.get("landing_page_url") or "")
     best = item.get("best_oa_location")
     if isinstance(best, dict) and not landing:
@@ -216,11 +221,13 @@ def _openalex_candidate(item: dict[str, Any]) -> dict[str, Any]:
             continue
         author = authorship.get("author")
         if isinstance(author, dict) and isinstance(author.get("display_name"), str):
-            authors.append({"given": "", "family": author["display_name"]})
+            name = plain_record_text(author["display_name"])
+            if name:
+                authors.append({"given": "", "family": name})
 
     return {
         "DOI": doi,
-        "title": [str(item.get("display_name") or item.get("title") or "")],
+        "title": [plain_record_text(str(item.get("display_name") or item.get("title") or ""))],
         "author": authors,
         "issued": {"date-parts": [[year]]} if isinstance(year, int) else {},
         "container-title": [venue] if venue else [],
@@ -434,11 +441,30 @@ def _guess_note(citation: RawCitation, resolution: Resolution) -> str:
     )
 
 
+def plain_record_text(value: str) -> str:
+    """Turn a catalogue string into the text it is meant to display.
+
+    Publishers deposit titles and names with HTML escapes, sometimes escaped twice:
+    Crossref holds `&amp;#x201C;Active listening&amp;#x201D;` for a title whose first
+    character is a curly quote, and other records carry `&lt;i&gt;` or `<sub>`. Copying
+    that into the resolved JSON shows the marking, not the title. Unescaping until the
+    string stops changing decodes one or two layers; what is left in angle brackets is
+    inline markup and is dropped.
+    """
+    text = value
+    for _ in range(3):
+        decoded = html.unescape(text)
+        if decoded == text:
+            break
+        text = decoded
+    return _TAG_PATTERN.sub("", text).strip()
+
+
 def _first(value: Any) -> str:
     if isinstance(value, list) and value:
         head = value[0]
-        return head if isinstance(head, str) else ""
-    return value if isinstance(value, str) else ""
+        return plain_record_text(head) if isinstance(head, str) else ""
+    return plain_record_text(value) if isinstance(value, str) else ""
 
 
 def _crossref_authors(item: dict[str, Any]) -> list[str]:
@@ -450,7 +476,7 @@ def _crossref_authors(item: dict[str, Any]) -> list[str]:
             part for part in (author.get("given"), author.get("family")) if isinstance(part, str)
         ).strip()
         if name:
-            names.append(name)
+            names.append(plain_record_text(name))
     return names
 
 

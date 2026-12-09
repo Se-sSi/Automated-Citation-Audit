@@ -129,6 +129,11 @@ committed no matter which directory it is run from.
   OpenAlex; a strict Crossref search with no match is followed by an OpenAlex search,
   then the forgiving Crossref pass; a book goes OpenLibrary → OpenAlex → strict
   Crossref. Anonymous requests are used unless `OPENALEX_API_KEY` is set.
+- **Catalogue text is decoded, not copied raw.** Crossref records can hold HTML
+  escapes, sometimes escaped twice, and inline markup such as `<i>`. Every record
+  title, author and venue goes through `plain_record_text` before it is scored or
+  shown, so the output never carries `&amp;#x201C;` or `<sub>` in place of the real
+  character. A real less-than sign (`x < y`) is left alone.
 - `config.toml` is the single config — tracked, no secrets, comments one line only;
   longer instructions belong in README. Its `[prompt] task` **is** the instruction:
   there is no hardcoded fallback prompt, so it is required and must list exactly the
@@ -213,6 +218,9 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   Extraction writes `[]` and exits 0 when there is no bibliography. Oversized
   requests split (`RequestTooLargeError`), connection failures fail over, and
   `main.py` prints a one-line error with exit code 1 instead of a traceback.
+  Catalogue titles, authors and venues are decoded (HTML escapes and inline markup)
+  before they are scored or written, so an escaped Crossref title never reaches the
+  JSON.
 - The text-report flow was **removed entirely** (commit "Remove the text-report flow
   and legacy config shims"): `pipeline.py`, `report.py`, `ResolvedCitation`,
   `reference_number`, `cited_on_pages`, the shared-DOI collision flag, the `[output]`

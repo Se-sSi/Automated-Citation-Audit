@@ -217,6 +217,13 @@ verified, and anything less is reported as a guess or left unresolved.
   A record from a different venue is still reported, but as a guess with the mismatch
   spelled out.
 
+- **A catalogue's text is decoded before it is shown.** Records sometimes carry HTML
+  escapes, and publishers occasionally escape them twice: Crossref holds
+  `&amp;#x201C;Active listening&amp;#x201D;` where the title begins and ends with a
+  curly quote. Other records carry inline markup such as `<i>` or `<sub>`. The title,
+  author and venue taken from a record are unescaped and stripped of markup, so the
+  output shows the text the record means and the match is scored against it too.
+
 Every accepted record reports which catalogue produced it, how it was found and what
 kind of work it is; the five lookup fields are described under
 [What the output looks like](#what-the-output-looks-like).

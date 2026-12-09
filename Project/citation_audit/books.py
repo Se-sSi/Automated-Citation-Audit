@@ -19,7 +19,13 @@ from typing import Any
 import requests
 
 from .models import RawCitation, Resolution
-from .resolve import author_overlap, normalize_isbn, normalize_text, title_similarity
+from .resolve import (
+    author_overlap,
+    normalize_isbn,
+    normalize_text,
+    plain_record_text,
+    title_similarity,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -44,8 +50,16 @@ _YEAR_IN_DATE = re.compile(r"\b(1[5-9]\d\d|20\d\d|21\d\d)\b")
 def _first(value: Any) -> str:
     if isinstance(value, list) and value:
         head = value[0]
-        return head if isinstance(head, str) else ""
-    return value if isinstance(value, str) else ""
+        return plain_record_text(head) if isinstance(head, str) else ""
+    return plain_record_text(value) if isinstance(value, str) else ""
+
+
+def _doc_authors(doc: dict[str, Any]) -> list[str]:
+    return [
+        plain_record_text(str(name))
+        for name in (doc.get("author_name") or [])
+        if str(name).strip()
+    ]
 
 
 def _year_from_date(value: Any) -> int | None:
@@ -62,9 +76,7 @@ def _record_of(doc: dict[str, Any]) -> dict[str, Any]:
     year = doc.get("first_publish_year")
     return {
         "record_title": _first(doc.get("title")),
-        "record_authors": [
-            str(name) for name in (doc.get("author_name") or []) if str(name).strip()
-        ],
+        "record_authors": _doc_authors(doc),
         "record_year": year if isinstance(year, int) else None,
         "record_venue": "",
     }
@@ -104,7 +116,7 @@ def _preferred_isbn(isbns: list[str]) -> str:
 def score_book(citation: RawCitation, doc: dict[str, Any]) -> tuple[float, list[str]]:
     """Score an OpenLibrary record against a citation, and say what agreed."""
     title = title_similarity(citation.title, _first(doc.get("title")))
-    authors = author_overlap(citation.authors, list(doc.get("author_name") or []))
+    authors = author_overlap(citation.authors, _doc_authors(doc))
     year = _doc_year(doc)
     wanted = citation.year
     if wanted is None or year is None:
