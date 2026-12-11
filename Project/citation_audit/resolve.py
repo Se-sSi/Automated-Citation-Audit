@@ -153,7 +153,7 @@ NON_WORK_TYPES = frozenset(
     }
 )
 
-# The small vocabulary reported as `referenceType`. Crossref's `type` and OpenAlex's
+# The small vocabulary reported as `lookupType`. Crossref's `type` and OpenAlex's
 # `type_crossref` share most names; OpenAlex's coarser `type` adds the rest. Anything
 # not listed is "other": a real record, but not a kind this tool distinguishes.
 REFERENCE_TYPES = {

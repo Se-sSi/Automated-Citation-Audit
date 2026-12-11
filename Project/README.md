@@ -126,14 +126,15 @@ That is the whole program. It runs two steps and prints where each file went:
 1. `extract_citations_to_json` copies every reference entry it finds into
    `RAW_JSON_FILE`, rewritten live after every request, so a run that dies
    half-way still leaves everything found so far on disk.
-2. `resolve_single_citation` checks each citation one at a time and rewrites
-   `RESOLVED_JSON_FILE` after every lookup, the same way.
+2. `resolve_single_citation` looks each citation up and rewrites
+   `RESOLVED_JSON_FILE` after every lookup, the same way. Both files are keyed by
+   the same citation id, so each printed entry sits beside its catalogue record.
 
 Extraction narrows the document to its bibliography first: it looks for a
 `References` or `Bibliography` heading and sends only the pages from there on, which
 is faster and much less likely to invent an entry from body prose. If the PDF has no
-such heading, extraction stops before any model request, writes an empty list, and
-the run exits successfully — an exam paper or a body-text-only document is never read
+such heading, extraction stops before any model request, writes an empty object,
+and the run exits successfully — an exam paper or a body-text-only document is never read
 as a bibliography. The log line `used the reference section only (N of M page(s))`
 shows when the narrowing happened. Call `extract_citations_to_json(...,
 reference_only=False)` to audit an unlabelled list and send the whole document.
@@ -147,20 +148,21 @@ from pathlib import Path
 from citation_audit import extract_citations_to_json, load, resolve_single_citation
 from citation_audit.verify import make_resolvers
 
-path = extract_citations_to_json("thesis.pdf", "citations.json")
+path = extract_citations_to_json("thesis.pdf", "extracted.json")
 citations = json.loads(Path(path).read_text(encoding="utf-8"))
 
 settings = load()
 link_resolver, book_resolver = make_resolvers(settings)
-checked = [
-    resolve_single_citation(
-        citation,
-        settings=settings,
-        link_resolver=link_resolver,
-        book_resolver=book_resolver,
+checked = {}
+for citation_id, citation in citations.items():
+    checked.update(
+        resolve_single_citation(
+            {**citation, "id": citation_id},
+            settings=settings,
+            link_resolver=link_resolver,
+            book_resolver=book_resolver,
+        )
     )
-    for citation in citations
-]
 ```
 
 Anything you would otherwise put in an environment variable belongs in
@@ -225,7 +227,7 @@ verified, and anything less is reported as a guess or left unresolved.
   output shows the text the record means and the match is scored against it too.
 
 Every accepted record reports which catalogue produced it, how it was found and what
-kind of work it is; the five lookup fields are described under
+kind of work it is; the lookup fields are described under
 [What the output looks like](#what-the-output-looks-like).
 
 ## Choosing where the JSON files go
@@ -233,7 +235,7 @@ kind of work it is; the five lookup fields are described under
 `RAW_JSON_FILE` and `RESOLVED_JSON_FILE` at the top of `main.py` set the two
 outputs. When you call `extract_citations_to_json` yourself, its `output_path=`
 argument does the same; with no path given the file is named after the PDF, so
-`thesis.pdf` becomes `thesis_citations.json` beside it. Relative paths resolve
+`thesis.pdf` becomes `thesis_extracted.json` beside it. Relative paths resolve
 from the folder you run `python` from, missing folders are created, and the full
 path is printed each time a file is written.
 
@@ -390,101 +392,103 @@ machines.
 
 ## What the output looks like
 
+Both files are JSON objects keyed by citation id (`"r1"`, `"r2"`, ...). One
+reference has one key in each file, so the printed entry and its catalogue record
+can be compared side by side. Function one writes the printed fields under
+`extracted*` names; function two writes what the catalogue says under `lookup*`
+names. Neither file repeats the other's values.
+
 Function one copies what the PDF printed, field for field. The field rules are the
 `[prompt]` text in `config.toml` (both `system` and `task`) and the `RawCitation`
 descriptions in `citation_audit/models.py`; in short: author names keep the given
-names and initials they are printed with, the venue is the name alone, and `rawText`
-starts at the printed bracketed number when the entry has one, otherwise at its
-first printed character, with no Markdown bullet.
+names and initials they are printed with, the venue is the name alone, and
+`extractedRawText` starts at the printed bracketed number when the entry has one,
+otherwise at its first printed character, with no Markdown bullet.
 
-Markdown emphasis is handled field by field: `title`, `authors` and `venue` have it
-stripped, while `rawText` keeps the entry exactly as the text view shows it. That is
-why the example below keeps its underscores inside `rawText` and has none in the
-fields above it:
-
-```json
-[
-  {
-    "id": "r1",
-    "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
-    "authors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
-    "correctAuthors": null,
-    "year": "2009",
-    "correctYear": null,
-    "venue": "Information and Software Technology",
-    "source": "10.1016/j.infsof.2008.08.006",
-    "foundSource": true,
-    "rawText": "[1] Silvia T. Acuña, Marta Gómez, and Natalia Juristo. 2009. How do personality, team processes and task characteristics relate to job satisfaction and software quality? _Information and Software Technology_ 51, 3 (2009), 627-639. doi:10.1016/j.infsof.2008.08.006"
-  }
-]
-```
-
-Function two keeps every printed field, fills the correction fields from the
-record it found, brings `name` and `source` up to the verified values, and
-replaces `rawText` with a note saying what was checked and what changed:
+Markdown emphasis is handled field by field: `extractedName`, `extractedAuthors`
+and `extractedVenue` have it stripped, while `extractedRawText` keeps the entry
+exactly as the text view shows it. That is why the example below keeps its
+underscores inside `extractedRawText` and has none in the fields above it:
 
 ```json
 {
-  "id": "r1",
-  "name": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
-  "authors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
-  "correctAuthors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
-  "year": "2009",
-  "correctYear": "2009",
-  "venue": "Information and Software Technology",
-  "source": "https://doi.org/10.1016/j.infsof.2008.08.006",
-  "foundSource": true,
-  "rawText": "Verified via crossref-doi (confidence 1.00). Corrections: source corrected to https://doi.org/10.1016/j.infsof.2008.08.006.",
-  "lookupDatabase": "Crossref",
-  "lookupMethod": "doi",
-  "lookupTerms": "10.1016/j.infsof.2008.08.006",
-  "lookupConfidence": 1.0,
-  "referenceType": "article"
+  "r1": {
+    "extractedName": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
+    "extractedAuthors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
+    "extractedYear": "2009",
+    "extractedVenue": "Information and Software Technology",
+    "extractedSource": "10.1016/j.infsof.2008.08.006",
+    "extractedRawText": "[1] Silvia T. Acuña, Marta Gómez, and Natalia Juristo. 2009. How do personality, team processes and task characteristics relate to job satisfaction and software quality? _Information and Software Technology_ 51, 3 (2009), 627-639. doi:10.1016/j.infsof.2008.08.006"
+  }
 }
 ```
 
-Function one writes ten fields: `id, name, authors, correctAuthors, year,
-correctYear, venue, source, foundSource, rawText`. Function two keeps all ten and
-adds five lookup fields. Five of the printed fields are worth spelling out:
+Function two looks each entry up and writes what the matched record says under the
+same key. Every `lookup*` value comes from the catalogue: when nothing matched,
+they are all blank (`""`, with `lookupConfidence` null) rather than repeating the
+printed values, which are already in the extracted file. `lookupInfo` is the
+code-written audit note saying what was checked and what changed:
 
-- `id` is `r` plus the number the PDF prints (`r12`). A list with no printed numbers
-  is numbered in page order (`r1`, `r2`, ...), continuing across requests, so the
-  numbering stays consistent from page to page. Only numbers actually printed in the
-  document count: a number the model adds to an unnumbered list is ignored, and the
-  ids still run `r1`, `r2`, ... If the same number is printed twice, the second entry
-  keeps its id with a letter suffix (`r12b`) instead of replacing the first.
-  References are never merged or dropped; the only exception is one entry a page
-  boundary cut in half, which is put back together as the single reference it is.
-  The list reads in the order the manuscript prints it: each page's entries are
-  ordered by their printed number, or by where their text starts when the page prints
-  no numbers, and the pages keep their document order. This matters because a
-  two-column page can reach the text column by column, so the printed order is not
-  always the order the text arrives in.
-- `year` is always a string, never a number, so a stray value cannot break the file.
-- `foundSource` is `true` whenever `source` holds anything, and `false` when it is
-  empty. An unresolved citation that printed a DOI keeps that DOI as `source`, so
-  `foundSource` is `true` even though nothing was verified — read `rawText` for
-  whether it was actually checked.
-- `venue` is printed data and travels through both functions unchanged; the resolver
-  reads it to tell a conference paper from its journal version, and to spot a book.
-- `correctAuthors` and `correctYear` are `null` until function two finds a record,
-  and stay `null` when it finds nothing.
+```json
+{
+  "r1": {
+    "lookupName": "How do personality, team processes and task characteristics relate to job satisfaction and software quality?",
+    "lookupAuthors": "Silvia T. Acuña, Marta Gómez, Natalia Juristo",
+    "lookupYear": "2009",
+    "lookupVenue": "Information and Software Technology",
+    "lookupSource": "https://doi.org/10.1016/j.infsof.2008.08.006",
+    "lookupInfo": "Verified via crossref-doi (confidence 1.00). Corrections: source corrected to https://doi.org/10.1016/j.infsof.2008.08.006.",
+    "lookupDatabase": "Crossref",
+    "lookupMethod": "doi",
+    "lookupSearch": "10.1016/j.infsof.2008.08.006",
+    "lookupConfidence": 1.0,
+    "lookupType": "article"
+  }
+}
+```
 
-The five lookup fields function two adds:
+The six extracted fields:
 
-- `lookupDatabase` — the catalogue that produced the accepted record: `Crossref`,
-  `OpenAlex`, `OpenLibrary`, or `Printed` when only the PDF's own DOI or URL was
-  kept. `null` when nothing matched and nothing was printed.
-- `lookupMethod` — how it was found: `doi`, `isbn`, `title`, `bibliographic`, `url`,
-  or `null`.
-- `lookupTerms` — the exact DOI, ISBN or query string sent to the catalogue.
-- `lookupConfidence` — the final score, after any venue discount or guess penalty.
-  `null` when no record matched.
-- `referenceType` — `article`, `conference-paper`, `book`, `book-chapter`, `thesis`,
-  `report`, `preprint`, `webpage`, `other`, or `unknown`. It is inferred from the
-  printed entry when nothing matched.
+- `extractedName`, `extractedAuthors`, `extractedYear`, `extractedVenue` and
+  `extractedSource` are the printed values. `extractedSource` is the DOI or URL
+  exactly as printed; function two is what turns it into a link.
+- `extractedRawText` is the entry verbatim, starting at its printed number.
+- `extractedYear` is always a string, never a number, so a stray value cannot break
+  the file.
 
-Function one's file never contains these five keys.
+The eleven lookup fields:
+
+- `lookupName`, `lookupAuthors`, `lookupYear`, `lookupVenue` and `lookupSource` are
+  the record's own values. `lookupVenue` is the record's container or publisher
+  name, and `lookupSource` is the record's DOI link, landing page or open-access
+  PDF, in that order of preference. All five are blank when nothing matched.
+- `lookupInfo` is the audit note: `Verified ...`, `GUESS (not verified) ...`, or
+  `Unresolved: ...`, followed by any corrections relative to the printed entry.
+- `lookupDatabase` is the catalogue that produced the accepted record: `Crossref`,
+  `OpenAlex`, or `OpenLibrary`. Blank when nothing matched.
+- `lookupMethod` is how it was found: `doi`, `isbn`, `title`, `bibliographic` or
+  `url`. Blank when nothing matched.
+- `lookupSearch` is the exact DOI, ISBN or query string sent to the catalogue.
+- `lookupConfidence` is the numeric final score, after any venue discount or guess
+  penalty; `null` when nothing matched.
+- `lookupType` is the record's kind of work: `article`, `conference-paper`, `book`,
+  `book-chapter`, `thesis`, `report`, `preprint`, `webpage`, `other` or `unknown`.
+
+The keys are written in bibliography order, but a JSON object has no guaranteed
+order, so read the ids rather than relying on position: the `id` inside each key is
+`r` plus the number the PDF prints (`r12`). A list with no printed numbers is
+numbered in page order (`r1`, `r2`, ...), continuing across requests, so the
+numbering stays consistent from page to page. Only numbers actually printed in the
+document count: a number the model adds to an unnumbered list is ignored, and the
+ids still run `r1`, `r2`, ... If the same number is printed twice, the second entry
+keeps its id with a letter suffix (`r12b`) instead of replacing the first.
+References are never merged or dropped; the only exception is one entry a page
+boundary cut in half, which is put back together as the single reference it is.
+The entries read in the order the manuscript prints them: each page's entries are
+ordered by their printed number, or by where their text starts when the page prints
+no numbers, and the pages keep their document order. This matters because a
+two-column page can reach the text column by column, so the printed order is not
+always the order the text arrives in.
 
 Being left unresolved is the normal, correct outcome for anything the tool
 cannot verify. It never invents a link, because a wrong link is worse than none.
@@ -497,10 +501,9 @@ one deliberately forgiving second attempt: a larger candidate pool, a lower
 confidence bar, and a much wider tolerance for year disagreements.
 
 Anything that forgiving pass finds is marked in the note instead of passing as
-verified: the entry's `rawText` starts with `GUESS (not verified)` rather than
-`Verified`, together with the confidence and the reason the strict pass let it
-through. A guess is a starting point for your own search, not something to cite
-directly.
+verified: `lookupInfo` starts with `GUESS (not verified)` rather than `Verified`,
+together with the confidence and the reason the strict pass let it through. A guess
+is a starting point for your own search, not something to cite directly.
 
 ## Books
 
@@ -635,12 +638,12 @@ hidden. Some endpoints additionally return a NUL where an accent belongs; those
 unwritable characters, and any lone surrogate, are stripped and the run reports how
 many. Valid accented characters are always written literally, never as `\u` escapes.
 
-**The output is an empty list** — the PDF had no `References` or `Bibliography`
+**The output is an empty object** — the PDF had no `References` or `Bibliography`
 heading, so nothing was sent to the model. If the list is unlabelled, call
-`extract_citations_to_json(..., reference_only=False)`. An empty list is not written
-just because a model failed on a reference section that prints numbers: that answer is
-retried, then split into smaller requests, and finally stops with an error naming the
-page instead.
+`extract_citations_to_json(..., reference_only=False)`. An empty object is not
+written just because a model failed on a reference section that prints numbers: that
+answer is retried, then split into smaller requests, and finally stops with an error
+naming the page instead.
 
 **`Could not reach any configured model endpoint`** — nothing answered. Start the
 local server (`ollama serve`) or set the key for another provider; the message lists

@@ -16,39 +16,48 @@ A citation-audit tool (course PA1485). Two public functions, both exported from
 `citation_audit/__init__.py` and run in order by `main.py`:
 
 1. **Function one** — `extract_citations_to_json(pdf_path, output_path)` reads a PDF
-   and writes every bibliography entry into a JSON array, copied exactly as printed.
-   The file is rewritten live after every chunk. No invented data, no missed entries.
-2. **Function two** — `resolve_single_citation(citation)` takes one of those JSON
-   objects and checks it against Crossref / OpenLibrary / OpenAlex — no LLM involved,
-   deterministic code only — returning it with `correctAuthors`, `correctYear` and
-   `source` filled and `rawText` rewritten as an audit note.
+   and writes every bibliography entry into `extracted.json`, an object keyed by
+   citation id, copied exactly as printed. The file is rewritten live after every
+   chunk. No invented data, no missed entries.
+2. **Function two** — `resolve_single_citation(citation)` takes one of those entries
+   and checks it against Crossref / OpenLibrary / OpenAlex — no LLM involved,
+   deterministic code only — returning a one-key object for `lookup.json` that holds
+   what the matched record says.
 
 Run it: set `PDF_FILE` (plus optionally `RAW_JSON_FILE`, `RESOLVED_JSON_FILE`,
 `DEBUG`) at the top of `main.py`, then `python main.py`.
 
-### The JSON object — 10 printed fields, plus 5 lookup fields from function two
+### The JSON files — id-keyed objects, `extracted*` then `lookup*`
 
-`id, name, authors, correctAuthors, year, correctYear, venue, source, foundSource, rawText`
+Both files are objects keyed by citation id (`"r1"`, `"r2"`, ...), so one reference
+has the same key in each and the printed and catalogue views can be compared.
 
-- Function one fills the printed fields, leaves `correctAuthors`/`correctYear` null,
-  and puts the entry verbatim in `rawText`.
-- Function two keeps every printed field as printed, fills the correction fields from
-  the matched catalogue record, brings `name`/`source` up to the verified values, and
-  replaces `rawText` with a code-written note (`Verified via ...` /
-  `GUESS (not verified) ...` / `Unresolved: ...`).
-- Function two also adds five flat lookup fields: `lookupDatabase`, `lookupMethod`,
-  `lookupTerms`, `lookupConfidence`, `referenceType`. `CitationItem.to_dict()` omits
-  them unless `lookup=True`, so function one's file keeps the ten-field contract.
-  Database is `Crossref`, `OpenAlex`, `OpenLibrary` or `Printed`; method is `doi`,
-  `isbn`, `title`, `bibliographic` or `url`; terms is the exact DOI/ISBN/query sent;
-  confidence is the final post-discount score; reference type is `article`,
+Function one writes six `extracted*` fields and no lookup metadata:
+
+`extractedName, extractedAuthors, extractedYear, extractedVenue, extractedSource, extractedRawText`
+
+Function two writes eleven `lookup*` fields for the same key:
+
+`lookupName, lookupAuthors, lookupYear, lookupVenue, lookupSource, lookupInfo, lookupDatabase, lookupMethod, lookupSearch, lookupConfidence, lookupType`
+
+- Function one puts the entry verbatim in `extractedRawText` and the printed DOI/URL
+  verbatim in `extractedSource`.
+- Function two fills every `lookup*` field from the matched record and leaves them
+  blank (`""`, `lookupConfidence` null) when no record matched. It does not repeat
+  the printed values, which are already in `extracted.json`.
+- `lookupInfo` is the code-written note (`Verified via ...` /
+  `GUESS (not verified) ...` / `Unresolved: ...`) plus any corrections relative to
+  the printed entry; the other ten are record data.
+- Database is `Crossref`, `OpenAlex` or `OpenLibrary`; method is `doi`, `isbn`,
+  `title`, `bibliographic` or `url`; search is the exact DOI/ISBN/query sent;
+  confidence is the final post-discount score; type is the record's `article`,
   `conference-paper`, `book`, `book-chapter`, `thesis`, `report`, `preprint`,
-  `webpage`, `other` or `unknown` (inferred from the printed entry when unresolved).
-- `venue` is printed data and travels through unchanged; function two uses it to tell
-  a conference paper from its journal version and to recognise books.
-- `year` is always a string. `foundSource` is true whenever `source` is non-empty.
-  An unresolved entry keeps any source the PDF printed; `correctAuthors`/`correctYear`
-  stay null when no record matched.
+  `webpage`, `other` or `unknown`.
+- `lookupVenue` is the record's container-title (Crossref), source name (OpenAlex)
+  or publisher (OpenLibrary); it is not the printed venue.
+- Years are always strings. JSON objects have no guaranteed key order even though
+  the writer emits bibliography order, so read the ids rather than relying on
+  position.
 
 ## Layout
 
@@ -102,7 +111,7 @@ committed no matter which directory it is run from.
 - **Oversized requests split, and unavailable providers fail over.** A size or
   context refusal raises `RequestTooLargeError`, which halves the page group the same
   way; a single page with no reference boundary stops with an explanation instead of
-  returning an empty list. A 413 carrying a per-minute token budget is treated as a
+  returning an empty result. A 413 carrying a per-minute token budget is treated as a
   rate limit, not a size problem, because the next model has its own budget. A
   refused connection, a timeout or a rate limit counts as capacity, so the router
   tries the next model; if none answer, the run stops with one message naming the
@@ -113,7 +122,7 @@ committed no matter which directory it is run from.
   later models are healthy. Only when every model is exhausted does the run stop,
   with one message naming them and the last reason.
 - **No references section means no model request.** With `reference_only` on (the
-  default), a PDF with no References/Bibliography heading writes an empty list and
+  default), a PDF with no References/Bibliography heading writes an empty object and
   exits successfully. The old whole-document retry is gone; `reference_only=False`
   remains the explicit whole-document opt-in.
 - **An empty answer for numbered pages is retried, never written as empty.** When the
@@ -232,6 +241,16 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
 
 ## Current state and open threads
 
+- **Both output files are id-keyed objects** (2026-12-11): function one writes
+  `extracted.json` (`extractedName`, `extractedAuthors`, `extractedYear`,
+  `extractedVenue`, `extractedSource`, `extractedRawText`) and function two writes
+  `lookup.json` (`lookupName`, `lookupAuthors`, `lookupYear`, `lookupVenue`,
+  `lookupSource`, `lookupInfo`, `lookupDatabase`, `lookupMethod`, `lookupSearch`,
+  `lookupConfidence`, `lookupType`), both keyed by `r`-id. The lookup file holds only
+  record data: an entry that matched nothing has blank fields and a null confidence
+  rather than repeating the printed values, which stay in the extracted file. The old
+  ten-field/twenty-field array objects, `correctAuthors`, `correctYear`,
+  `foundSource`, `lookupTerms`, `referenceType` and `to_dict(lookup=...)` are gone.
 - **A model that cannot answer is skipped, not fatal** (2026-12-11): a spent
   completion allowance, a refusal or a provider JSON-schema rejection now raises
   `ModelAnswerError` (a `ModelRequestError` subclass) and the router moves to the next
@@ -249,11 +268,11 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
   page 10 came back as [7]-[14], [1]-[6], [15]-[30] and now comes out r1, r2, ... in
   printed order. A leading Markdown bullet on an entry is ignored when reading its
   number, because a model occasionally leaves one on. An empty answer for pages that
-  print numbers is retried and then split, never written as an empty list.
+  print numbers is retried and then split, never written as an empty result.
 - **Lookup metadata, OpenAlex fallback, no-reference stop, error recovery**
-  (2026-12-08): resolved entries carry five flat lookup fields; function one's file
-  stays at ten. OpenAlex is an anonymous fallback for DOIs, searches and books.
-  Extraction writes `[]` and exits 0 when there is no bibliography. Oversized
+  (2026-12-08): entries gained lookup metadata (restructured to `lookup*` keys on
+  2026-12-11). OpenAlex is an anonymous fallback for DOIs, searches and books.
+  Extraction writes `{}` and exits 0 when there is no bibliography. Oversized
   requests split (`RequestTooLargeError`), connection failures fail over, and
   `main.py` prints a one-line error with exit code 1 instead of a traceback.
   Catalogue titles, authors and venues are decoded (HTML escapes and inline markup)

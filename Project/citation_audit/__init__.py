@@ -27,6 +27,8 @@ from .models import (
     CitationList,
     RawCitation,
     Resolution,
+    extracted_payload,
+    lookup_payload,
 )
 from .resolve import CrossrefResolver
 from .verify import resolve_single_citation
@@ -52,6 +54,8 @@ __all__ = [
     "Settings",
     "TruncatedResponseError",
     "extract_citations_to_json",
+    "extracted_payload",
     "load",
+    "lookup_payload",
     "resolve_single_citation",
 ]

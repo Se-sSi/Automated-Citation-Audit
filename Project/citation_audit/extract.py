@@ -27,7 +27,7 @@ from .errors import (
     TruncatedResponseError,
 )
 from .model_router import ModelRouter, make_router
-from .models import CitationItem, CitationList, RawCitation
+from .models import CitationItem, CitationList, RawCitation, extracted_payload
 from .pdf_text import (
     Page,
     chunk_pages,
@@ -195,7 +195,7 @@ def has_content(citation: RawCitation) -> bool:
 def default_json_path(pdf_path: str | Path) -> Path:
     """Where function one writes when no path is given: beside the PDF."""
     path = Path(pdf_path).expanduser()
-    return path.with_name(f"{path.stem}_citations.json")
+    return path.with_name(f"{path.stem}_extracted.json")
 
 
 # How much of an entry's text to look for, longest first. A model may drop Markdown
@@ -575,8 +575,8 @@ def citations_to_items(
     of being dropped. `numbers` is the set the PDF actually prints, so a number the
     model invented does not become an id; leave it None to trust every parsed number.
     This is a straight copy otherwise: the title, authors, year and venue are what the
-    document says, and the correction fields stay null. The printed DOI or URL becomes
-    `source` verbatim; neither is turned into a link, because that is function two's job.
+    document says. The printed DOI or URL becomes `source` verbatim; neither is turned
+    into a link, because that is function two's job.
     """
     items: list[CitationItem] = []
     for citation, citation_id in zip(citations, _assign_ids(citations, numbers), strict=True):
@@ -589,7 +589,6 @@ def citations_to_items(
                 year=str(citation.year) if citation.year else "",
                 venue=citation.venue.strip(),
                 source=source,
-                found_source=bool(source),
                 raw_text=citation.raw_reference_text.strip(),
             )
         )
@@ -643,14 +642,15 @@ def extract_citations_to_json(
 ) -> Path:
     """Extract the citations in a PDF and write them to a JSON file.
 
-    Each entry is copied from the document, not corrected: the correction fields are
-    null and `rawText` holds the entry verbatim. Pass the result to
-    `resolve_single_citation` one entry at a time to verify and correct them.
+    The file is an object keyed by citation id, and each value holds only the printed
+    fields (`extractedName`, `extractedAuthors`, `extractedYear`, `extractedVenue`,
+    `extractedSource`, `extractedRawText`). Pass one entry to
+    `resolve_single_citation` to look it up and produce the matching lookup view.
 
     Args:
         pdf_path: Relative or absolute path to the PDF to read.
         output_path: Where to write the JSON. Defaults to the PDF's own name with
-            `_citations.json` beside it.
+            `_extracted.json` beside it.
         prompt: Instruction sent to the model. Defaults to `[prompt] task` in
             config.toml.
         settings: Pre-loaded configuration, normally left unset.
@@ -703,7 +703,7 @@ def extract_citations_to_json(
             _repair_citation(citation)
         items = citations_to_items(citations, numbers=numbers)
         try:
-            write_json_atomic(target, [item.to_dict() for item in items])
+            write_json_atomic(target, extracted_payload(items))
         except OutputError as exc:
             log(f"      could not update {target.name} mid-run: {exc}")
             return
@@ -734,7 +734,7 @@ def extract_citations_to_json(
     if not items and result.found_reference_section:
         log("No references were found in the extracted text.")
 
-    write_json_atomic(target, [item.to_dict() for item in items])
+    write_json_atomic(target, extracted_payload(items))
     log(f"Wrote {target} ({len(items)} citation(s))")
     return target
 
