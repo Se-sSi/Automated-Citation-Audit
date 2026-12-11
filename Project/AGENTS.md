@@ -107,6 +107,11 @@ committed no matter which directory it is run from.
   refused connection, a timeout or a rate limit counts as capacity, so the router
   tries the next model; if none answer, the run stops with one message naming the
   endpoints and `ollama serve`.
+- **A model that returns nothing usable is skipped too.** A spent completion
+  allowance, a refusal or a schema rejection raises `ModelAnswerError`; that is the
+  model's fault, so the router tries the next one rather than aborting a run whose
+  later models are healthy. Only when every model is exhausted does the run stop,
+  with one message naming them and the last reason.
 - **No references section means no model request.** With `reference_only` on (the
   default), a PDF with no References/Bibliography heading writes an empty list and
   exits successfully. The old whole-document retry is gone; `reference_only=False`
@@ -202,6 +207,7 @@ committed no matter which directory it is run from.
    | `budget_cap_test.py` | `max_completion_tokens` parsing and clamping |
    | `envconfig_test.py` | `key_env` loading, skipping, ordering |
    | `or_policy_test.py` | OpenRouter data-policy / free-model `404` |
+   | `failover_classification_test.py` | model-answer failover, aggregate error text |
    | `prompt_check.py` | live end-to-end extraction via Groq; expects every entry verbatim |
 
 4. `python main.py` for a real end-to-end run.
@@ -226,6 +232,16 @@ Groq, use a temporary config file and `settings=load(path)` instead of the overr
 
 ## Current state and open threads
 
+- **A model that cannot answer is skipped, not fatal** (2026-12-11): a spent
+  completion allowance, a refusal or a provider JSON-schema rejection now raises
+  `ModelAnswerError` (a `ModelRequestError` subclass) and the router moves to the next
+  model, because the fault is the model's rather than the request's. Previously the
+  completion-cap case aborted the run even when a later model was healthy. The SDK no
+  longer retries a request internally, so a 429's `Retry-After` cannot stall a run for
+  ~40 s before the next model is tried. `_short_reason` keeps a message that contains
+  the other quote character, so Groq's `'failed_generation'` note is no longer cut at
+  "See". README's "Repeatable results" explains why two runs or two machines can
+  differ: the model is the only nondeterministic part, and falling back changes it.
 - **Bibliography order follows the printed page** (2026-12-09): function one sorts
   each page's entries by the numbers that page prints (or by text position when it
   prints none) before assigning ids, and keeps pages in document order. This repairs

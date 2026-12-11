@@ -13,6 +13,7 @@ from .config import ModelTarget, Settings, load
 from .errors import (
     CitationAuditError,
     ConfigurationError,
+    ModelAnswerError,
     ModelRequestError,
     OutputError,
     PdfExtractionError,
@@ -38,6 +39,7 @@ __all__ = [
     "CitationList",
     "ConfigurationError",
     "CrossrefResolver",
+    "ModelAnswerError",
     "ModelRequestError",
     "ModelRouter",
     "ModelSwitch",

@@ -257,7 +257,7 @@ base_url = "http://localhost:11434/v1"
 models = ["qwen3:4b"]
 ```
 
-Six things worth knowing:
+Eight things worth knowing:
 
 - **Switching only, never back.** A model that ran out of capacity is not asked
   again for the rest of the run, so you pay the failure once, not per chunk.
@@ -277,6 +277,14 @@ Six things worth knowing:
   instead of silently losing its entries. A 413 that reports a per-minute token
   budget (`rate_limit_exceeded`, as Groq's free tier does) is a rate limit: the run
   moves to the next model, whose budget is separate.
+- **A rate limit moves on immediately.** The request is not retried on the same key,
+  because a provider's `Retry-After` can be a minute and the next model does not have
+  to wait for it.
+- **A model that answers with nothing usable is skipped too.** A reasoning model that
+  spends its whole answer allowance thinking, refuses, or returns output that does not
+  match the schema is a problem with that model, so the run moves to the next one
+  instead of stopping. If no model can answer, the run stops with one message naming
+  them and the last reason.
 
 ### Seeing the switches
 
@@ -352,6 +360,33 @@ keep the list working over time:
 A model that returns HTTP 404 is not on your account's tier, and one that returns
 HTTP 503 is congested rather than unusable. Both are worth swapping out of the
 list when you see them consistently.
+
+## Repeatable results
+
+Most of the pipeline is deterministic: the PDF text, the page chunks, the ids, the
+catalogue lookups and the JSON writing depend only on the input files. The model is
+the one part that can differ between two runs or two machines. It is called at
+temperature 0, which makes it stable in practice, but no provider promises
+bit-for-bit identical output.
+
+What changes the result, and what to do about it:
+
+- **A different model answers.** Each model phrases and splits entries its own way,
+  so a run that fell back to a second model is not the same run. The switch is always
+  logged (`Model switch: ...`) and `DEBUG` shows which model answered each chunk. To
+  compare runs, keep the same first model and do not edit the PDF between them.
+- **A key's per-minute budget differs.** Groq's free tier gives every model its own
+  token and request limits, so the same config can answer from `gpt-oss-120b` on one
+  machine and fall back to `gpt-oss-20b` on a busier account. To pin the result,
+  leave one model in `[[providers]] models`; to keep a run alive, keep the fallbacks.
+- **A provider releases a new model version.** A floating alias or a retired version
+  changes the model under you, so use an explicit model name (see above).
+- **The PDF or `config.toml` differs.** A different `[limits] chunk_tokens`, prompt
+  or input file is a different request, so it can produce a different list.
+
+The dependencies are pinned in `requirements.txt`, and `pymupdf4llm` pins the `pymupdf`
+version it reads PDFs with, so the extracted text itself does not drift between
+machines.
 
 ## What the output looks like
 
@@ -614,6 +649,12 @@ the endpoints it tried and the last error.
 **`HTTP 429 ... quota`** — you hit a free tier's rate limit or daily quota. The run
 moves to the next model by itself; if every model is throttled, wait for the limit
 to reset or move to another provider.
+
+**`Every configured model failed to return a usable citation list`** — each model
+answered with nothing the tool can use: a reasoning model that spent its whole
+`max_completion_tokens` thinking, a refusal, or output that did not match the schema.
+The message names the models and the last reason. Raise `max_completion_tokens` for
+that provider, remove the model that cannot answer, or add another provider.
 
 ## Not in scope
 
