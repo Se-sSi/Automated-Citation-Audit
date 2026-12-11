@@ -78,7 +78,7 @@ def _record_of(doc: dict[str, Any]) -> dict[str, Any]:
         "record_title": _first(doc.get("title")),
         "record_authors": _doc_authors(doc),
         "record_year": year if isinstance(year, int) else None,
-        "record_venue": "",
+        "record_venue": _first(doc.get("publisher")),
     }
 
 
@@ -230,7 +230,7 @@ class OpenLibraryResolver:
         params = {
             "title": title,
             "limit": str(_MAX_CANDIDATES),
-            "fields": "title,author_name,first_publish_year,isbn,key,edition_count",
+            "fields": "title,author_name,first_publish_year,isbn,key,edition_count,publisher",
         }
         if author:
             params["author"] = author

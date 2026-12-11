@@ -8,7 +8,12 @@ from typing import TYPE_CHECKING, Any, TypeVar
 
 from pydantic import BaseModel
 
-from .errors import ModelRequestError, RequestTooLargeError, TruncatedResponseError
+from .errors import (
+    ModelAnswerError,
+    ModelRequestError,
+    RequestTooLargeError,
+    TruncatedResponseError,
+)
 
 if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
@@ -17,6 +22,11 @@ T = TypeVar("T", bound=BaseModel)
 
 # HTTP statuses that mean "try someone else": rate limited or temporarily overloaded.
 _RETRYABLE_STATUS = frozenset({408, 409, 429, 500, 502, 503, 504})
+
+# Requests are not retried inside the SDK. A 429 carries a Retry-After that can sleep
+# ~40 seconds per attempt, and the router already has a faster answer: the next model,
+# whose budget is separate. Retrying the same throttled key only delays that switch.
+_DEFAULT_MAX_RETRIES = 0
 
 # Status codes are matched as whole numbers, never as loose text, because a provider
 # error body can contain an unrelated number that looks like one. A quota error
@@ -111,6 +121,16 @@ _COMPLETION_CAP_MARKERS = (
     "max_tokens reached",
 )
 
+# Wording that means the model answered but not with the schema it was given. That is
+# a property of the model, not of the request, so the router may switch to the next
+# model. A provider that rejects response_format itself uses different wording, so the
+# schema-enforcement rule is not weakened.
+_SCHEMA_FAILURE_MARKERS = (
+    "json_validate_failed",
+    "failed to generate json",
+    "did not match the expected schema",
+)
+
 # Finish reasons that mean the answer was cut off before it was complete. "length"
 # arrives as a successful HTTP 200 with truncated content (or, in the SDK's parse()
 # path, as LengthFinishReasonError), never as a retryable error, so it needs its own
@@ -125,6 +145,20 @@ class _CompletionBudgetExceeded(Exception):
 def _looks_like_completion_cap(exc: Exception) -> bool:
     message = str(exc).lower()
     return any(marker in message for marker in _COMPLETION_CAP_MARKERS)
+
+
+def is_unusable_answer(exc: Exception) -> bool:
+    """True when this model answered with nothing the caller can use.
+
+    Covers our own `ModelAnswerError` (a spent answer allowance, a refusal, an
+    unparsable answer) and the wording a provider returns when its JSON did not match
+    the requested schema. The fault is the model's, so the router tries the next one
+    rather than aborting a run whose later models are healthy.
+    """
+    if isinstance(exc, ModelAnswerError):
+        return True
+    message = str(exc).lower()
+    return any(marker in message for marker in _SCHEMA_FAILURE_MARKERS)
 
 
 def is_connection_error(exc: Exception) -> bool:
@@ -210,7 +244,7 @@ class OpenAIChatBackend:
         base_url: str | None = None,
         extra_body: dict[str, Any] | None = None,
         temperature: float = 0.0,
-        max_retries: int = 3,
+        max_retries: int = _DEFAULT_MAX_RETRIES,
         timeout: float | None = 120.0,
         max_completion_tokens: int | None = None,
     ) -> None:
@@ -267,7 +301,7 @@ class OpenAIChatBackend:
             return send(self._max_completion_tokens)
         except _CompletionBudgetExceeded as exc:
             if self._max_completion_tokens is not None:
-                raise ModelRequestError(
+                raise ModelAnswerError(
                     f"The model spent its whole {self._max_completion_tokens}-token "
                     f"answer allowance thinking, so no answer reached the endpoint. "
                     f"Raise max_completion_tokens for this provider in config.toml, or "
@@ -276,7 +310,7 @@ class OpenAIChatBackend:
         try:
             return send(_AUTO_COMPLETION_BUDGET)
         except _CompletionBudgetExceeded as raised:
-            raise ModelRequestError(
+            raise ModelAnswerError(
                 f"The model still could not finish its answer within "
                 f"{_AUTO_COMPLETION_BUDGET} tokens. Set max_completion_tokens for this "
                 f"provider in config.toml to a larger number."
@@ -303,6 +337,10 @@ class OpenAIChatBackend:
                     ) from exc
                 if _looks_like_completion_cap(exc):
                     raise _CompletionBudgetExceeded(str(exc)) from exc
+                if is_unusable_answer(exc):
+                    raise ModelAnswerError(
+                        f"The model did not return the requested citation schema: {exc}"
+                    ) from exc
                 # Lead with what the provider actually said rather than guessing at the
                 # cause, because an invalid key also arrives as a 400 and the specific
                 # wording in the detail is what identifies which one it was.
@@ -339,10 +377,10 @@ class OpenAIChatBackend:
             message = completion.choices[0].message
             refusal = getattr(message, "refusal", None)
             if refusal:
-                raise ModelRequestError(f"The model refused to answer: {refusal}")
+                raise ModelAnswerError(f"The model refused to answer: {refusal}")
             parsed = getattr(message, "parsed", None)
             if parsed is None:
-                raise ModelRequestError(
+                raise ModelAnswerError(
                     "The model returned a response that did not match the expected "
                     "schema. Try a different model, or one with structured-output "
                     "support."

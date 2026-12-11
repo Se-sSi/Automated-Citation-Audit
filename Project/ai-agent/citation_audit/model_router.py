@@ -9,6 +9,8 @@ that did not.
 
 from __future__ import annotations
 
+import contextlib
+import json
 import logging
 import re
 from dataclasses import dataclass
@@ -18,7 +20,12 @@ from pydantic import BaseModel
 
 from .config import ModelTarget, Settings, default_request_timeout
 from .errors import ModelRequestError, RequestTooLargeError
-from .llm_client import OpenAIChatBackend, is_capacity_error, is_connection_error
+from .llm_client import (
+    OpenAIChatBackend,
+    is_capacity_error,
+    is_connection_error,
+    is_unusable_answer,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -28,25 +35,13 @@ T = TypeVar("T", bound=BaseModel)
 _MAX_REASON_CHARS = 160
 
 # Providers bury the useful sentence inside a JSON error blob, so extract it rather
-# than echoing the whole body into the message.
-_MESSAGE_PATTERN = re.compile(r"""['"]message['"]:\s*['"](.+?)['"]""")
-
-# Wording that means the model answered but not with the schema it was given. That is
-# a property of the model, not of the request, so the next model in the list may do
-# better; without this, one malformed answer aborted a run whose later models were
-# healthy. A provider that rejects response_format itself uses different wording, so
-# the schema-enforcement rule is not weakened.
-_SCHEMA_FAILURE_MARKERS = (
-    "json_validate_failed",
-    "failed to generate json",
-    "did not match the expected schema",
+# than echoing the whole body into the message. The value is matched against its own
+# opening quote and may contain the other quote character, because Groq's message
+# mentions `'failed_generation'`; a non-greedy match used to stop there and leave a
+# dangling "See" in the final error.
+_MESSAGE_PATTERN = re.compile(
+    r"""(['"])message\1\s*:\s*(['"])((?:\\.|(?!\2).)*)\2""", re.DOTALL
 )
-
-
-def _is_schema_failure(exc: Exception) -> bool:
-    """True when the model answered with something that was not the requested schema."""
-    message = str(exc).lower()
-    return any(marker in message for marker in _SCHEMA_FAILURE_MARKERS)
 
 
 def _short_reason(exc: Exception) -> str:
@@ -54,10 +49,13 @@ def _short_reason(exc: Exception) -> str:
     text = str(exc)
     found = _MESSAGE_PATTERN.search(text)
     if found:
-        line = found.group(1)
+        line = found.group(3)
+        with contextlib.suppress(ValueError):
+            line = json.loads(f'"{line}"')
     else:
         rows = [row.strip() for row in text.splitlines() if row.strip()]
         line = rows[0] if rows else exc.__class__.__name__
+    line = " ".join(line.split())
     # The callers add their own full stop; a reason that already ends in one would
     # otherwise read "... Connection error.."
     line = line.rstrip(". ")
@@ -188,16 +186,17 @@ class ModelRouter:
                     # The caller splits the input and retries. Another model would
                     # receive exactly the same oversized request.
                     raise
-                schema_failure = _is_schema_failure(exc)
-                if not (is_capacity_error(exc) or schema_failure):
+                unusable = is_unusable_answer(exc)
+                if not (is_capacity_error(exc) or unusable):
                     raise
                 if self._index + 1 >= len(self._targets):
-                    if schema_failure:
+                    if unusable:
                         raise ModelRequestError(
-                            "Every configured model failed to return a valid citation "
+                            "Every configured model failed to return a usable citation "
                             f"list. Tried {' then '.join(attempted)}. Last error: "
                             f"{_short_reason(last)}. Remove or replace the model that "
-                            "cannot follow the schema."
+                            "cannot answer, raise its max_completion_tokens in "
+                            "config.toml, or add another provider."
                         ) from exc
                     break
                 self._retire_current(exc)

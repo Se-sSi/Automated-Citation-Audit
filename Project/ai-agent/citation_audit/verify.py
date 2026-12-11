@@ -1,15 +1,16 @@
-"""Function two: one citation in, the same citation checked and corrected out.
+"""Function two: one citation in, what the catalogue says about it out.
 
 Where `extract.extract_citations_to_json` copies what the PDF says, this module does
 the opposite: it takes one citation, looks it up in Crossref (with an optional OpenAlex
-pass) and OpenLibrary, and reports what the authoritative record says. The printed
-fields are kept and the corrections are placed in `correctAuthors` and `correctYear`;
-the title and source are brought up to the verified values, and `rawText` becomes a
-short note of what was checked and what changed.
+pass) and OpenLibrary, and reports what the authoritative record says. The result is
+the catalogue view written to lookup.json: its fields come from the matched record,
+and an entry that matched nothing leaves them blank. `lookupInfo` says what was
+checked and what changed relative to the printed entry.
 """
 
 from __future__ import annotations
 
+import json
 import re
 from pathlib import Path
 from typing import Any
@@ -23,7 +24,6 @@ from .resolve import (
     CrossrefResolver,
     looks_like_book,
     normalize_doi,
-    normalize_isbn,
     normalize_text,
 )
 
@@ -127,17 +127,6 @@ def _resolved_source(resolution: Resolution) -> str:
     return resolution.doi_url or resolution.landing_url or resolution.oa_pdf_url
 
 
-def _fallback_source(source: str) -> str:
-    """Keep a printed source when the lookup found nothing, as a usable link."""
-    text = source.strip()
-    if not text:
-        return ""
-    doi = normalize_doi(text)
-    if doi and not text.lower().startswith("http"):
-        return f"https://doi.org/{doi}"
-    return text
-
-
 def _verified_authors(resolution: Resolution) -> str:
     return ", ".join(a.strip() for a in resolution.record_authors if a.strip())
 
@@ -172,7 +161,7 @@ def _corrections(item: CitationItem, resolution: Resolution) -> list[str]:
 
 
 def _notes(item: CitationItem, resolution: Resolution) -> str:
-    """The audit note that replaces `rawText` in function two's output."""
+    """The audit note carried in `lookupInfo`."""
     if resolution.linked:
         status = "GUESS (not verified)" if resolution.is_guess else "Verified"
         parts = [
@@ -194,86 +183,73 @@ def _notes(item: CitationItem, resolution: Resolution) -> str:
     return " ".join(parts)
 
 
-def _infer_reference_type(item: CitationItem) -> str:
-    """Name the kind of work from the printed entry when no record matched.
-
-    The five lookup fields are function two's report, and an entry with no link still
-    has a kind: a printed ISBN or a publisher in the venue is a book, a printed DOI is
-    an article, and a bare URL is a webpage.
-    """
-    raw = citation_to_raw(item)
-    if normalize_isbn(item.raw_text) or normalize_isbn(item.source):
-        return "book"
-    if raw.doi:
-        return "article"
-    if item.source.strip().lower().startswith(("http://", "https://")):
-        return "webpage"
-    if looks_like_book(raw):
-        return "book"
-    return "unknown"
-
-
 def apply_resolution(item: CitationItem, resolution: Resolution) -> CitationItem:
-    """Fold a resolution back into the interchange format.
+    """Fold a resolution into the catalogue view written to lookup.json.
 
-    The printed fields are preserved; the differences live in the correction fields
-    and in the notes. A verified title replaces the printed one because there is no
-    `correctName` slot, and a printed source is kept when the lookup found nothing.
-
-    The five lookup fields say where the accepted record came from. An entry with no
-    catalogue match reports a printed link, when the PDF gave one, as `Printed`; the
-    confidence stays null because nothing was verified.
+    The lookup view holds only what the record says. When no record matched, every
+    record field is blank: the printed values are already in extracted.json, and a
+    lookup that found nothing must not present the printed text as a found result.
+    The note still compares the record with the printed entry, so a correction is
+    visible in `lookupInfo`.
     """
-    matched_source = _resolved_source(resolution)
-    fallback_source = "" if matched_source else _fallback_source(item.source)
-    source = matched_source or fallback_source
-
     if resolution.linked:
-        database = resolution.database or None
-        method = resolution.method or None
-        terms = resolution.terms or None
+        name = _clean(resolution.record_title)
+        authors = _verified_authors(resolution)
+        year = str(resolution.record_year) if resolution.record_year else ""
+        venue = _clean(resolution.record_venue)
+        source = _resolved_source(resolution)
+        database = resolution.database or ""
+        method = resolution.method or ""
+        terms = resolution.terms or ""
         confidence = round(resolution.confidence, 4)
-    elif fallback_source:
-        database = "Printed"
-        method = "doi" if normalize_doi(item.source) else "url"
-        terms = item.source.strip()
-        confidence = None
+        reference_type = resolution.reference_type or ""
     else:
-        database = None
-        method = None
-        terms = None
+        name = authors = year = venue = source = ""
+        database = method = terms = ""
         confidence = None
+        reference_type = ""
 
-    verified_authors = _verified_authors(resolution)
     return CitationItem(
         id=item.id,
-        name=_clean(resolution.record_title) or item.name,
-        authors=item.authors,
-        correct_authors=verified_authors or None,
-        year=item.year,
-        correct_year=str(resolution.record_year) if resolution.record_year else None,
-        venue=item.venue,
+        name=name,
+        authors=authors,
+        year=year,
+        venue=venue,
         source=source,
-        found_source=bool(source),
         raw_text=_notes(item, resolution),
         lookup_database=database,
         lookup_method=method,
         lookup_terms=terms,
         lookup_confidence=confidence,
-        reference_type=resolution.reference_type or _infer_reference_type(item),
+        reference_type=reference_type,
     )
+
+
+_INPUT_KEYS = {
+    "extractedName": "name",
+    "extractedAuthors": "authors",
+    "extractedYear": "year",
+    "extractedVenue": "venue",
+    "extractedSource": "source",
+    "extractedRawText": "raw_text",
+    "rawText": "raw_text",
+}
 
 
 def _as_item(citation: CitationItem | dict[str, Any] | str) -> CitationItem:
     if isinstance(citation, CitationItem):
         return citation
     if isinstance(citation, str):
-        return CitationItem.model_validate_json(citation)
-    if isinstance(citation, dict):
-        return CitationItem.model_validate(citation)
-    raise TypeError(
-        "citation must be a CitationItem, a dict, or a JSON string, not "
-        f"{type(citation).__name__}"
+        data = json.loads(citation)
+    elif isinstance(citation, dict):
+        data = citation
+    else:
+        raise TypeError(
+            "citation must be a CitationItem, a dict, or a JSON string, not "
+            f"{type(citation).__name__}"
+        )
+    return CitationItem.model_validate(
+        {_INPUT_KEYS.get(key, key): value for key, value in data.items()}
     )
 
 
@@ -286,17 +262,19 @@ def resolve_single_citation(
     book_resolver: OpenLibraryResolver | None = None,
     progress: bool = False,
 ) -> dict[str, Any]:
-    """Check one citation against Crossref and OpenLibrary and return it corrected.
+    """Check one citation against Crossref and OpenLibrary and return its lookup view.
 
-    The result keeps the same shape as function one's output: `name` and `source`
-    hold the verified values, `correctAuthors` and `correctYear` hold the record's
-    own values when a record was found, and `rawText` becomes a note explaining what
-    was verified and what changed.
+    The result is a one-key object `{id: {...}}`, the same shape as one entry of
+    lookup.json. The value holds only what the catalogue record says; when no record
+    matched, every record field is blank and `lookupInfo` explains why. The printed
+    values are not repeated here, because they are already in extracted.json.
 
     Args:
-        citation: One citation as a `CitationItem`, a dict, or a JSON string.
+        citation: One citation as a `CitationItem`, a dict, or a JSON string. A dict
+            may use the `extracted*` keys from extracted.json, the old printed keys,
+            or the `CitationItem` field names.
         settings: Pre-loaded configuration, normally left unset.
-        output_path: Write the single corrected citation here as JSON, if given.
+        output_path: Write the single lookup entry here as JSON, if given.
         link_resolver: Reuse an existing Crossref resolver. Passing one across a
             batch shares its cache and its request throttle, which is faster and
             kinder to the APIs than building a new resolver per citation.
@@ -304,7 +282,7 @@ def resolve_single_citation(
         progress: Print one line before the lookup.
 
     Returns:
-        The corrected citation as a dict with camelCase keys.
+        A one-key object keyed by the citation id, holding the lookup entry.
     """
     cfg = settings or config.load()
     if link_resolver is None or (book_resolver is None and cfg.books_enabled):
@@ -323,9 +301,10 @@ def resolve_single_citation(
         resolution = Resolution(note=f"Lookup failed: {exc}")
 
     result = apply_resolution(item, resolution)
+    entry = {result.id: result.to_lookup_dict()}
     if output_path is not None:
-        write_json(output_path, result.to_dict(lookup=True))
-    return result.to_dict(lookup=True)
+        write_json(output_path, entry)
+    return entry
 
 
 __all__ = [

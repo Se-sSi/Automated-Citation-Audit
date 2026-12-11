@@ -31,6 +31,16 @@ class RequestTooLargeError(ModelRequestError):
     """
 
 
+class ModelAnswerError(ModelRequestError):
+    """The model answered, but not with a usable citation list.
+
+    Raised instead of ModelRequestError when the fault belongs to that model rather
+    than to the request: it spent its whole answer allowance thinking, refused, or
+    returned something that did not match the schema. Another model may do better,
+    so the router tries the next one instead of ending the run here.
+    """
+
+
 class ConfigurationError(CitationAuditError):
     """A setting is missing, or still holds an example value."""
 
