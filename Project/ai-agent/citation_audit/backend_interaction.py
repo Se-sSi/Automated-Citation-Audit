@@ -164,9 +164,9 @@ def check_authors(extracted_authors: list, lookup_authors: list) -> bool:
 
     correct = 0
     for ex_author in extracted_authors:
+        # I remove dots since it shouldn't be the reason for incorrect - this should be made known to the reviewer
+        ex_author = ex_author.replace(".", "")
         for lo_author in lookup_authors:
-            # I remove dots since it shouldn't be the reason for incorrect - this should be made known to the reviewer
-            ex_author = ex_author.replace(".", "")
             lo_author = lo_author.replace(".", "")
 
             if ex_author == lo_author:
@@ -202,8 +202,8 @@ def get_empty_reference(id: str) -> dict:
     # pairs of [field name, default value]
     fields = [
         ["name", ""],
-        ["authors", ""],
-        ["correctAuthors", ""],
+        ["authors", []],
+        ["correctAuthors", []],
         ["correctAuthorsBool", None],
         ["year", ""],
         ["correctYear", ""],
