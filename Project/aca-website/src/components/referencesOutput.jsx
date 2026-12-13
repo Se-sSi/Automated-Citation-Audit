@@ -120,6 +120,51 @@ async function saveReferenceList(filename, references, amountRefValidated) {
     }
 }
 
+
+/**
+ * Trims leading and trailing whitespace from the metadata of each reference.
+ * All string fields in `metaData`, and all items in its array fields, are
+ * trimmed, regardless of the field names.
+ *
+ * Note: the references are modified in place.
+ *
+ * @param {Array<Object>} references - An array of reference objects, each with
+ *     a `metaData` object. Arrays in `metaData` must contain only strings.
+ * @returns {Array<Object>} The same array that was passed in, now trimmed.
+*/
+function trimReferences(references) {
+    for (let i = 0; i < references.length; i++) {
+        for (const [key, value] of Object.entries(references[i].metaData)) {
+            if (typeof value === 'string') {
+                references[i].metaData[key] = value.trim()
+            }
+
+            else if (Array.isArray(value)) {
+                for (let j = 0; j < value.length; j++) {
+                    value[j] = value[j].trim()
+                }
+            }
+        }
+    }
+    return references
+}
+
+/**
+ * Prepares the reference list and saves it to the backend.
+ *
+ * Note: the references passed in are modified in place.
+ *
+ * @param {string} filename - Name of the file, passed to `saveReferenceList`.
+ * @param {Array<Object>} references - An array of reference objects, each with
+ *     a `metaData` object.
+ * @param {number} amountRefValidated - Integer count of validated references,
+ *     passed to `saveReferenceList`.
+*/
+function saveReferences(filename, references, amountRefValidated) {
+    references = trimReferences(references)
+    saveReferenceList(filename, references, amountRefValidated)
+}
+
 function localStorageTrack(storage_id, refId, field) {
     let activeFields = JSON.parse(localStorage.getItem(storage_id));
     if (!activeFields.hasOwnProperty(refId)) {
@@ -446,7 +491,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
                 <Legend />
                 <div className="references-button-container">
-                    <div className="references-button" title="Save" onClick={() => saveReferenceList(filename, localStorageValue, validated)}>
+                    <div className="references-button" title="Save" onClick={() => saveReferences(filename, localStorageValue, validated)}>
                         <img src={save_img}></img>
                     </div>
                     <div
