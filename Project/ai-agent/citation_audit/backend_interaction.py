@@ -62,13 +62,15 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
 
     # Update already existing references
     for ref_res in result_data["references"]:
-        ref_out = output_data.pop(ref_res["id"], "")
+        ref_out = output_data.pop(ref_res["id"], None)
         if ref_out == None:
             continue
         for field in fields_to_transfer:
+            if not ref_out[field]:
+                continue
 
             # Special operations on fields 
-            if field == "authors" and ref_out[field]:
+            if field == "authors":
                 ref_res["genMetaData"][field] = seperate_authors(ref_out[field])
 
             else: # Default, no change between AI-output and result
@@ -78,9 +80,11 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
     for id in output_data:
         ref = get_empty_reference(id)
         for field in fields_to_transfer:
+            if not output_data[id][field]:
+                continue
 
             # Special operations on fields
-            if field == "authors" and output_data[id][field]:
+            if field == "authors":
                 ref["genMetaData"][field] = seperate_authors(output_data[id][field])
 
             else: # Default, no change between AI-output and result
@@ -123,9 +127,11 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
             continue
 
         for field in fields_to_transfer:
+            if not ref_out[field]:
+                continue
 
             # Special operations on fields 
-            if field == "correctAuthors" and ref_out[field]:
+            if field == "correctAuthors":
                 ref_res["genMetaData"][field] = seperate_authors(ref_out[field])
 
             elif field == "source" and ref_res["genMetaData"][field]:
@@ -158,22 +164,54 @@ def check_authors(extracted_authors: list, lookup_authors: list) -> bool:
     """
     Checks if extracted authors are matching the lookup authors
     """
+    remaining = lookup_authors.copy()
+
     # Wrong number of authors
     if len(extracted_authors) != len(lookup_authors):
         return False
 
     correct = 0
     for ex_author in extracted_authors:
-        # I remove dots since it shouldn't be the reason for incorrect - this should be made known to the reviewer
-        ex_author = ex_author.replace(".", "")
-        for lo_author in lookup_authors:
-            lo_author = lo_author.replace(".", "")
-
-            if ex_author == lo_author:
+        for lo_author in remaining:
+            if compare_2_authors(ex_author, lo_author):
                 correct += 1
+                remaining.remove(lo_author)
                 break
 
     return correct == len(extracted_authors)
+
+def compare_2_authors(name1: str, name2: str) -> bool:
+    """
+    Compares two author names part by part, splitting on single spaces.
+    A single-letter part is treated as an initial and matches any part
+    starting with that letter. This applies to every part, including the
+    last name.
+
+    Periods are removed before comparing. Comparison is case-sensitive.
+    Names with leading, trailing or repeated spaces never match.
+    """
+    name1 = name1.replace(".", "")
+    name2 = name2.replace(".", "")
+    name1 = name1.split(" ")
+    name2 = name2.split(" ")
+
+    if len(name1) != len(name2):
+        return False
+
+    if "" in name1 or "" in name2:
+        return False
+
+    for i in range(len(name1)):
+        match = False
+        if (len(name1[i]) == 1 or len(name2[i]) == 1) and name1[i][0] == name2[i][0]:
+            match = True
+        elif (name1[i] == name2[i]):
+            match = True
+
+        if not match:
+            return False
+
+    return True
 
 def seperate_authors(authors: str) -> list:
     """
