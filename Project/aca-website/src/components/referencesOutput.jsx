@@ -8,27 +8,7 @@ import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
 import { checkResults, saveReferenceList } from "../utils/APICalls.js" 
-
-// Constants
-const EMPTY_META = {
-    name: "",
-    authors: "",
-    correctAuthors: "",
-    correctAuthorsBool: null,
-    year: "",
-    correctYear: "",
-    correctYearBool: null,
-    source: "",
-    venue: "",
-    rawText: "",    
-}
-
-const COLORS = {
-    ok: "var(--accent)",
-    warning: "orange",
-    bad: "red",
-    unknown: "gray",
-};
+import {EMPTY_META, COLORS} from "../utils/constants.js" 
 
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
