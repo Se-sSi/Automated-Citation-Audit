@@ -9,9 +9,10 @@ const SIG = "/api"
  * Only accepts FormData. A FileList or an array of files
  * will not be sent correctly. Append each file under
  * the "files" key before calling this function.
+ * Access the Array holding the filenames as data["filename"][0]
  *
  * @param {FormData} formData - The files to upload
- * @returns {Promise<string[]>} The filenames that were successfully uploaded
+ * @returns {Promise<Object<string, Array<Array<string>>} The filenames that were successfully uploaded
 */
 export async function uploadFiles(files) {
     const baseUrl = `http://${IP_ADDRESS}:${PORT}${SIG}/upload`
@@ -84,7 +85,7 @@ export async function checkStatus() {
  * the response status is not in the 200-299 range.
  *
  * @param {string} filename - The name of the PDF file
- * @param {Array<object>} references - The updated reference list
+ * @param {Array<Object<string, any>>} references - The updated reference list
  * @param {number} amountRefValidated - The validated reference amount
  * @returns {Promise<void>} Resolves when the request succeeds
 */
