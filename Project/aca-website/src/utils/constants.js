@@ -1,7 +1,8 @@
 export const EMPTY_META = {
     name: "",
-    authors: "",
-    correctAuthors: "",
+    correctStatus: null,
+    authors: [],
+    correctAuthors: [],
     correctAuthorsBool: null,
     year: "",
     correctYear: "",

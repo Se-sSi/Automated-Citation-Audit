@@ -150,6 +150,8 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
             ref["genMetaData"]["correctAuthorsBool"] = check_authors(ref["genMetaData"]["authors"], ref["genMetaData"]["correctAuthors"])
         if ref["genMetaData"]["correctYear"]:
             ref["genMetaData"]["correctYearBool"] = ref["genMetaData"]["year"] == ref["genMetaData"]["correctYear"]
+        if ref["genMetaData"]["correctAuthorsBool"] != None and ref["genMetaData"]["correctYearBool"] != None:
+            ref["genMetaData"]["correctStatus"] = check_ref_status(ref["genMetaData"]["source"], ref["genMetaData"]["correctYearBool"], ref["genMetaData"]["correctYear"])
 
         if ref["genMetaData"]["correctAuthorsBool"] and ref["genMetaData"]["correctYearBool"]:
             refValid += 1
@@ -159,6 +161,12 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
 
     with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
         json.dump(result_data, f, indent=4)
+
+def check_ref_status(existingSource: str, correctAuthors: bool, correctYear: bool):
+    if existingSource != None and correctAuthors and correctYear:
+        return True
+    else:
+        return False
 
 def check_authors(extracted_authors: list, lookup_authors: list) -> bool:
     """
@@ -240,6 +248,7 @@ def get_empty_reference(id: str) -> dict:
     # pairs of [field name, default value]
     fields = [
         ["name", ""],
+        ["correctStatus", None],
         ["authors", []],
         ["correctAuthors", []],
         ["correctAuthorsBool", None],
