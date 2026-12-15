@@ -64,6 +64,7 @@ RESULT_END = "_result.json"
 # what raises "(intermediate value).map is not a function".
 EMPTY_META = {
     "name": "",
+    "correctStatus": None,
     "authors": [],
     "correctAuthors": [],
     "correctAuthorsBool": None,
@@ -272,6 +273,10 @@ def normalize_saved_results() -> None:
                 meta = ref.get(block)
                 if not isinstance(meta, dict):
                     continue
+                for field, default in EMPTY_META.items():
+                    if field not in meta:
+                        meta[field] = list(default) if isinstance(default, list) else default
+                        changed = True
                 for field in ("authors", "correctAuthors"):
                     value = meta.get(field)
                     if not isinstance(value, list):
@@ -372,11 +377,21 @@ def update_reference_resolved(filename) -> None:
         # and year keep the printed value and flag whether the record agrees with it.
         meta["name"] = item.get("lookupName") or meta.get("name", "")
         meta["correctAuthors"] = lookup_authors
-        meta["correctAuthorsBool"] = bool(lookup_authors) and authors_match(
-            printed_authors, lookup_authors
+        # A blank record field means nothing was checked, so the flag stays null
+        # rather than claiming the printed value is wrong.
+        meta["correctAuthorsBool"] = (
+            authors_match(printed_authors, lookup_authors) if lookup_authors else None
         )
         meta["correctYear"] = lookup_year
-        meta["correctYearBool"] = bool(lookup_year) and lookup_year == printed_year
+        meta["correctYearBool"] = (
+            lookup_year == printed_year if lookup_year else None
+        )
+        meta["correctStatus"] = (
+            bool(meta["correctAuthorsBool"] and meta["correctYearBool"])
+            if meta["correctAuthorsBool"] is not None
+            and meta["correctYearBool"] is not None
+            else None
+        )
         meta["source"] = item.get("lookupSource") or meta.get("source", "")
 
         if meta["correctAuthorsBool"] and meta["correctYearBool"]:
