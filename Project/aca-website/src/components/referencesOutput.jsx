@@ -255,18 +255,10 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                 </p>
                 <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
 
-
                 {editMode && (
                 <div>
                     <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
-                    <div className="fast-correct">
-                        <div className="fast-correct-container">
-                            <button><span className="correct-toggle">yes</span></button>
-                            <button></button>
-                        </div>
-                    </div>
                 </div>)}
-           
             </div>
         </div>
     )
