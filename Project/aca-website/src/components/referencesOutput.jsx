@@ -10,6 +10,7 @@ import manual_img from "../assets/Manual.svg"
 import { checkResults, saveReferenceList } from "../utils/APICalls.js" 
 import {EMPTY_META, COLORS} from "../utils/constants.js" 
 
+
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
     if (!source) return COLORS.bad;
@@ -24,6 +25,93 @@ function flagColor(value) {
     return COLORS.unknown;
 }
 
+
+/**
+ * Compares extracted author names against lookup author names, in any order,
+ * to find mismatches. Periods are ignored and single-letter initials are
+ * accepted. Comparison is case-sensitive.
+ *
+ * Each lookup author can only be matched once. The first fitting match is
+ * taken, so ambiguous initials can cause a false mismatch.
+ *
+ * @param {string[]} extractedAuthors - Author names to check.
+ * @param {string[]} lookupAuthors - Reference author names to check against.
+ * @returns {[number[], number[]]} A two-element array:
+ *   [0] indices in extractedAuthors of names with no available match,
+ *   [1] indices in lookupAuthors of names not matched by any extracted author.
+ */
+function mismatchedAuthors(extractedAuthors, lookupAuthors) {
+    let incorrectAuthIndex = []
+    let missingAuthIndex = []
+
+    for (let i = 0; i < lookupAuthors.length; i++) {
+        missingAuthIndex.push(i)
+    }
+
+    for (let i = 0; i < extractedAuthors.length; i++) {
+        let authFound = false
+        for (let j = 0; j < lookupAuthors.length; j++) {
+            if (missingAuthIndex.includes(j) && compare2Authors(extractedAuthors[i], lookupAuthors[j])) {
+                authFound = true
+                missingAuthIndex = missingAuthIndex.filter((value) => { return value != j })
+                break
+            }
+        }
+        if (!authFound) {
+            incorrectAuthIndex.push(i)
+        }
+    }
+
+    return [incorrectAuthIndex, missingAuthIndex]
+}
+
+/**
+ * Compares two author names part by part, splitting on single spaces.
+ * A single-letter part is treated as an initial and matches any part
+ * starting with that letter. This applies to every part, including the
+ * last name.
+ *
+ * Periods are removed before comparing. Comparison is case-sensitive.
+ * Names with leading, trailing or repeated spaces never match.
+ *
+ * @param {string} name1 - The first author name, e.g. "J. D. Walkins".
+ * @param {string} name2 - The second author name, e.g. "Jarren Des Walkins".
+ * @returns {boolean} True if both names have the same number of parts and
+ *     every pair matches exactly or by initial, otherwise false.
+*/
+function compare2Authors(name1, name2) {
+    name1 = name1.replaceAll(".", "")
+    name2 = name2.replaceAll(".", "")
+    name1 = name1.split(" ")
+    name2 = name2.split(" ")
+
+    // Initial checks
+    if (name1.length != name2.length) {
+        return false
+    }
+
+    if (name1.includes("") || name2.includes("")) {
+        return false
+    }
+
+    for (let i = 0; i < name1.length; i++) {
+        let match = false
+        if ((name1[i].length == 1 || name2[i].length == 1) && name1[i][0] == name2[i][0]) {
+            match = true
+        } else if (name1[i] == name2[i]) {
+            match = true
+        }
+
+
+        if (!match) {
+            return false
+        }
+    }
+
+    return true
+}
+
+// API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
 async function updateRefList(filename, references, amountRefValidated) {
     try {
@@ -39,43 +127,83 @@ async function updateRefList(filename, references, amountRefValidated) {
     }
 }
 
+/**
+ * Trims leading and trailing whitespace from the metadata of each reference.
+ * All string fields in `metaData`, and all items in its array fields, are
+ * trimmed, regardless of the field names.
+ *
+ * Note: the references are modified in place.
+ *
+ * @param {Array<Object>} references - An array of reference objects, each with
+ *     a `metaData` object. Arrays in `metaData` must contain only strings.
+ * @returns {Array<Object>} The same array that was passed in, now trimmed.
+*/
+function trimReferences(references) {
+    for (let i = 0; i < references.length; i++) {
+        for (const [key, value] of Object.entries(references[i].metaData)) {
+            if (typeof value === 'string') {
+                references[i].metaData[key] = value.trim()
+            }
+
+            else if (Array.isArray(value)) {
+                for (let j = 0; j < value.length; j++) {
+                    value[j] = value[j].trim()
+                }
+            }
+        }
+    }
+    return references
+}
+
+/**
+ * Prepares the reference list and saves it to the backend.
+ *
+ * Note: the references passed in are modified in place.
+ *
+ * @param {string} filename - Name of the file, passed to `saveReferenceList`.
+ * @param {Array<Object>} references - An array of reference objects, each with
+ *     a `metaData` object.
+ * @param {number} amountRefValidated - Integer count of validated references,
+ *     passed to `saveReferenceList`.
+*/
+function saveReferences(filename, references, amountRefValidated) {
+    references = trimReferences(references)
+    updateRefList(filename, references, amountRefValidated)
+}
+
 function localStorageTrack(storage_id, refId, field){
     let activeFields = JSON.parse(localStorage.getItem(storage_id));
-    if(!activeFields.hasOwnProperty(refId)){
+    if (!activeFields.hasOwnProperty(refId)) {
         activeFields[refId] = {};
     }
     activeFields[refId][field] = true;
     localStorage.setItem(storage_id, JSON.stringify(activeFields));
 }
 
-function getActiveKey(item){  
+function getActiveKey(item) {
     let activeItem = !!item.genMetaData ? item.genMetaData : item.metaData;
     const keys = Object.keys(activeItem);
     let filteredMeta = {};
     let active = JSON.parse(localStorage.getItem("activeIds"));
     let hasActive = active.hasOwnProperty(item.id);
 
-    function metaDataAddModified(key){
+    function metaDataAddModified(key) {
         filteredMeta[key] = item.metaData[key];
         localStorageTrack("manual-input", item.id, key)
     }
 
     keys.forEach(key => {
-        if(hasActive && active[item.id].hasOwnProperty(key)){
-            filteredMeta[key] = item.metaData[key]
+        const manualValue = item.metaData[key]
+        const userEdited = hasActive && active[item.id].hasOwnProperty(key)
+        const hasManualValue = manualValue != null && manualValue.length !== 0
+
+        if (userEdited) {
+            filteredMeta[key] = manualValue
         }
-        else if(typeof item.metaData[key] == 'string'){
-            if(item.metaData[key] != ""){
-                metaDataAddModified(key);
-            }
-            else{
-                filteredMeta[key] = item.genMetaData[key];
-            }
-        }
-        else if(item.metaData[key] != null){
+        else if (hasManualValue) {
             metaDataAddModified(key);
         }
-        else{
+        else {
             filteredMeta[key] = item.genMetaData[key];
         }
     });
@@ -98,6 +226,38 @@ function EditableText({ value, editMode, placeholder, onChange, isHyperlink=fals
         </>
 
     );
+}
+
+// Read-only author list with mismatches highlighted (Created by AI, adjusted by man)
+function AuthorsText({ authors, correctAuthors, correctAuthorsBool }) {
+    const extracted = (authors ?? []).map((author) => author.trim()).filter(Boolean)
+    const lookup = correctAuthors ?? []
+
+    // Only compare when the authors are marked as incorrect
+    if (correctAuthorsBool !== false || lookup.length === 0) {
+        return <span>{extracted.join(", ") || "-"}</span>
+    }
+
+    const [incorrect, missing] = mismatchedAuthors(extracted, lookup)
+
+    return (
+        <span>
+            {extracted.length === 0 && "-"}
+            {extracted.map((author, i) => (
+                <span key={i}>
+                    {i > 0 && ", "}
+                    <span className={incorrect.includes(i) ? "author-mismatch" : undefined}>
+                        {author}
+                    </span>
+                </span>
+            ))}
+            {missing.length > 0 && (
+                <span className="author-missing">
+                    {" "}(missing: {missing.map((i) => lookup[i]).join(", ")})
+                </span>
+            )}
+        </span>
+    )
 }
 
 // Two buttons correct or incorrect.
@@ -123,12 +283,12 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
     const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
-    
+
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
-                    {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthorsBool, meta.correctYearBool) }}>
                         {item.id}
                     </strong>
@@ -143,7 +303,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
-                {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
                     <span>:</span>
                     <EditableText
@@ -155,15 +315,23 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <p className="reference-line">
-                {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctAuthorsBool) }}>Author</strong>
                     <span>:</span>
-                    <EditableText
-                        value={meta.authors}
-                        editMode={editMode}
-                        placeholder="Authors"
-                        onChange={(v) => onFieldChange(item.id, "authors", v)}
-                    />
+                    {editMode ? (
+                        <EditableText
+                            value={Array.isArray(meta.authors) ? meta.authors.join(";") : meta.authors}
+                            editMode={editMode}
+                            placeholder="Authors (separate with ;)"
+                            onChange={(v) => onFieldChange(item.id, "authors", v.split(";"))}
+                        />
+                    ) : (
+                        <AuthorsText
+                            authors={meta.authors}
+                            correctAuthors={meta.correctAuthors}
+                            correctAuthorsBool={meta.correctAuthorsBool}
+                        />
+                    )}
                     {editMode && (
                         <CorrectToggle
                             value={meta.correctAuthorsBool}
@@ -172,7 +340,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     )}
                 </p>
                 <p className="reference-line">
-                {referenceManualInputExists && (manualInput[item.id]["year"]  || manualInput[item.id]["correctYearBool"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && (manualInput[item.id]["year"] || manualInput[item.id]["correctYearBool"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctYearBool) }}>Year</strong>
                     <span>:</span>
                     <EditableText
@@ -185,11 +353,11 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                         <CorrectToggle
                             value={meta.correctYearBool}
                             onChange={(v) => onFieldChange(item.id, "correctYearBool", v)}
-                      />
+                        />
                     )}
                 </p>
                 <p className="reference-line">
-                {referenceManualInputExists && manualInput[item.id]["venue"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && manualInput[item.id]["venue"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(null) }}>Venue</strong>
                     <span>:</span>
                     <EditableText
@@ -200,7 +368,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <p className="reference-line">
-                {referenceManualInputExists && manualInput[item.id]["rawText"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>):null}
+                    {referenceManualInputExists && manualInput[item.id]["rawText"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(null) }}>Raw Text</strong>
                     <span>:</span>
                     <EditableText
@@ -220,7 +388,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
 export const UseLocalStorage = (key, initialValue) => {
     const [value, setValue] = useState(() => {
         const storedValue = localStorage.getItem(key);
-        if (storedValue){
+        if (storedValue) {
             return JSON.parse(storedValue)
         }
         return initialValue;
@@ -257,7 +425,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         setLocalStorageValue((prev) =>
             prev.map((item) => {
                 if (item.id !== refId) return item;
-                return { ...item, "metaData": { ...item["metaData"], [field]: value }};
+                return { ...item, "metaData": { ...item["metaData"], [field]: value } };
             })
         );
         localStorage.setItem("saved", false);
@@ -287,10 +455,10 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         return m.correctAuthorsBool && m.correctYearBool;
     }).length;
 
-    return(
+    return (
         <div className="references-blur-container">
             <div className="references-container references-container-bg">
-                <div className="references-titlebar-container"/>
+                <div className="references-titlebar-container" />
             </div>
             <div className="references-container">
                 <div className="references-titlebar-container">
@@ -300,9 +468,9 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     <div className="right-corner-container">
                         <p>{validated}/{localStorageValue.length}</p>
                         <button className="references-close-button" onClick={() => {
-                            if(localStorage.getItem("saved") == 'true')
+                            if (localStorage.getItem("saved") == 'true')
                                 exit_func();
-                            else if(confirm("Unsaved changes, proceed?")){
+                            else if (confirm("Unsaved changes, proceed?")) {
                                 exit_func();
                             }
                         }}>
@@ -311,12 +479,12 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     </div>
                 </div>
                 {localStorageValue.length == 0 ? (
-                <div className="missing-reference-list">
-                    <div>
-                    Reference list has not been generated yet
-                    </div>
-                </div>)
-                : null
+                    <div className="missing-reference-list">
+                        <div>
+                            Reference list has not been generated yet
+                        </div>
+                    </div>)
+                    : null
                 }
                 <div className="references-content-container">
                     {localStorageValue.map((item) => (
@@ -331,7 +499,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
 
                 <Legend />
                 <div className="references-button-container">
-                    <div className="references-button" title="Save" onClick={() => updateRefList(filename, localStorageValue, validated)}>
+                    <div className="references-button" title="Save" onClick={() => saveReferences(filename, localStorageValue, validated)}>
                         <img src={save_img}></img>
                     </div>
                     <div
@@ -344,7 +512,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     <div className="references-button" title="Add reference" onClick={add_empty_reference}>
                         <img src={plus_img}></img>
                     </div>
-                    
+
                 </div>
             </div>
         </div>
