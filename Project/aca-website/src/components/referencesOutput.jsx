@@ -362,7 +362,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
             <div className="reference-output-name-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthorsBool, meta.correctYearBool) }}>
+                    <strong style={{ color: getStatusTitleColor(meta.correctStatus, meta.correctAuthorsBool, meta.correctYearBool) }}>
                         {item.id}
                     </strong>
                     <span>:</span>
@@ -483,7 +483,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
 function countValidated(localStorageValue){
     const validated = localStorageValue.filter((item) => {
         const m = getActiveKey(item);
-        return m.correctAuthorsBool && m.correctYearBool;
+        return m.correctAuthorsBool && m.correctYearBool && m.correctStatus;
     }).length;
     return validated;
 }
