@@ -5,162 +5,11 @@ import shutil
 
 RESULT_END = "_result.json"
 
-def update_reference_list(filename, result_dir, output_dir):
-    reference_filename = f"{Path(filename).stem}_references.json"
+def get_unprocessed_filename(unprocessedDir: str) -> str:
+    """
+    Gets one unprocessed pdf's name and returns it
+    """
 
-    with open(f"{output_dir}/{reference_filename}", "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
-        result = json.load(f)
-
-    # Save the data in a new json file with the correct format for the reference list
-    formatted = result["references"]
-    existing_ids = {ref["id"] for ref in formatted}
-
-    for item in data:
-        # Get name, authors and year from the original reference list
-        if item.get("id") in existing_ids:
-            for ref in formatted:
-                if ref["id"] == item.get("id"):
-                    ref["genMetaData"] = {
-                        "name" : item.get("name",""),
-                        "authors" : item.get("authors",""),
-                        "correctAuthors" : (""),
-                        "correctAuthorsBool" : None,
-                        "year" : str(item.get("year","")),
-                        "correctYear" : (""),
-                        "correctYearBool" : None,
-                        "source" : (""),
-                        "venue": item.get("venue",""),
-                        "rawText": item.get("rawText",""),
-                        }
-                    break
-
-        else:        
-            ref = {
-                "id": item.get("id"),
-                "metaData": {
-                    "name" : (""),
-                    "authors" : (""),
-                    "correctAuthors" : (""),
-                    "correctAuthorsBool" : None,
-                    "year" : (""),
-                    "correctYear" : (""),
-                    "correctYearBool" : None,
-                    "source" : (""),
-                    "venue": (""),
-                    "rawText": (""),
-                },
-                "genMetaData": {
-                    "name" : item.get("name",""),
-                    "authors" : item.get("authors",""),
-                    "correctAuthors" : (""),
-                    "correctAuthorsBool" : None,
-                    "year" : str(item.get("year","")),
-                    "correctYear" : (""),
-                    "correctYearBool" : None,
-                    "source" : (""),
-                    "venue": item.get("venue",""),
-                    "rawText": item.get("rawText",""),
-                }
-            }
-            formatted.append(ref)
-
-        result["references"] = formatted
-        result["refListCreated"] = True
-
-    # Save the data 
-    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=4)
-
-
-def update_reference_resolved(filename, result_dir, output_dir):
-    references_resolved_filename = f"{Path(filename).stem}_references_resolved.json"
-
-    with open(f"{output_dir}/{references_resolved_filename}", "r", encoding="utf-8") as f:
-        data = json.load(f)
-
-    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
-        result = json.load(f)
-
-    formatted = []
-    # How many references are correctly validated 
-    validated = 0
-    formatted = result["references"]
-
-    existing_ids = {ref["id"] for ref in formatted}
-
-    for item in data:
-        # Check if the author and year is true or false 
-        orginal_authors = item.get("authors", None)
-        correct_authors = item.get("correctAuthors", None)  
-
-        orginal_year =str(item.get("year", None))
-        correct_year =str(item.get("correctYear", None))
-
-        author_authenttication = False
-        year_validation = False
-
-        if orginal_authors == correct_authors and orginal_authors is not None:
-            author_authenttication = True
-
-        if orginal_year == correct_year and orginal_authors != None and correct_authors!= None:    
-            year_validation = True
-            
-        # Add the copunt for correctli validated references 
-        if author_authenttication and year_validation:
-            validated += 1
-
-        updated_fields = {
-            "name" : item.get("name",""),
-            "authors" : item.get("authors",""),
-            "correctAuthors" : item.get("correctAuthors", ""),
-            "correctAuthorsBool" : item.get("correctAuthors", "") == item.get("authors",""),
-            "year" : str(item.get("year","")),
-            "correctYear" : str(item.get("correctYear","")),
-            "correctYearBool" : str(item.get("year","")) == str(item.get("correctYear","")),
-            "source" : item.get("source", None),
-        }
-        # If the reference already exist only change the genMetaData 
-        if item.get("id") in existing_ids:
-            for ref in formatted:
-                if ref["id"] == item.get("id"):
-                    ref["genMetaData"].update(updated_fields)
-                    break
-
-        # Add new reference to the list if it does not exist
-        else:
-            ref = {
-                "id": item.get("id"),
-                "metaData": {
-                    "name" : (""),
-                    "authors" : (""),
-                    "correctAuthors" : (""),
-                    "correctAuthorsBool" : None,
-                    "year" : (""),
-                    "correctYear" : (""),
-                    "correctYearBool" : None,
-                    "source" : (""),
-                    "venue": (""),
-                    "rawText": (""),
-                },
-                "genMetaData": {
-                    "venue": "",
-                    "rawText": "",
-                    **updated_fields
-                }
-            }
-            formatted.append(ref)
-        
-    result["references"] = formatted
-    result["amountRefValidated"] = validated
-    result["refValidated"] = True
-
-    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
-        json.dump(result, f, indent=4)
-
-def get_unprocessed_filename(unprocessedDir) -> str:
     files = os.listdir(unprocessedDir)
     files.remove(".gitignore")
 
@@ -168,10 +17,17 @@ def get_unprocessed_filename(unprocessedDir) -> str:
         return ""
     return files[0]
 
-def move_unprocessed_file(filename, unprocessedDir, processedDir):
+def move_unprocessed_file(filename: str, unprocessedDir: str, processedDir: str) -> None:
+    """
+    Moves a file from unprocessed to processed after the AI-agent is done with it
+    """
+
     shutil.move(f"{unprocessedDir}/{filename}", f"{processedDir}/{filename}")
 
-def tell_started(filename, result_dir):
+def tell_started(filename: str, result_dir: str) -> None:
+    """
+    Updates a certains pdfs status to started
+    """
     with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
         result = json.load(f)
 
@@ -179,3 +35,241 @@ def tell_started(filename, result_dir):
 
     with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
         json.dump(result, f, indent=4)
+
+def update_reference_list(filename: str, result_dir: str, output_dir: str) -> None:
+    """
+    Updates results with extracted references output from the AI-agent
+    """
+    reference_filename = f"{Path(filename).stem}_references.json"
+
+    with open(f"{output_dir}/{reference_filename}", "r", encoding="utf-8") as f:
+        output_data = json.load(f)
+
+    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
+        result_data = json.load(f)
+
+    output_data = reorganize_output(output_data) ### Not needed after AI-update
+
+    # Fill in existing references with extracted data
+    fields_to_transfer = [
+        "name",
+        "source",
+        "authors",
+        "year",
+        "venue",
+        "rawText"
+        ]
+
+    # Update already existing references
+    for ref_res in result_data["references"]:
+        ref_out = output_data.pop(ref_res["id"], None)
+        if ref_out == None:
+            continue
+        for field in fields_to_transfer:
+            if not ref_out[field]:
+                continue
+
+            # Special operations on fields 
+            if field == "authors":
+                ref_res["genMetaData"][field] = seperate_authors(ref_out[field])
+
+            else: # Default, no change between AI-output and result
+                ref_res["genMetaData"][field] = ref_out[field]
+
+    # Create new references with generated data
+    for id in output_data:
+        ref = get_empty_reference(id)
+        for field in fields_to_transfer:
+            if not output_data[id][field]:
+                continue
+
+            # Special operations on fields
+            if field == "authors":
+                ref["genMetaData"][field] = seperate_authors(output_data[id][field])
+
+            else: # Default, no change between AI-output and result
+                ref["genMetaData"][field] = output_data[id][field]
+
+        result_data["references"].append(ref)
+
+    # Set other variables
+    result_data["refListCreated"] = True
+
+    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
+        json.dump(result_data, f, indent=4)
+
+def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -> None:
+    """
+    Updates results with lookup references output from the AI-agent
+    """
+    reference_filename = f"{Path(filename).stem}_references_resolved.json"
+
+    with open(f"{output_dir}/{reference_filename}", "r", encoding="utf-8") as f:
+        output_data = json.load(f)
+
+    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
+        result_data = json.load(f)
+
+    output_data = reorganize_output(output_data) ### Not needed after AI-update
+
+    # Fill in existing references with extracted data
+    fields_to_transfer = [
+        "source",
+        "venue",
+        "correctAuthors",
+        "correctYear",
+        ]
+
+    # Update already existing references
+    for ref_res in result_data["references"]:
+        ref_out = output_data.pop(ref_res["id"], None)
+        if ref_out == None:
+            continue
+
+        for field in fields_to_transfer:
+            if not ref_out[field]:
+                continue
+
+            # Special operations on fields 
+            if field == "correctAuthors":
+                ref_res["genMetaData"][field] = seperate_authors(ref_out[field])
+
+            elif field == "source" and ref_res["genMetaData"][field]:
+                continue # Don't override extracted source if existing - Will not be needed after AI-changes
+
+            elif field == "venue" and ref_res["genMetaData"][field]:
+                continue # Don't override extracted source if existing - Will not be needed after AI-changes
+                
+            else: # Default, no change between AI-output and result
+                ref_res["genMetaData"][field] = ref_out[field]
+
+    # Set other variables
+    refValid = 0
+    for ref in result_data["references"]:
+        if ref["genMetaData"]["correctAuthors"]:
+            ref["genMetaData"]["correctAuthorsBool"] = check_authors(ref["genMetaData"]["authors"], ref["genMetaData"]["correctAuthors"])
+        if ref["genMetaData"]["correctYear"]:
+            ref["genMetaData"]["correctYearBool"] = ref["genMetaData"]["year"] == ref["genMetaData"]["correctYear"]
+        if ref["genMetaData"]["correctAuthorsBool"] != None and ref["genMetaData"]["correctYearBool"] != None:
+            ref["genMetaData"]["correctStatus"] = check_ref_status(ref["genMetaData"]["source"], ref["genMetaData"]["correctYearBool"], ref["genMetaData"]["correctYear"])
+
+        if ref["genMetaData"]["correctAuthorsBool"] and ref["genMetaData"]["correctYearBool"]:
+            refValid += 1
+            
+    result_data["amountRefValidated"] = refValid
+    result_data["refValidated"] = True
+
+    with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
+        json.dump(result_data, f, indent=4)
+
+def check_ref_status(existingSource: str, correctAuthors: bool, correctYear: bool):
+    if existingSource != None and correctAuthors and correctYear:
+        return True
+    else:
+        return False
+
+def check_authors(extracted_authors: list, lookup_authors: list) -> bool:
+    """
+    Checks if extracted authors are matching the lookup authors
+    """
+    remaining = lookup_authors.copy()
+
+    # Wrong number of authors
+    if len(extracted_authors) != len(lookup_authors):
+        return False
+
+    correct = 0
+    for ex_author in extracted_authors:
+        for lo_author in remaining:
+            if compare_2_authors(ex_author, lo_author):
+                correct += 1
+                remaining.remove(lo_author)
+                break
+
+    return correct == len(extracted_authors)
+
+def compare_2_authors(name1: str, name2: str) -> bool:
+    """
+    Compares two author names part by part, splitting on single spaces.
+    A single-letter part is treated as an initial and matches any part
+    starting with that letter. This applies to every part, including the
+    last name.
+
+    Periods are removed before comparing. Comparison is case-sensitive.
+    Names with leading, trailing or repeated spaces never match.
+    """
+    name1 = name1.replace(".", "")
+    name2 = name2.replace(".", "")
+    name1 = name1.split(" ")
+    name2 = name2.split(" ")
+
+    if len(name1) != len(name2):
+        return False
+
+    if "" in name1 or "" in name2:
+        return False
+
+    for i in range(len(name1)):
+        match = False
+        if (len(name1[i]) == 1 or len(name2[i]) == 1) and name1[i][0] == name2[i][0]:
+            match = True
+        elif (name1[i] == name2[i]):
+            match = True
+
+        if not match:
+            return False
+
+    return True
+
+def seperate_authors(authors: str) -> list:
+    """
+    Splits the authors into lists, making them easier to compare
+    """
+    authors = authors.split(",")
+    for i in range(len(authors)):
+        authors[i] = authors[i].strip()
+    return authors
+        
+# Not needed after AI-update
+def reorganize_output(data: list[dict]) -> dict:
+    data = data.copy()
+    org_dict = {}
+    for ref in data:
+        id = ref.pop("id", )
+        org_dict[id] = ref
+
+    return org_dict
+
+def get_empty_reference(id: str) -> dict:
+    """
+    Creates an empty reference with set default values
+    """
+
+    # pairs of [field name, default value]
+    fields = [
+        ["name", ""],
+        ["correctStatus", None],
+        ["authors", []],
+        ["correctAuthors", []],
+        ["correctAuthorsBool", None],
+        ["year", ""],
+        ["correctYear", ""],
+        ["correctYearBool", None],
+        ["source", ""],
+        ["venue", ""],
+        ["rawText", ""]
+    ]
+
+    # Outer shell of a reference
+    empty_ref = {
+        "id": id,
+        "metaData": {},
+        "genMetaData": {}
+    }
+
+    # Filling metaData and genMetaData with default values
+    for field in fields:
+        empty_ref["metaData"][field[0]] = field[1]
+        empty_ref["genMetaData"][field[0]] = field[1]
+
+    return empty_ref

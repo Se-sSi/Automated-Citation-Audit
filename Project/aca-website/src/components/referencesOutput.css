@@ -34,7 +34,7 @@
 To perhaps be moved to a seperate compnent file
 */
 
-.references-button-container{
+.references-button-container {
     position: absolute;
     right: -40px;
     transform: translateX(100%);
@@ -45,7 +45,7 @@ To perhaps be moved to a seperate compnent file
     gap: 10px;
 }
 
-.references-button{
+.references-button {
     width: 50px;
     height: 50px;
     display: flex;
@@ -57,7 +57,7 @@ To perhaps be moved to a seperate compnent file
     cursor: pointer;
 }
 
-.references-button img{
+.references-button img {
     width: 30px;
     height: 30px;
 }
@@ -136,7 +136,7 @@ To perhaps be moved to a seperate compnent file
     font-style: italic;
 }
 
-.reference-output-metadata-container strong{
+.reference-output-metadata-container strong {
     font-weight: 200;
 }
 
@@ -169,7 +169,7 @@ To perhaps be moved to a seperate compnent file
     width: 100%;
 }
 
-.missing-reference-list{
+.missing-reference-list {
     position: absolute;
     top: 50%;
     left: 50%;
@@ -177,6 +177,7 @@ To perhaps be moved to a seperate compnent file
     font-size: xx-large;
     font-weight: bold;
 }
+
 .reference-input {
     flex: 1;
     min-width: 0;
@@ -187,17 +188,36 @@ To perhaps be moved to a seperate compnent file
     border-radius: 4px;
 }
 
-.correct-toggle button { cursor: pointer; }
-.correct-toggle-active-yes { background: green; color: white; }
-.correct-toggle-active-no { background: red; color: white; }
+.correct-toggle button {
+    cursor: pointer;
+}
+
+.correct-toggle-active-yes {
+    background: green;
+    color: white;
+}
+
+.correct-toggle-active-no {
+    background: red;
+    color: white;
+}
 
 
-.reference-modified{
-    display: inline-block; 
+.reference-modified {
+    display: inline-block;
     position: absolute;
     left: -20px;
 }
-.reference-line { display: flex; position: relative; align-items: center; gap: 8px; width: 100%; }
+
+.reference-line {
+    margin-top: 2px;
+    margin-bottom: 2px;
+    display: flex;
+    position: relative;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+}
 
 .reset-button {
     display: flex;
@@ -246,5 +266,20 @@ To perhaps be moved to a seperate compnent file
     font-family: var(--font-ui);
 }
 
-.reference-label { min-width: 60px; }
-.references-button-active { outline: 2px solid var(--accent); }
+.reference-label {
+    min-width: 60px;
+}
+
+.references-button-active {
+    outline: 2px solid var(--accent);
+}
+
+
+.author-mismatch {
+    background-color: rgba(255, 0, 0, 0.2);
+    border-radius: 3px;
+}
+
+.author-missing {
+    color: hsl(27, 100%, 50%);
+}
