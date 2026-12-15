@@ -200,7 +200,9 @@ To perhaps be moved to a seperate compnent file
 .reference-line { display: flex; position: relative; align-items: center; gap: 8px; width: 100%; }
 
 .reset-button {
-    display: inline-block;   
+    display: flex;
+    justify-content: center;
+    align-items: center;
     cursor: pointer; 
     width: 75px;
     height: 30px;
@@ -240,7 +242,8 @@ To perhaps be moved to a seperate compnent file
 }
 
 .reset-button-text{
-    margin-left: 2px;
+    margin-left: 4px;
+    font-family: var(--font-ui);
 }
 
 .reference-label { min-width: 60px; }
