@@ -12,12 +12,12 @@ import { checkResults, saveReferenceList } from "../utils/APICalls.js"
 import {EMPTY_META, COLORS} from "../utils/constants.js" 
 
 
-// Helper function that tells the color of the references
-function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
-    if (!source) return COLORS.bad;
-    if (correctAuthorsBool && correctYearBool) return COLORS.ok;
-    return COLORS.warning;
-}
+// // Helper function that tells the color of the references
+// function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
+//     if (!source) return COLORS.bad;
+//     if (correctAuthorsBool && correctYearBool) return COLORS.ok;
+//     return COLORS.warning;
+// }
 
 // Flag colours
 function flagColor(value) {
@@ -362,7 +362,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
             <div className="reference-output-name-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong style={{ color: getStatusTitleColor(meta.correctStatus, meta.correctAuthorsBool, meta.correctYearBool) }}>
+                    <strong style={{ color: flagColor(meta.correctStatus) }}>
                         {item.id}
                     </strong>
                     <span>:</span>
@@ -377,7 +377,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["correctStatus"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong className="reference-label" style={{ color: flagColor(meta.correctStatus)}}>Source</strong>
+                    <strong className="reference-label" style={{ color: flagColor(Boolean(meta?.source))}}>Source</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.source}
@@ -386,12 +386,6 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                         onChange={(v) => onFieldChange(item.id, "source", v)}
                         isHyperlink={true}
                     />
-                    {editMode && (
-                        <CorrectToggle
-                            value={meta.correctStatus}
-                            onChange={(v) => onFieldChange(item.id, "correctStatus", v)}
-                        />
-                    )}
                 </p>
                 <p className="reference-line">
                     {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
@@ -458,21 +452,16 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                     />
                 </p>
                 <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
-
-                {editMode && (
-                <div>
-                    <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
+                <div className="bottom-reference-buttons">
                     <div className="fast-correct">
                         <div className="fast-correct-container">
-                            <div onClick={() => fastCorrectToggle(item.id, true)}>
-                                <button id="accept"><span className="correct-toggle">✓ Accept</span></button>
-                            </div>
-                            <div onClick={() => fastCorrectToggle(item.id, false)}>
-                                <button id="reject"><span className="correct-toggle" onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
-                            </div>
+                            <button className={"correct-toggle" + (meta.correctStatus ? " correct-toggle-active-yes": "")} onClick={() => fastCorrectToggle(item.id, true)} id="accept"><span >✓ Accept</span></button>
+                            <button className={"correct-toggle" + (meta.correctStatus === false ? " correct-toggle-active-no": "")} onClick={() => fastCorrectToggle(item.id, false)} id="reject"><span  onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
                         </div>
                     </div>
-                </div>)}
+                    {editMode && <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>}
+                </div>
+
             </div>
         </div>
     )
