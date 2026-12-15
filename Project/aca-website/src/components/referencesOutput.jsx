@@ -319,63 +319,45 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
 
-    async function resetReference(id) {
-        try{
-            if(confirm("Reset values to what has been extracted?")){
-                let references = JSON.parse(localStorage.getItem("content"));
-                let index = 0; 
-                while(!(references[index]["id"] === id) && index != references.length)
-                    index += 1;
-                if(index != references.length){
-                    let data = EMPTY_META;
-                    data["correctAuthorsBool"] = null;
-                    data["correctYearBool"] = null;
-                    data["correctStatus"] = null;
-                    onReset(id, data);
-                    let active = JSON.parse(localStorage.getItem("activeIds"));
-                    delete manualInput[id];
-                    delete active[id];
-                    localStorage.setItem("activeIds", JSON.stringify(active));
-                    localStorage.setItem("manual-input", JSON.stringify({}));
-                }
-            }
+    function resetReference(id) {
+        if(confirm("Reset values to what has been extracted?")){
+            let data = EMPTY_META;
+            data["correctAuthorsBool"] = null;
+            data["correctYearBool"] = null;
+            data["correctStatus"] = null;
+            onReset(id, data);
+            let active = JSON.parse(localStorage.getItem("activeIds"));
+            delete manualInput[id];
+            delete active[id];
+            localStorage.setItem("activeIds", JSON.stringify(active));
+            localStorage.setItem("manual-input", JSON.stringify({}));
         }
-        catch (err) {
-            console.error("Save failed:", err);
-            alert("Could not save the reference list");
-        }
-
     }
     
     //  DEPENDENT ON JSON STRUCTURE CHANGE
     function fastCorrectToggle(id, bool){
-        let references = JSON.parse(localStorage.getItem("content"));
-        let index = 0; 
-        while(!(references[index]["id"] === id) && index != references.length)
-            index += 1;
-        if(index != references.length){
-            let bools = ["correctAuthorsBool", "correctYearBool", "correctStatus"];
-            let metaData = item["metaData"];
-            let genMetaData = item["genMetaData"];
-            let active = JSON.parse(localStorage.getItem("activeIds"));
-            for(let i = 0; i < bools.length; i++){
-                if(bool != genMetaData[bools[i]] && metaData[bools[i]] != bool){
-                    metaData[bools[i]] = bool;
-                }
-                if(bool == genMetaData[bools[i]]){
-                    metaData[bools[i]] = null;
-                    if(!!active[id] && Object.hasOwn(active[id], bools[i]))
-                        delete active[id][bools[i]];
-                    if(!!manualInput[id] && Object.hasOwn(manualInput[id], bools[i])){
-                        delete manualInput[id][bools[i]];
-                    }
-                }      
+        let bools = ["correctAuthorsBool", "correctYearBool", "correctStatus"];
+        let metaData = item["metaData"];
+        let genMetaData = item["genMetaData"];
+        let active = JSON.parse(localStorage.getItem("activeIds"));
+        for(let i = 0; i < bools.length; i++){
+            if(bool != genMetaData[bools[i]] && metaData[bools[i]] != bool){
+                metaData[bools[i]] = bool;
             }
-            localStorage.setItem("manual-input", JSON.stringify(manualInput));
-            localStorage.setItem("activeIds", JSON.stringify(manualInput));
-            onReset(id, metaData);
+            if(bool == genMetaData[bools[i]]){
+                metaData[bools[i]] = null;
+                if(!!active[id] && Object.hasOwn(active[id], bools[i]))
+                    delete active[id][bools[i]];
+                if(!!manualInput[id] && Object.hasOwn(manualInput[id], bools[i])){
+                    delete manualInput[id][bools[i]];
+                }
+            }      
         }
-    }
+        localStorage.setItem("manual-input", JSON.stringify(manualInput));
+        localStorage.setItem("activeIds", JSON.stringify(manualInput));
+        onReset(id, metaData);
+        }
+    
 
     return (
         <div className="reference-output-container">
