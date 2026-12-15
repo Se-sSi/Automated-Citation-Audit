@@ -210,6 +210,13 @@ function getActiveKey(item) {
                 filteredMeta[key] = item.genMetaData[key];
             }
         }
+        else if(Array.isArray(item.metaData[key])){
+            if(item.metaData[key].length == 0)
+                filteredMeta[key] = item.genMetaData[key];
+            else
+                filteredMeta[key] = manualValue;
+        }
+
         else if(item.metaData[key] != null){
             metaDataAddModified(key);
         }
@@ -369,7 +376,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
+                    <strong className="reference-label" style={{ color: flagColor(meta.correctStatus)}}>Source</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.source}
@@ -378,6 +385,12 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                         onChange={(v) => onFieldChange(item.id, "source", v)}
                         isHyperlink={true}
                     />
+                    {editMode && (
+                        <CorrectToggle
+                            value={meta.correctStatus}
+                            onChange={(v) => onFieldChange(item.id, "correctStatus", v)}
+                        />
+                    )}
                 </p>
                 <p className="reference-line">
                     {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
@@ -590,6 +603,9 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                         onClick={() => setEditMode((prev) => !prev)}
                     >
                         <img src={pen_img}></img>
+                    </div>
+                    <div className="references-button" title="Add reference" onClick={add_empty_reference}>
+                        <img src={plus_img}></img>
                     </div>
                     <div className="references-button" title="Add reference" onClick={add_empty_reference}>
                         <img src={plus_img}></img>
