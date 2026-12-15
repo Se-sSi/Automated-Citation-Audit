@@ -243,7 +243,7 @@ export function GeneratedHint({ item, fields }) {
     )
 }
 
-// Always shown below each reference: Lookup data on the left, Tool-generated data on the right.
+// Always show the referensens, Lookup data on the left, Tool generated data on the right.
 function GeneratedValues({ manual, generated }) {
     if (!manual || !generated) return null
 
