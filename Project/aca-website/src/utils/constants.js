@@ -12,6 +12,7 @@ export const EMPTY_META = {
     rawText: "",    
 }
 
+
 export const COLORS = {
     ok: "var(--accent)",
     warning: "orange",

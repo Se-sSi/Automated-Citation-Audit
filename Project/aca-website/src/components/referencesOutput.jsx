@@ -327,12 +327,16 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                 while(!(references[index]["id"] === id) && index != references.length)
                     index += 1;
                 if(index != references.length){
-                    onReset(id, EMPTY_META);
+                    let data = EMPTY_META;
+                    data["correctAuthorsBool"] = null;
+                    data["correctYearBool"] = null;
+                    data["correctStatus"] = null;
+                    onReset(id, data);
                     let active = JSON.parse(localStorage.getItem("activeIds"));
                     delete manualInput[id];
                     delete active[id];
                     localStorage.setItem("activeIds", JSON.stringify(active));
-                    localStorage.setItem("manual-input", JSON.stringify(manualInput));
+                    localStorage.setItem("manual-input", JSON.stringify({}));
                 }
             }
         }
@@ -350,10 +354,23 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
         while(!(references[index]["id"] === id) && index != references.length)
             index += 1;
         if(index != references.length){
-            item["correctAuthorsBool"] = bool;
-            item["correctYearBool"] = bool;
-            item["correctStatus"] = bool;
-            onReset(id, item);
+            let bools = ["correctAuthorsBool", "correctYearBool", "correctStatus"];
+            let metaData = item["metaData"];
+            let genMetaData = item["genMetaData"];
+            for(let i = 0; i < bools.length; i++){
+                if(bool != genMetaData[bools[i]]){
+                    metaData[bools[i]] = bool;
+                }
+                else if(!!manualInput[id] && Object.hasOwn(manualInput[id], bools[i])){
+                    delete manualInput[id][bools[i]];
+                    metaData[bools[i]] = null;
+                }
+                if(bool == genMetaData[bools[i]] && metaData[bools[i]] != bool){
+                    metaData[bools[i]] = bool;
+                }
+            }
+            localStorage.setItem("manual-input", JSON.stringify(manualInput));
+            onReset(id, metaData);
         }
     }
 
@@ -521,7 +538,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
     }
 
 
-    function resetReference(refId, value) {
+    function resetReferenceLocalStorage(refId, value) {
         setLocalStorageValue((prev) =>
             prev.map((item) => {
                 if (item.id !== refId) return item;
@@ -588,7 +605,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                             item={item}
                             editMode={editMode}
                             onFieldChange={handleFieldChange}
-                            onReset={resetReference}
+                            onReset={resetReferenceLocalStorage}
                         />
                     ))}
                 </div>
