@@ -1,11 +1,12 @@
 # A provider you are not using yet. Uncomment the block to put Groq ahead of Ollama;
 # it is skipped until GROQ_API_KEY is set, so an uncommented block is safe.
-# [[providers]]
-# name = "groq"
-# base_url = "https://api.groq.com/openai/v1"
-# key_env = "GROQ_API_KEY"
-# max_completion_tokens = 16384
-# models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
+#[[providers]]
+#name = "groq"
+#base_url = "https://api.groq.com/openai/v1"
+#key_env = "GROQ_API_KEY"
+#max_completion_tokens = 16384
+#reasoning_effort = "low"
+#models = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b"]
 
 [[providers]]
 name = "ollama"
