@@ -279,10 +279,14 @@ function CorrectToggle({ value, onChange }) {
 }
 
 // Reference jsx object inside the references window
-function ReferenceItem({ item, editMode, onFieldChange }) {
+function ReferenceItem({ item, editMode, onFieldChange, correctSelected }) {
     const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
+
+    if (Boolean(meta.correctStatus) !== Boolean(correctSelected)) {
+        return
+    }
 
     return (
         <div className="reference-output-container">
@@ -404,6 +408,7 @@ export const UseLocalStorage = (key, initialValue) => {
 function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
     const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", []);
     const [editMode, setEditMode] = useState(false);
+    const [correctPageSelected, setCorrectPageSelected] = useState(false)
 
     // Adds an empty reference at the end and switches to edit mode so it can be filled in
     function add_empty_reference() {
@@ -493,6 +498,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                             item={item}
                             editMode={editMode}
                             onFieldChange={handleFieldChange}
+                            correctSelected={correctPageSelected}
                         />
                     ))}
                 </div>
@@ -512,7 +518,14 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     <div className="references-button" title="Add reference" onClick={add_empty_reference}>
                         <img src={plus_img}></img>
                     </div>
-
+                </div>
+                <div className="reference-output-sidetabs-container">
+                    <button className="reference-output-sidetab" onClick={() => setCorrectPageSelected(false)}>
+                        <p style={{color: COLORS.bad}}>Incorrect</p>
+                    </button>
+                    <button className="reference-output-sidetab" onClick={() => setCorrectPageSelected(true)}>
+                        <p style={{color: COLORS.ok}}>Correct</p>
+                    </button>
                 </div>
             </div>
         </div>
