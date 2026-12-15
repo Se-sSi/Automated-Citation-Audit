@@ -111,23 +111,6 @@ function compare2Authors(name1, name2) {
     return true
 }
 
-// API function call for getting results back
-async function checkResults(filenames) {
-    const baseUrl = "http://localhost:8000/api/check-results"
-
-    const params = new URLSearchParams();
-    filenames.forEach((name) => params.append("filenames", name));
-
-    try {
-        const res = await fetch(`${baseUrl}?${params}`);
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        const data = await res.json();
-        return data;
-    } catch (err) {
-        console.error("Fetch failed:", err);
-    }
-}
-
 // API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
 async function updateRefList(filename, references, amountRefValidated) {
