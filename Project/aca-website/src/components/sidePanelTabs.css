@@ -1,0 +1,36 @@
+.reference-output-sidetabs-container {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    position: absolute;
+
+    top: 15px;
+    left: -40px;
+
+    width: 30px;
+    height: 205px;
+
+    z-index: 0;
+}
+
+.reference-output-sidetab {
+    width: 35px;
+    height: 100px;
+
+    background-color: var(--bg);
+    border-style: solid;
+    border-radius: 10px 0px 0px 10px;
+    cursor: pointer;
+
+    transition: transform 0.2s ease;
+}
+
+.reference-output-sidetab p {
+    writing-mode: vertical-lr;
+    font-family: var(--font-ui);
+}
+
+
+.reference-output-sidetab:hover {
+    transform: translateX(-5px);
+}

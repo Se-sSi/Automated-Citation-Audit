@@ -9,6 +9,7 @@ import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
 import { checkResults, saveReferenceList } from "../utils/APICalls.js" 
 import {EMPTY_META, COLORS} from "../utils/constants.js" 
+import SidePanelTabs from "./sidePanelTabs.jsx"
 
 
 // Helper function that tells the color of the references
@@ -279,14 +280,15 @@ function CorrectToggle({ value, onChange }) {
 }
 
 // Reference jsx object inside the references window
-function ReferenceItem({ item, editMode, onFieldChange, correctSelected }) {
+function ReferenceItem({ item, editMode, onFieldChange, pageSelected }) {
     const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
 
-    if (Boolean(meta.correctStatus) !== Boolean(correctSelected)) {
+    if (pageSelected == 0 && meta.correctStatus)
         return
-    }
+    else if (pageSelected == 1 && !meta.correctStatus)
+        return
 
     return (
         <div className="reference-output-container">
@@ -408,7 +410,7 @@ export const UseLocalStorage = (key, initialValue) => {
 function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
     const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", []);
     const [editMode, setEditMode] = useState(false);
-    const [correctPageSelected, setCorrectPageSelected] = useState(false)
+    const [pageSelected, setPageSelected] = useState(0)
 
     // Adds an empty reference at the end and switches to edit mode so it can be filled in
     function add_empty_reference() {
@@ -464,6 +466,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         <div className="references-blur-container">
             <div className="references-container references-container-bg">
                 <div className="references-titlebar-container" />
+                <SidePanelTabs  pageSetFunc={setPageSelected} setPage={pageSelected}/>
             </div>
             <div className="references-container">
                 <div className="references-titlebar-container">
@@ -498,7 +501,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                             item={item}
                             editMode={editMode}
                             onFieldChange={handleFieldChange}
-                            correctSelected={correctPageSelected}
+                            pageSelected={pageSelected}
                         />
                     ))}
                 </div>
@@ -518,14 +521,6 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     <div className="references-button" title="Add reference" onClick={add_empty_reference}>
                         <img src={plus_img}></img>
                     </div>
-                </div>
-                <div className="reference-output-sidetabs-container">
-                    <button className="reference-output-sidetab" onClick={() => setCorrectPageSelected(false)}>
-                        <p style={{color: COLORS.bad}}>Incorrect</p>
-                    </button>
-                    <button className="reference-output-sidetab" onClick={() => setCorrectPageSelected(true)}>
-                        <p style={{color: COLORS.ok}}>Correct</p>
-                    </button>
                 </div>
             </div>
         </div>

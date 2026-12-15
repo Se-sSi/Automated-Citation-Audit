@@ -236,32 +236,3 @@ To perhaps be moved to a seperate compnent file
 .author-missing {
     color: hsl(27, 100%, 50%);
 }
-
-.reference-output-sidetabs-container {
-    display: flex;
-    flex-direction: column;
-    justify-content: space-between;
-    position: absolute;
-
-    top: 20px;
-    left: -25px;
-
-    width: 25px;
-    height: 205px;
-}
-
-.reference-output-sidetab {
-    width: 25px;
-    height: 100px;
-
-    writing-mode: vertical-lr;
-
-    background-color: var(--bg);
-    border-style: solid;
-    border-radius: 10px 0px 0px 10px;
-    cursor: pointer;
-}
-
-.reference-output-sidetab p {
-    font-family: var(--font-ui);
-}
