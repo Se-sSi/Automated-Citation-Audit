@@ -42,7 +42,7 @@ for _stream in (sys.stdout, sys.stderr):
 # The PDF to audit, as a path relative to the folder this is run from. Forward slashes
 # so one value works on Windows, macOS and Linux alike; Windows accepts them too, and a
 # backslash here would be an invalid escape sequence rather than a path separator.
-PDF_FILE = "Example material/example-manuscript-1.pdf"
+PDF_FILE = "Example material/example-manuscript-2.pdf"
 
 # Step one writes the extracted citations here: the printed fields, keyed by id.
 RAW_JSON_FILE = "Example material/extracted.json"
