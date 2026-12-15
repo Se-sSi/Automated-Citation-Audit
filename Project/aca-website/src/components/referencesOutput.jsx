@@ -352,6 +352,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
         if(index != references.length){
             item["correctAuthorsBool"] = bool;
             item["correctYearBool"] = bool;
+            item["correctStatus"] = bool;
             onReset(id, item);
         }
     }
@@ -375,7 +376,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
-                    {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
+                    {referenceManualInputExists && manualInput[item.id]["correctStatus"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctStatus)}}>Source</strong>
                     <span>:</span>
                     <EditableText
