@@ -7,27 +7,9 @@ import save_img from "../assets/save-icon.svg"
 import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
+import { checkResults, saveReferenceList } from "../utils/APICalls.js" 
+import {EMPTY_META, COLORS} from "../utils/constants.js" 
 
-// Constants
-const EMPTY_META = {
-    name: "",
-    authors: [],
-    correctAuthors: [],
-    correctAuthorsBool: null,
-    year: "",
-    correctYear: "",
-    correctYearBool: null,
-    source: "",
-    venue: "",
-    rawText: "",
-}
-
-const COLORS = {
-    ok: "var(--accent)",
-    warning: "orange",
-    bad: "red",
-    unknown: "gray",
-};
 
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
@@ -42,6 +24,7 @@ function flagColor(value) {
     if (value === false) return COLORS.bad;
     return COLORS.unknown;
 }
+
 
 /**
  * Compares extracted author names against lookup author names, in any order,
@@ -147,27 +130,19 @@ async function checkResults(filenames) {
 
 // API function call for saving the reference list
 // Takes the file name and the list directly instead of reading them from localStorage
-async function saveReferenceList(filename, references, amountRefValidated) {
-    const baseUrl = "http://localhost:8000/api/save-reference-list"
-    const formData = new FormData();
-    formData.append("pdf", filename);
-    formData.append("reference_list", JSON.stringify(references));
-    formData.append("amountRefValidated", amountRefValidated);
+async function updateRefList(filename, references, amountRefValidated) {
     try {
-        const res = await fetch(baseUrl, {
-            method: "POST",
-            body: formData
-        });
-        if (!res.ok) throw new Error(`HTTP error: ${res.status}`);
-        localStorage.setItem("saved", true);
+        await saveReferenceList(filename, references, amountRefValidated);
+
+        // only runs if the save succeeded
+        localStorage.setItem("saved", "true");
         localStorage.setItem("activeIds", JSON.stringify({}));
         localStorage.setItem("manual-input", JSON.stringify({}));
     } catch (err) {
-        console.error("Fetch failed:", err);
+        console.error("Save failed:", err);
         alert("Could not save the reference list");
     }
 }
-
 
 /**
  * Trims leading and trailing whitespace from the metadata of each reference.
@@ -210,10 +185,10 @@ function trimReferences(references) {
 */
 function saveReferences(filename, references, amountRefValidated) {
     references = trimReferences(references)
-    saveReferenceList(filename, references, amountRefValidated)
+    updateRefList(filename, references, amountRefValidated)
 }
 
-function localStorageTrack(storage_id, refId, field) {
+function localStorageTrack(storage_id, refId, field){
     let activeFields = JSON.parse(localStorage.getItem(storage_id));
     if (!activeFields.hasOwnProperty(refId)) {
         activeFields[refId] = {};
@@ -254,7 +229,8 @@ function getActiveKey(item) {
 }
 
 // Text edit
-function EditableText({ value, editMode, placeholder, onChange }) {
+function EditableText({ value, editMode, placeholder, onChange, isHyperlink=false }) {
+    if (!editMode && isHyperlink && value) return <span><a href={value} target="_blank">{value || "-"}</a></span>;
     if (!editMode) return <span>{value || "-"}</span>;
     return (
         <>
@@ -352,6 +328,7 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                         editMode={editMode}
                         placeholder="Source"
                         onChange={(v) => onFieldChange(item.id, "source", v)}
+                        isHyperlink={true}
                     />
                 </p>
                 <p className="reference-line">
