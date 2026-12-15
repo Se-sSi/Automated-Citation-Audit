@@ -198,5 +198,18 @@ To perhaps be moved to a seperate compnent file
     left: -20px;
 }
 .reference-line { display: flex; position: relative; align-items: center; gap: 8px; width: 100%; }
+
+.reset-button {
+    display: inline-block;   
+    cursor: pointer; 
+    width: 75px;
+    height: 30px;
+    margin-top: 10px;
+}
+
+.reset-button-text{
+    margin-left: 2px;
+}
+
 .reference-label { min-width: 60px; }
 .references-button-active { outline: 2px solid var(--accent); }

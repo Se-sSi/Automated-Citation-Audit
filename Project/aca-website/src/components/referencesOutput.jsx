@@ -4,6 +4,7 @@ import x_img from "../assets/x.svg"
 import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
 import save_img from "../assets/save-icon.svg"
+import reset_img from "../assets/reset.svg"
 import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
@@ -65,7 +66,7 @@ function getActiveKey(item){
             filteredMeta[key] = item.metaData[key]
         }
         else if(typeof item.metaData[key] == 'string'){
-            if(item.metaData[key] != ""){
+            if(item.metaData[key] !== ""){
                 metaDataAddModified(key);
             }
             else{
@@ -118,12 +119,54 @@ function CorrectToggle({ value, onChange }) {
     )
 }
 
+// This is a custom hook for synchronazation with localstorage
+// https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
+export const UseLocalStorage = (key, initialValue) => {
+    const [value, setValue] = useState(() => {
+        const storedValue = localStorage.getItem(key);
+        if (storedValue){
+            return JSON.parse(storedValue)
+        }
+        return initialValue;
+    });
+    useEffect(() => {
+        localStorage.setItem(key, JSON.stringify(value));
+    }, [key, value]);
+
+    return [value, setValue];
+};
+
 // Reference jsx object inside the references window
-function ReferenceItem({ item, editMode, onFieldChange }) {
+// IMPORTANT: For future developers or LLMS, activeIds in localstorage controll wether or genMetadata is selected or not.
+function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
     const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
-    
+
+    async function resetReference(id) {
+        try{
+            if(confirm("Reset values to what has been extracted?")){
+                let references = JSON.parse(localStorage.getItem("content"));
+                let index = 0; 
+                while(!(references[index]["id"] === id) && index != references.length)
+                    index += 1;
+                if(index != references.length){
+                    onReset(id, EMPTY_META);
+                    let active = JSON.parse(localStorage.getItem("activeIds"));
+                    delete manualInput[id];
+                    delete active[id];
+                    localStorage.setItem("activeIds", JSON.stringify(active));
+                    localStorage.setItem("manual-input", JSON.stringify(manualInput));
+                }
+            }
+        }
+        catch (err) {
+            console.error("Save failed:", err);
+            alert("Could not save the reference list");
+    }
+}
+
+
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
@@ -211,26 +254,33 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
+
+
+                {editMode && (
+                <div>
+                    <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
+                    <div className="fast-correct">
+                        <div className="fast-correct-container">
+                            <button><span className="correct-toggle">yes</span></button>
+                            <button></button>
+                        </div>
+                    </div>
+                </div>)}
+           
             </div>
         </div>
     )
 }
-// This is a custom hook for synchronazation with localstorage
-// https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
-export const UseLocalStorage = (key, initialValue) => {
-    const [value, setValue] = useState(() => {
-        const storedValue = localStorage.getItem(key);
-        if (storedValue){
-            return JSON.parse(storedValue)
-        }
-        return initialValue;
-    });
-    useEffect(() => {
-        localStorage.setItem(key, JSON.stringify(value));
-    }, [key, value]);
 
-    return [value, setValue];
-};
+
+// Counted locally so it updates while editing
+function countValidated(localStorageValue){
+    const validated = localStorageValue.filter((item) => {
+        const m = getActiveKey(item);
+        return m.correctAuthorsBool && m.correctYearBool;
+    }).length;
+    return validated;
+}
 
 // This is the jsx component for the references window
 function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
@@ -264,6 +314,17 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         localStorageTrack("activeIds", refId, field);
     }
 
+
+    function resetReference(refId, value) {
+        setLocalStorageValue((prev) =>
+            prev.map((item) => {
+                if (item.id !== refId) return item;
+                return { ...item, "metaData": value};
+            })
+        );
+        localStorage.setItem("saved", false);
+    }
+
     // function to fetch content on initial run
     useEffect(() => {
         let cancelled = false;
@@ -281,11 +342,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         return () => { cancelled = true; };
     }, [filename]);
 
-    // Counted locally so it updates while editing
-    const validated = localStorageValue.filter((item) => {
-        const m = getActiveKey(item);
-        return m.correctAuthorsBool && m.correctYearBool;
-    }).length;
+    const validated = countValidated(localStorageValue);
 
     return(
         <div className="references-blur-container">
@@ -325,6 +382,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                             item={item}
                             editMode={editMode}
                             onFieldChange={handleFieldChange}
+                            onReset={resetReference}
                         />
                     ))}
                 </div>
