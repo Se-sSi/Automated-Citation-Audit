@@ -450,8 +450,12 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                     <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
                     <div className="fast-correct">
                         <div className="fast-correct-container">
-                            <button id="accept"><span className="correct-toggle" onClick={() => fastCorrectToggle(item.id, true)}>✓ Accept</span></button>
-                            <button id="reject"><span className="correct-toggle" onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
+                            <div onClick={() => fastCorrectToggle(item.id, true)}>
+                                <button id="accept"><span className="correct-toggle">✓ Accept</span></button>
+                            </div>
+                            <div onClick={() => fastCorrectToggle(item.id, false)}>
+                                <button id="reject"><span className="correct-toggle" onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
+                            </div>
                         </div>
                     </div>
                 </div>)}
