@@ -608,9 +608,6 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     <div className="references-button" title="Add reference" onClick={add_empty_reference}>
                         <img src={plus_img}></img>
                     </div>
-                    <div className="references-button" title="Add reference" onClick={add_empty_reference}>
-                        <img src={plus_img}></img>
-                    </div>
 
                 </div>
             </div>
