@@ -151,7 +151,7 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
         if ref["genMetaData"]["correctYear"]:
             ref["genMetaData"]["correctYearBool"] = ref["genMetaData"]["year"] == ref["genMetaData"]["correctYear"]
         if ref["genMetaData"]["correctAuthorsBool"] != None and ref["genMetaData"]["correctYearBool"] != None:
-            ref["genMetaData"]["correctStatus"] = check_ref_status(ref["genMetaData"]["source"], ref["genMetaData"]["correctYearBool"], ref["genMetaData"]["correctYear"])
+            ref["genMetaData"]["correctStatus"] = check_ref_status(ref["genMetaData"]["source"], ref["genMetaData"]["correctAuthorsBool"], ref["genMetaData"]["correctYearBool"])
 
         if ref["genMetaData"]["correctAuthorsBool"] and ref["genMetaData"]["correctYearBool"]:
             refValid += 1
