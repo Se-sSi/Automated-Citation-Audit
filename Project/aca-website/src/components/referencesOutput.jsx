@@ -163,9 +163,22 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
         catch (err) {
             console.error("Save failed:", err);
             alert("Could not save the reference list");
-    }
-}
+        }
 
+    }
+    
+    //  DEPENDENT ON JSON STRUCTURE CHANGE
+    function fastCorrectToggle(id, bool){
+        let references = JSON.parse(localStorage.getItem("content"));
+        let index = 0; 
+        while(!(references[index]["id"] === id) && index != references.length)
+            index += 1;
+        if(index != references.length){
+            item["correctAuthorsBool"] = bool;
+            item["correctYearBool"] = bool;
+            onReset(id, item);
+        }
+    }
 
     return (
         <div className="reference-output-container">
@@ -261,8 +274,8 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                     <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
                     <div className="fast-correct">
                         <div className="fast-correct-container">
-                            <button><span className="correct-toggle">yes</span></button>
-                            <button></button>
+                            <button id="accept"><span className="correct-toggle" onClick={() => fastCorrectToggle(item.id, true)}>✓ Accept</span></button>
+                            <button id="reject"><span className="correct-toggle" onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
                         </div>
                     </div>
                 </div>)}

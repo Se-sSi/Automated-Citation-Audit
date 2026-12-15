@@ -207,6 +207,38 @@ To perhaps be moved to a seperate compnent file
     margin-top: 10px;
 }
 
+.fast-correct {
+    display: inline-block;   
+    margin-left: 15px;
+    height: 30px;
+}
+
+.fast-correct-container > button {
+    height: 30px;
+    width: 100px;
+    cursor: pointer;
+}
+
+.fast-correct-container > button#reject:hover {
+    background-color: red;
+    color: white;
+}
+
+.fast-correct-container > button#reject:active {
+    background-color: rgb(152, 0, 0);
+    color: white;
+}
+
+.fast-correct-container > button#accept:hover {
+    background-color: green;
+    color: white;
+}
+
+.fast-correct-container > button#accept:active {
+    background-color: rgb(1, 104, 1);
+    color: white;
+}
+
 .reset-button-text{
     margin-left: 2px;
 }
