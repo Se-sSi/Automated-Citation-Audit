@@ -19,16 +19,10 @@ const LOOKUP_ROWS = ROWS.filter((row) => Boolean(row.showWhenFalse))
 const FLAG_SYMBOL = { true: "✓", false: "✕" }
 const FLAG_TEXT = { true: "Tool: correct", false: "Tool: incorrect" }
 
-// Normalizes arrays and strings so both can be compared and rendered safely
 export function toAuthorArray(authors) {
     if (!authors) return []
-    if (Array.isArray(authors)) {
-        return authors.map((a) => String(a).trim()).filter(Boolean)
-    }
-    return String(authors)
-        .split(",")
-        .map((a) => a.trim())
-        .filter(Boolean)
+    const list = Array.isArray(authors) ? authors : String(authors).split(";")
+    return list.map((a) => String(a).trim()).filter(Boolean)
 }
 
 function normalize(value) {

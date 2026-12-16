@@ -205,15 +205,15 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     <span>:</span>
                     {editMode ? (
                         <EditableText
-                            value={meta.authors}
+                            value={Array.isArray(meta.authors) ? meta.authors.join(";") : meta.authors}
                             editMode={editMode}
-                            placeholder="Authors"
-                            onChange={(v) => onFieldChange(item.id, "authors", v)}
+                            placeholder="Authors (separate with ;)"
+                            onChange={(v) => onFieldChange(item.id, "authors", v.split(";"))}
                         />
                     ) : (
                         <AuthorsText
                             authors={meta.authors}
-                            correctAuthors={lookupAuthors}
+                            correctAuthors={meta.correctAuthors}
                             correctAuthorsBool={meta.correctAuthorsBool}
                         />
                     )}
