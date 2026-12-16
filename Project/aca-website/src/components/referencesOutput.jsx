@@ -285,9 +285,9 @@ function ReferenceItem({ item, editMode, onFieldChange, pageSelected }) {
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
 
-    if (pageSelected == 0 && meta.correctStatus)
+    if (pageSelected == 0 && meta.correctStatus && meta.correctAuthorsBool && meta.correctYearBool)
         return
-    else if (pageSelected == 1 && !meta.correctStatus)
+    else if (pageSelected == 1 && (!meta.correctStatus || !meta.correctAuthorsBool || !meta.correctYearBool))
         return
 
     return (
