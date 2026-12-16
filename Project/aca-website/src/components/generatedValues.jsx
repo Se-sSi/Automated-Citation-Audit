@@ -190,6 +190,9 @@ function GeneratedValues({ manual, generated }) {
                         </p>
                     )
                 })}
+                <p className="reference-generated-line">
+                    <strong>Raw text:</strong> {generated.rawText || "-"}
+                </p>
             </div>
         </div>
     )
