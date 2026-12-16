@@ -4,17 +4,19 @@ import x_img from "../assets/x.svg"
 import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
 import save_img from "../assets/save-icon.svg"
+import reset_img from "../assets/reset.svg"
 import GeneratedValues from "./generatedValues.jsx"
 import Legend from "./legend.jsx"
 import manual_img from "../assets/Manual.svg"
 import { checkResults, saveReferenceList } from "../utils/APICalls.js" 
 import {EMPTY_META, COLORS} from "../utils/constants.js" 
+import SidePanelTabs from "./sidePanelTabs.jsx"
 
 
 // Helper function that tells the color of the references
 function getStatusTitleColor(source, correctAuthorsBool, correctYearBool) {
-    if (!source) return COLORS.bad;
-    if (correctAuthorsBool && correctYearBool) return COLORS.ok;
+    if (!source && !correctAuthorsBool && !correctYearBool) return COLORS.bad;
+    if (correctAuthorsBool && correctYearBool && source) return COLORS.ok;
     return COLORS.warning;
 }
 
@@ -200,7 +202,23 @@ function getActiveKey(item) {
         if (userEdited) {
             filteredMeta[key] = manualValue
         }
-        else if (hasManualValue) {
+
+        else if(typeof item.metaData[key] == 'string'){
+            if(item.metaData[key] !== ""){
+                metaDataAddModified(key);
+            }
+            else{
+                filteredMeta[key] = item.genMetaData[key];
+            }
+        }
+        else if(Array.isArray(item.metaData[key])){
+            if(item.metaData[key].length == 0)
+                filteredMeta[key] = item.genMetaData[key];
+            else
+                filteredMeta[key] = manualValue;
+        }
+
+        else if(item.metaData[key] != null){
             metaDataAddModified(key);
         }
         else {
@@ -278,18 +296,67 @@ function CorrectToggle({ value, onChange }) {
     )
 }
 
+// This is a custom hook for synchronazation with localstorage
+// https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
+export const UseLocalStorage = (key, initialValue) => {
+    const [value, setValue] = useState(() => {
+        const storedValue = localStorage.getItem(key);
+        if (storedValue){
+            return JSON.parse(storedValue)
+        }
+        return initialValue;
+    });
+    useEffect(() => {
+        localStorage.setItem(key, JSON.stringify(value));
+    }, [key, value]);
+
+    return [value, setValue];
+};
+
 // Reference jsx object inside the references window
-function ReferenceItem({ item, editMode, onFieldChange }) {
+// IMPORTANT: For future developers or LLMS, activeIds in localstorage controll wether or genMetadata is selected or not.
+function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) {
     const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
+
+    if (pageSelected == 0 && meta.correctStatus && meta.correctAuthorsBool && meta.correctYearBool)
+        return
+    else if (pageSelected == 1 && (!meta.correctStatus || !meta.correctAuthorsBool || !meta.correctYearBool))
+        return
+
+    function resetReference(id) {
+        if(confirm("Reset values to what has been extracted?")){
+            let data = EMPTY_META;
+            data["correctAuthorsBool"] = null;
+            data["correctYearBool"] = null;
+            data["correctStatus"] = null;
+            onReset(id, data);
+            let active = JSON.parse(localStorage.getItem("activeIds"));
+            delete manualInput[id];
+            delete active[id];
+            localStorage.setItem("activeIds", JSON.stringify(active));
+            localStorage.setItem("manual-input", JSON.stringify({}));
+        }
+    }
+    
+    //  DEPENDENT ON JSON STRUCTURE CHANGE
+    function fastCorrectToggle(bool){
+        const fields = ["correctStatus", "correctAuthorsBool", "correctYearBool"];
+        fields.forEach((field) => {
+            // Skip fields that already have this value, so nothing is marked as changed needlessly
+            if (meta[field] !== bool) {
+                onFieldChange(item.id, field, bool);
+            }
+        });
+    }
 
     return (
         <div className="reference-output-container">
             <div className="reference-output-name-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong style={{ color: getStatusTitleColor(meta.source, meta.correctAuthorsBool, meta.correctYearBool) }}>
+                    <strong style={{ color: getStatusTitleColor(meta.correctStatus, meta.correctAuthorsBool, meta.correctYearBool) }}>
                         {item.id}
                     </strong>
                     <span>:</span>
@@ -303,8 +370,8 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
-                    {referenceManualInputExists && manualInput[item.id]["source"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong className="reference-label" style={{ color: meta.source ? "green" : "red" }}>Source</strong>
+                    {referenceManualInputExists && manualInput[item.id]["correctStatus"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
+                    <strong className="reference-label" style={{ color: flagColor(Boolean(meta?.correctStatus))}}>Source</strong>
                     <span>:</span>
                     <EditableText
                         value={meta.source}
@@ -313,6 +380,13 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                         onChange={(v) => onFieldChange(item.id, "source", v)}
                         isHyperlink={true}
                     />
+                    {editMode && (
+                        <CorrectToggle
+                            value={meta.correctStatus}
+                            onChange={(v) => onFieldChange(item.id, "correctStatus", v)}
+                        />
+                    )}
+                    
                 </p>
                 <p className="reference-line">
                     {referenceManualInputExists && (manualInput[item.id]["correctAuthorsBool"] || manualInput[item.id]["authors"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
@@ -379,31 +453,36 @@ function ReferenceItem({ item, editMode, onFieldChange }) {
                     />
                 </p>
                 <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
+
+                <div className="bottom-reference-buttons">
+                    <div className="fast-correct">
+                        <div className="fast-correct-container">
+                            <button id="accept" className={"correct-toggle"} onClick={() => fastCorrectToggle(true)}><span >✓ Accept</span></button>
+                            <button id="reject" className={"correct-toggle"} onClick={() => fastCorrectToggle(false)}><span >✗ Reject</span></button>
+                        </div>
+                    </div>
+                    { editMode && <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>}
+                </div>
             </div>
         </div>
     )
 }
-// This is a custom hook for synchronazation with localstorage
-// https://www.geeksforgeeks.org/reactjs/managing-local-storage-session-storage-using-react-hooks/
-export const UseLocalStorage = (key, initialValue) => {
-    const [value, setValue] = useState(() => {
-        const storedValue = localStorage.getItem(key);
-        if (storedValue) {
-            return JSON.parse(storedValue)
-        }
-        return initialValue;
-    });
-    useEffect(() => {
-        localStorage.setItem(key, JSON.stringify(value));
-    }, [key, value]);
 
-    return [value, setValue];
-};
+
+// Counted locally so it updates while editing
+function countValidated(localStorageValue){
+    const validated = localStorageValue.filter((item) => {
+        const m = getActiveKey(item);
+        return m.correctAuthorsBool && m.correctYearBool && m.correctStatus;
+    }).length;
+    return validated;
+}
 
 // This is the jsx component for the references window
 function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
     const [localStorageValue, setLocalStorageValue] = UseLocalStorage("content", []);
     const [editMode, setEditMode] = useState(false);
+    const [pageSelected, setPageSelected] = useState(0)
 
     // Adds an empty reference at the end and switches to edit mode so it can be filled in
     function add_empty_reference() {
@@ -419,6 +498,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         localStorage.setItem("saved", false);
     }
 
+
     // Updates one field of one reference.
     // Changes always go into metaData (manual input), so genMetaData keeps what the tool generated.
     function handleFieldChange(refId, field, value) {
@@ -430,6 +510,16 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         );
         localStorage.setItem("saved", false);
         localStorageTrack("activeIds", refId, field);
+    }
+
+    function resetReferenceLocalStorage(refId, value) {
+        setLocalStorageValue((prev) =>
+            prev.map((item) => {
+                if (item.id !== refId) return item;
+                return { ...item, "metaData": value};
+            })
+        );
+        localStorage.setItem("saved", false);
     }
 
     // function to fetch content on initial run
@@ -449,16 +539,13 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         return () => { cancelled = true; };
     }, [filename]);
 
-    // Counted locally so it updates while editing
-    const validated = localStorageValue.filter((item) => {
-        const m = getActiveKey(item);
-        return m.correctAuthorsBool && m.correctYearBool;
-    }).length;
+    const validated = countValidated(localStorageValue);
 
     return (
         <div className="references-blur-container">
             <div className="references-container references-container-bg">
                 <div className="references-titlebar-container" />
+                <SidePanelTabs  pageSetFunc={setPageSelected} setPage={pageSelected}/>
             </div>
             <div className="references-container">
                 <div className="references-titlebar-container">
@@ -493,6 +580,8 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                             item={item}
                             editMode={editMode}
                             onFieldChange={handleFieldChange}
+                            pageSelected={pageSelected}
+                            onReset={resetReferenceLocalStorage}
                         />
                     ))}
                 </div>
@@ -512,7 +601,6 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
                     <div className="references-button" title="Add reference" onClick={add_empty_reference}>
                         <img src={plus_img}></img>
                     </div>
-
                 </div>
             </div>
         </div>
