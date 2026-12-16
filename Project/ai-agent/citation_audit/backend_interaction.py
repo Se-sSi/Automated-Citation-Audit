@@ -50,14 +50,15 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
 
     output_data = reorganize_output(output_data) ### Not needed after AI-update
 
-    # Fill in existing references with extracted data
+    # Fill in existing references with extracted data, indexed 
     fields_to_transfer = [
-        "name",
-        "source",
-        "authors",
-        "year",
-        "venue",
-        "rawText"
+    # [AI-output name, result.json name]
+        ["name", "name"],
+        ["source", "source"],
+        ["authors", "authors"],
+        ["year", "year"],
+        ["venue", "venue"],
+        ["rawText", "rawText"],
         ]
 
     # Update already existing references
@@ -66,29 +67,29 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
         if ref_out == None:
             continue
         for field in fields_to_transfer:
-            if not ref_out[field]:
+            if not ref_out[field[0]]: ## Dont know if still needed
                 continue
 
             # Special operations on fields 
-            if field == "authors":
-                ref_res["genMetaData"][field] = seperate_authors(ref_out[field])
+            if field[0] == "authors":
+                ref_res["genMetaData"][field[1]] = seperate_authors(ref_out[field[0]])
 
             else: # Default, no change between AI-output and result
-                ref_res["genMetaData"][field] = ref_out[field]
+                ref_res["genMetaData"][field[1]] = ref_out[field[0]]
 
     # Create new references with generated data
     for id in output_data:
         ref = get_empty_reference(id)
         for field in fields_to_transfer:
-            if not output_data[id][field]:
+            if not output_data[id][field[0]]:
                 continue
 
             # Special operations on fields
-            if field == "authors":
-                ref["genMetaData"][field] = seperate_authors(output_data[id][field])
+            if field[0] == "authors":
+                ref["genMetaData"][field[1]] = seperate_authors(output_data[id][field[0]])
 
             else: # Default, no change between AI-output and result
-                ref["genMetaData"][field] = output_data[id][field]
+                ref["genMetaData"][field[1]] = output_data[id][field[0]]
 
         result_data["references"].append(ref)
 
@@ -114,10 +115,11 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
 
     # Fill in existing references with extracted data
     fields_to_transfer = [
-        "source",
-        "venue",
-        "correctAuthors",
-        "correctYear",
+    # [AI-output name, result.json name]
+        ["source", "source"],
+        ["venue", "venue"],
+        ["correctAuthors", "correctAuthors"],
+        ["correctYear", "correctYear"],
         ]
 
     # Update already existing references
@@ -127,21 +129,21 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
             continue
 
         for field in fields_to_transfer:
-            if not ref_out[field]:
+            if not ref_out[field[0]]:
                 continue
 
             # Special operations on fields 
-            if field == "correctAuthors":
-                ref_res["genMetaData"][field] = seperate_authors(ref_out[field])
+            if field[0] == "correctAuthors":
+                ref_res["genMetaData"][field[1]] = seperate_authors(ref_out[field[0]])
 
-            elif field == "source" and ref_res["genMetaData"][field]:
+            elif field[0] == "source" and ref_res["genMetaData"][field[1]]:
                 continue # Don't override extracted source if existing - Will not be needed after AI-changes
 
-            elif field == "venue" and ref_res["genMetaData"][field]:
+            elif field[0] == "venue" and ref_res["genMetaData"][field[1]]:
                 continue # Don't override extracted source if existing - Will not be needed after AI-changes
                 
             else: # Default, no change between AI-output and result
-                ref_res["genMetaData"][field] = ref_out[field]
+                ref_res["genMetaData"][field[1]] = ref_out[field[0]]
 
     # Set other variables
     refValid = 0
