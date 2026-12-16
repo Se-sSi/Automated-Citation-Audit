@@ -13,9 +13,11 @@ from .config import ModelTarget, Settings, load
 from .errors import (
     CitationAuditError,
     ConfigurationError,
+    ModelAnswerError,
     ModelRequestError,
     OutputError,
     PdfExtractionError,
+    RequestTooLargeError,
     TruncatedResponseError,
 )
 from .extract import extract_citations_to_json
@@ -25,6 +27,8 @@ from .models import (
     CitationList,
     RawCitation,
     Resolution,
+    extracted_payload,
+    lookup_payload,
 )
 from .resolve import CrossrefResolver
 from .verify import resolve_single_citation
@@ -37,6 +41,7 @@ __all__ = [
     "CitationList",
     "ConfigurationError",
     "CrossrefResolver",
+    "ModelAnswerError",
     "ModelRequestError",
     "ModelRouter",
     "ModelSwitch",
@@ -44,10 +49,13 @@ __all__ = [
     "OutputError",
     "PdfExtractionError",
     "RawCitation",
+    "RequestTooLargeError",
     "Resolution",
     "Settings",
     "TruncatedResponseError",
     "extract_citations_to_json",
+    "extracted_payload",
     "load",
+    "lookup_payload",
     "resolve_single_citation",
 ]

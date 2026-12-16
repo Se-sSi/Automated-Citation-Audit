@@ -23,20 +23,25 @@ from .errors import (
     ConfigurationError,
     ModelRequestError,
     OutputError,
+    RequestTooLargeError,
     TruncatedResponseError,
 )
 from .model_router import ModelRouter, make_router
-from .models import CitationItem, CitationList, RawCitation
+from .models import CitationItem, CitationList, RawCitation, extracted_payload
 from .pdf_text import (
     Page,
     chunk_pages,
     extract_pages,
-    reference_section,
+    reference_section_start,
     render_pages,
     split_index_at_reference_boundary,
 )
 
 _CONTROL_CHARS = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f]")
+# A lone surrogate cannot be encoded as UTF-8, so a model that returns one would
+# crash the write. Valid characters, including the U+FFFD a damaged PDF font layer
+# produces, are kept exactly as they came out of the document.
+_SURROGATES = re.compile(r"[\ud800-\udfff]")
 _TEXT_FIELDS = ("title", "venue", "doi", "url", "raw_reference_text")
 
 # A reference number at the start of the entry: "[12]", "(12)" or "12.". Every form is
@@ -54,19 +59,23 @@ class Extraction:
     pages: list[Page]
     chunk_count: int
     numbers: set[int]
+    # False when the caller asked for the bibliography only and the PDF has no
+    # references heading. Nothing was sent to the model in that case.
+    found_reference_section: bool = True
 
 
 def _strip_control_chars(value: str) -> str:
-    """Drop control characters that cannot occur in real bibliographic text."""
-    return _CONTROL_CHARS.sub("", value)
+    """Drop control characters and lone surrogates that cannot be written as UTF-8."""
+    return _SURROGATES.sub("", _CONTROL_CHARS.sub("", value))
 
 
 def _repair_citation(citation: RawCitation) -> int:
-    """Strip damaged characters from every text field, returning how many were dropped.
+    """Strip unwritable characters from every text field, returning how many were dropped.
 
     The OpenAI-compatible endpoint intermittently returns a NUL where an accented
-    character belongs, so the character is lost before we ever see it. Removing it
-    keeps the output readable instead of printing a NUL glyph.
+    character belongs, so the character is lost before we ever see it. A lone surrogate
+    would abort the UTF-8 write outright. Removing both keeps the output readable
+    instead of printing a NUL glyph or crashing the run.
     """
     dropped = 0
     for field in _TEXT_FIELDS:
@@ -86,8 +95,15 @@ def _repair_citation(citation: RawCitation) -> int:
 
 
 def _printed_number(raw_reference_text: str) -> int | None:
-    """The number the PDF prints at the start of the entry, or None when unnumbered."""
-    match = _PRINTED_NUMBER.match(raw_reference_text)
+    """The number the PDF prints at the start of the entry, or None when unnumbered.
+
+    A model occasionally leaves the Markdown list marker on the entry even though the
+    prompt forbids it (`- [14] ...`). The dash is formatting, not part of the number,
+    so it is stripped before the match just as `printed_numbers` strips it from the
+    page text.
+    """
+    probe = raw_reference_text.strip().lstrip("-*+>").strip()
+    match = _PRINTED_NUMBER.match(probe)
     if match is None:
         return None
     return int(match.group(1) or match.group(2) or match.group(3))
@@ -179,7 +195,94 @@ def has_content(citation: RawCitation) -> bool:
 def default_json_path(pdf_path: str | Path) -> Path:
     """Where function one writes when no path is given: beside the PDF."""
     path = Path(pdf_path).expanduser()
-    return path.with_name(f"{path.stem}_citations.json")
+    return path.with_name(f"{path.stem}_extracted.json")
+
+
+# How much of an entry's text to look for, longest first. A model may drop Markdown
+# emphasis or a printed number from the copy while the rest still matches, so a shorter
+# prefix is tried before giving up.
+_ORDER_NEEDLE_LENGTHS = (120, 60, 30)
+
+
+def _fold_for_order(value: str) -> str:
+    """Case and whitespace folded, so a line break or spacing cannot hide a match."""
+    return " ".join(value.casefold().split())
+
+
+def _locate_entry(haystack: str, citation: RawCitation) -> int:
+    """Where this entry starts in the folded page text, or -1 if it cannot be found."""
+    for value in (citation.raw_reference_text, citation.title, citation.doi, citation.url):
+        folded = _fold_for_order(value)
+        for length in _ORDER_NEEDLE_LENGTHS:
+            needle = folded[:length]
+            if needle:
+                position = haystack.find(needle)
+                if position >= 0:
+                    return position
+    return -1
+
+
+def _page_haystacks(pages: list[Page]) -> list[tuple[int, str, set[int]]]:
+    """One folded text and its printed numbers per page, joining a split page's halves."""
+    haystacks: list[tuple[int, str, set[int]]] = []
+    for page in pages:
+        folded = _fold_for_order(page.text)
+        numbers = printed_numbers([page])
+        if haystacks and haystacks[-1][0] == page.number:
+            previous = haystacks[-1]
+            haystacks[-1] = (page.number, f"{previous[1]}\n{folded}", previous[2] | numbers)
+        else:
+            haystacks.append((page.number, folded, numbers))
+    return haystacks
+
+
+def _document_order(pages: list[Page], citations: list[RawCitation]) -> list[RawCitation]:
+    """Put each page's entries in the order that page prints them.
+
+    A two-column page can reach the text column by column rather than line by line:
+    the example manuscript's bibliography page arrives as [7]-[14], then [1]-[6], then
+    [15]-[30], so copying the text in order looks as if the references were shuffled.
+    The number each entry prints is the manuscript's own ordering, so a page that
+    prints numbers is sorted by them. A page with no numbers is sorted by where each
+    entry's text starts, because there is no better key; a number the model adds to an
+    unnumbered list does not count, just as it does not become an id.
+
+    Pages keep their document order: only the entries inside a page move. If an entry
+    cannot be found in the page text, the model's order is left alone, because a
+    partial sort could move a placed entry past one that should follow it.
+    """
+    if len(citations) < 2:
+        return citations
+    haystacks = _page_haystacks(pages)
+    placements: list[tuple[int, int]] = []
+    for citation in citations:
+        for index, (_number, text, _printed) in enumerate(haystacks):
+            position = _locate_entry(text, citation)
+            if position >= 0:
+                placements.append((index, position))
+                break
+        else:
+            return citations
+
+    ordered: list[RawCitation] = []
+    for index in range(len(haystacks)):
+        members = [
+            (position, citation)
+            for (page_index, position), citation in zip(placements, citations, strict=True)
+            if page_index == index
+        ]
+        if len(members) > 1:
+            printed = haystacks[index][2]
+            numbers = [
+                _printed_number(citation.raw_reference_text) for _position, citation in members
+            ]
+            numbered = all(number in printed for number in numbers)
+            if numbered and len(set(numbers)) == len(numbers):
+                members.sort(key=lambda pair: _printed_number(pair[1].raw_reference_text))
+            else:
+                members.sort(key=lambda pair: pair[0])
+        ordered.extend(citation for _position, citation in members)
+    return ordered
 
 
 def _split_page_at_reference(page: Page) -> tuple[Page, Page] | None:
@@ -212,10 +315,11 @@ def _split_page_at_reference(page: Page) -> tuple[Page, Page] | None:
 
 def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
                    instruction: str, log, trace) -> list[RawCitation]:
-    """Ask the model for one group of pages, halving the group when the answer is cut off.
+    """Ask the model for one group of pages, halving it when the request is rejected.
 
     A small model asked for a long list runs out of output tokens partway through, and
-    a truncated answer would silently lose every reference after the cut. The same
+    a truncated answer would silently lose every reference after the cut. A provider
+    can also reject the request outright as too large for its context or plan. The same
     pages asked as two smaller requests keep each list short enough to finish, so
     nothing is dropped without a second attempt.
     """
@@ -223,17 +327,30 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
     user = f"{instruction}\n\n--- DOCUMENT ---\n{document}\n--- END DOCUMENT ---"
     try:
         result = router.complete(cfg.system_prompt, user, CitationList)
-    except TruncatedResponseError:
+    except (TruncatedResponseError, RequestTooLargeError) as exc:
+        too_large = isinstance(exc, RequestTooLargeError)
+        problem = (
+            "the request was too large for the provider"
+            if too_large
+            else "the model's answer was cut off"
+        )
         if len(group) == 1:
             halves = _split_page_at_reference(group[0])
             if halves is not None:
                 log(
-                    "      the model's answer was cut off; retrying the two halves of "
-                    f"page {group[0].number} separately."
+                    f"      {problem}; retrying the two halves of page "
+                    f"{group[0].number} separately."
                 )
                 return _extract_group([halves[0]], cfg, router, instruction, log, trace) + (
                     _extract_group([halves[1]], cfg, router, instruction, log, trace)
                 )
+            if too_large:
+                raise RequestTooLargeError(
+                    f"Page {group[0].number} is still too large for the provider after "
+                    "splitting, and it has no reference boundary to split on. Lower "
+                    "[limits] chunk_tokens in config.toml, or raise the provider's "
+                    "token or context limit."
+                ) from exc
             log(
                 "      the model's answer was cut off and this page has no reference "
                 "boundary to split on, so its entries were lost. Raise "
@@ -244,11 +361,65 @@ def _extract_group(group: list[Page], cfg: Settings, router: ModelRouter,
         half = split_index_at_reference_boundary(group, len(group) // 2)
         left = f"pages {group[0].number}-{group[half - 1].number}"
         right = f"pages {group[half].number}-{group[-1].number}"
-        log(f"      the model's answer was cut off; retrying {left} and {right} separately.")
+        log(f"      {problem}; retrying {left} and {right} separately.")
         return _extract_group(group[:half], cfg, router, instruction, log, trace) + (
             _extract_group(group[half:], cfg, router, instruction, log, trace)
         )
-    return [c for c in result.citations if has_content(c)]
+    found = [c for c in result.citations if has_content(c)]
+    if found or not printed_numbers(group):
+        return found
+
+    # Pages that print numbered entries cannot really contain none. A dense
+    # two-column bibliography has made a model answer with an empty list; asking the
+    # same pages again usually returns them, and the list is never silently written as
+    # empty.
+    log(
+        "      the model returned no entries for pages that print numbered "
+        "references; asking again."
+    )
+    try:
+        retry = router.complete(cfg.system_prompt, user, CitationList)
+    except (TruncatedResponseError, RequestTooLargeError):
+        retry = None
+    if retry is not None:
+        found = [c for c in retry.citations if has_content(c)]
+        if found:
+            return found
+    return _split_empty_group(group, cfg, router, instruction, log, trace)
+
+
+def _split_empty_group(group: list[Page], cfg: Settings, router: ModelRouter,
+                       instruction: str, log, trace) -> list[RawCitation]:
+    """Split pages the model insists hold no entries, then ask again per part.
+
+    The caller reaches this only when the pages print numbered references and the model
+    returned an empty list twice. Asking the same dense bibliography as smaller
+    requests is the last recovery before giving up. Returning `[]` here would tell the
+    caller the document has no references, which is known to be false.
+    """
+    if len(group) == 1:
+        page = group[0]
+        halves = _split_page_at_reference(page)
+        if halves is not None:
+            log(
+                f"      the model still returned no entries for page {page.number}; "
+                "retrying its two halves separately."
+            )
+            return _extract_group([halves[0]], cfg, router, instruction, log, trace) + (
+                _extract_group([halves[1]], cfg, router, instruction, log, trace)
+            )
+        raise ModelRequestError(
+            f"The model returned no entries for page {page.number}, which prints numbered "
+            "references. Try a different model, or lower [limits] chunk_tokens in "
+            "config.toml."
+        )
+    half = split_index_at_reference_boundary(group, len(group) // 2)
+    left = f"pages {group[0].number}-{group[half - 1].number}"
+    right = f"pages {group[half].number}-{group[-1].number}"
+    log(f"      the model still returned no entries; retrying {left} and {right} separately.")
+    return _extract_group(group[:half], cfg, router, instruction, log, trace) + (
+        _extract_group(group[half:], cfg, router, instruction, log, trace)
+    )
 
 
 def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instruction: str,
@@ -272,7 +443,9 @@ def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instructio
         span = f"pages {group[0].number}-{group[-1].number}"
         log(f"  [{position}/{len(groups)}] extracting citations from {span}...")
         trace(f"  [{position}/{len(groups)}] asking {router.label}")
-        found = _extract_group(group, cfg, router, instruction, log, trace)
+        found = _document_order(
+            group, _extract_group(group, cfg, router, instruction, log, trace)
+        )
         for switch in router.switches[switched:]:
             trace(f"  !! model switch: {switch.from_label} -> {switch.to_label}")
             trace(f"     reason: {switch.reason}")
@@ -285,7 +458,7 @@ def _run_model(pages: list[Page], cfg: Settings, router: ModelRouter, instructio
     citations = merge_citations(batches)
     dropped = sum(_repair_citation(citation) for citation in citations)
     if dropped:
-        log(f"      dropped {dropped} damaged character(s) the model returned as NUL.")
+        log(f"      dropped {dropped} unwritable character(s) the model returned.")
     return citations, len(groups)
 
 
@@ -303,8 +476,9 @@ def extract_raw_citations(
     """Read a PDF and return the citations the model copied out of it.
 
     With `reference_only`, the body text is dropped first and only the bibliography is
-    sent. When that narrowing finds nothing and the document was in fact narrowed, the
-    full document is tried once, so an unusual layout cannot cause a silent miss.
+    sent. A document with no references heading produces an empty result and no model
+    request at all: an exam paper or a body-text-only PDF must never have its prose
+    read as bibliography entries.
 
     `on_update`, when given, is called after each chunk with the citations merged so
     far, so the caller can write a partial file while the run is still going.
@@ -317,19 +491,29 @@ def extract_raw_citations(
             "first, then run the audit again."
         )
 
-    working = reference_section(pages) if reference_only else pages
+    if reference_only:
+        start = reference_section_start(pages)
+        if start is None:
+            log(
+                "      no References or Bibliography heading was found, so nothing "
+                "was sent to the model and the citation list is empty."
+            )
+            return Extraction(
+                citations=[],
+                total_pages=total_pages,
+                pages=[],
+                chunk_count=0,
+                numbers=set(),
+                found_reference_section=False,
+            )
+        working = list(pages[start:])
+    else:
+        working = pages
+
     numbers = printed_numbers(working)
     citations, chunk_count = _run_model(
         working, cfg, router, instruction, log, trace, numbers, on_update=on_update
     )
-
-    if reference_only and not citations and len(working) != len(pages):
-        log("      no reference section found entries; retrying on the whole document.")
-        working = pages
-        numbers = printed_numbers(working)
-        citations, chunk_count = _run_model(
-            working, cfg, router, instruction, log, trace, numbers, on_update=on_update
-        )
 
     return Extraction(
         citations=citations,
@@ -391,8 +575,8 @@ def citations_to_items(
     of being dropped. `numbers` is the set the PDF actually prints, so a number the
     model invented does not become an id; leave it None to trust every parsed number.
     This is a straight copy otherwise: the title, authors, year and venue are what the
-    document says, and the correction fields stay null. The printed DOI or URL becomes
-    `source` verbatim; neither is turned into a link, because that is function two's job.
+    document says. The printed DOI or URL becomes `source` verbatim; neither is turned
+    into a link, because that is function two's job.
     """
     items: list[CitationItem] = []
     for citation, citation_id in zip(citations, _assign_ids(citations, numbers), strict=True):
@@ -405,7 +589,6 @@ def citations_to_items(
                 year=str(citation.year) if citation.year else "",
                 venue=citation.venue.strip(),
                 source=source,
-                found_source=bool(source),
                 raw_text=citation.raw_reference_text.strip(),
             )
         )
@@ -459,14 +642,15 @@ def extract_citations_to_json(
 ) -> Path:
     """Extract the citations in a PDF and write them to a JSON file.
 
-    Each entry is copied from the document, not corrected: the correction fields are
-    null and `rawText` holds the entry verbatim. Pass the result to
-    `resolve_single_citation` one entry at a time to verify and correct them.
+    The file is an object keyed by citation id, and each value holds only the printed
+    fields (`extractedName`, `extractedAuthors`, `extractedYear`, `extractedVenue`,
+    `extractedSource`, `extractedRawText`). Pass one entry to
+    `resolve_single_citation` to look it up and produce the matching lookup view.
 
     Args:
         pdf_path: Relative or absolute path to the PDF to read.
         output_path: Where to write the JSON. Defaults to the PDF's own name with
-            `_citations.json` beside it.
+            `_extracted.json` beside it.
         prompt: Instruction sent to the model. Defaults to `[prompt] task` in
             config.toml.
         settings: Pre-loaded configuration, normally left unset.
@@ -519,7 +703,7 @@ def extract_citations_to_json(
             _repair_citation(citation)
         items = citations_to_items(citations, numbers=numbers)
         try:
-            write_json_atomic(target, [item.to_dict() for item in items])
+            write_json_atomic(target, extracted_payload(items))
         except OutputError as exc:
             log(f"      could not update {target.name} mid-run: {exc}")
             return
@@ -547,10 +731,10 @@ def extract_citations_to_json(
         log(f"Note: the model changed during this run ({len(router.switches)} switch(es)).")
 
     items = citations_to_items(result.citations, numbers=result.numbers)
-    if not items:
+    if not items and result.found_reference_section:
         log("No references were found in the extracted text.")
 
-    write_json_atomic(target, [item.to_dict() for item in items])
+    write_json_atomic(target, extracted_payload(items))
     log(f"Wrote {target} ({len(items)} citation(s))")
     return target
 

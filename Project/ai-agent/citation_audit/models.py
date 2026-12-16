@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Iterable
 from typing import Any
 
 from pydantic import BaseModel, ConfigDict, Field
@@ -84,6 +85,14 @@ class Resolution(BaseModel):
     note: str = ""
     is_guess: bool = False
 
+    # Where the accepted record came from, how it was found, and what kind of work it
+    # is. Function two copies these into the lookup fields, so the resolver that
+    # actually made the call decides them and the note writer only reports them.
+    database: str = ""
+    method: str = ""
+    terms: str = ""
+    reference_type: str = ""
+
     # What the catalogue record itself says. Kept separate from the citation because
     # the two are compared: the difference is what a caller reports as a correction.
     record_title: str = ""
@@ -99,12 +108,16 @@ class Resolution(BaseModel):
 class CitationItem(BaseModel):
     """One citation in the interchange format used by the two public functions.
 
-    The field names are camelCase on the wire and snake_case in Python. Function one
-    fills the fields from the PDF and leaves both correction fields null; function
-    two fills them from the verified catalogue record. `raw_text` carries the entry
-    verbatim from function one, and the audit notes from function two. `venue` is
-    printed data like the rest and travels through unchanged; the resolver reads it
-    to tell a conference paper from its journal version and to spot books.
+    Function one fills the printed fields from the PDF and writes them under the
+    `extracted*` keys. Function two replaces them with what the catalogue record says
+    and writes that under the `lookup*` keys. Both files are objects keyed by the
+    citation id, so the printed and looked-up views of one reference sit at the same
+    key and can be compared directly.
+
+    `raw_text` carries the entry verbatim before a lookup and the audit note after
+    one. The lookup metadata is empty until function two finds a record; an entry
+    that matched nothing keeps every record field blank rather than repeating the
+    printed values, which are already in extracted.json.
     """
 
     model_config = ConfigDict(populate_by_name=True, extra="ignore")
@@ -112,14 +125,49 @@ class CitationItem(BaseModel):
     id: str = ""
     name: str = ""
     authors: str = ""
-    correct_authors: str | None = Field(default=None, alias="correctAuthors")
     year: str = ""
-    correct_year: str | None = Field(default=None, alias="correctYear")
     venue: str = ""
     source: str = ""
-    found_source: bool = Field(default=False, alias="foundSource")
-    raw_text: str = Field(default="", alias="rawText")
+    raw_text: str = ""
+    lookup_database: str = ""
+    lookup_method: str = ""
+    lookup_terms: str = ""
+    lookup_confidence: float | None = None
+    reference_type: str = ""
 
-    def to_dict(self) -> dict[str, Any]:
-        """The object as it is written to JSON, with the camelCase keys."""
-        return self.model_dump(by_alias=True)
+    def to_extracted_dict(self) -> dict[str, Any]:
+        """The printed view, as written to one entry of extracted.json."""
+        return {
+            "extractedName": self.name,
+            "extractedAuthors": self.authors,
+            "extractedYear": self.year,
+            "extractedVenue": self.venue,
+            "extractedSource": self.source,
+            "extractedRawText": self.raw_text,
+        }
+
+    def to_lookup_dict(self) -> dict[str, Any]:
+        """The catalogue view, as written to one entry of lookup.json."""
+        return {
+            "lookupName": self.name,
+            "lookupAuthors": self.authors,
+            "lookupYear": self.year,
+            "lookupVenue": self.venue,
+            "lookupSource": self.source,
+            "lookupInfo": self.raw_text,
+            "lookupDatabase": self.lookup_database,
+            "lookupMethod": self.lookup_method,
+            "lookupSearch": self.lookup_terms,
+            "lookupConfidence": self.lookup_confidence,
+            "lookupType": self.reference_type,
+        }
+
+
+def extracted_payload(items: Iterable[CitationItem]) -> dict[str, dict[str, Any]]:
+    """The whole extraction, keyed by citation id."""
+    return {item.id: item.to_extracted_dict() for item in items}
+
+
+def lookup_payload(items: Iterable[CitationItem]) -> dict[str, dict[str, Any]]:
+    """The whole lookup result, keyed by citation id."""
+    return {item.id: item.to_lookup_dict() for item in items}
