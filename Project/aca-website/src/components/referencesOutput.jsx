@@ -1,5 +1,5 @@
 import "./referencesOutput.css"
-import { useState, useEffect } from "react"
+import { useState, useEffect, useRef } from "react"
 import x_img from "../assets/x.svg"
 import plus_img from "../assets/plus.svg"
 import pen_img from "../assets/pen.svg"
@@ -278,18 +278,20 @@ function AuthorsText({ authors, correctAuthors, correctAuthorsBool }) {
 }
 
 // Two buttons correct or incorrect.
-function CorrectToggle({ value, onChange }) {
+function CorrectToggle({ value, onChange, refCorrect, refIncorrect }) {
     return (
         <span className="correct-toggle">
             <button
                 type="button"
                 className={value === true ? "correct-toggle-active-yes" : ""}
                 onClick={() => onChange(value === true ? null : true)}
+                ref={refCorrect}
             >✓</button>
             <button
                 type="button"
                 className={value === false ? "correct-toggle-active-no" : ""}
                 onClick={() => onChange(value === false ? null : false)}
+                ref={refIncorrect}
             >✗</button>
         </span>
     )
@@ -318,6 +320,12 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
     const meta = getActiveKey(item);
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
+    let corectButtonSource = useRef(null);
+    let corectButtonYear = useRef(null);
+    let corectButtonAuthors = useRef(null);
+    let incorectButtonSource = useRef(null);
+    let incorectButtonYear = useRef(null);
+    let incorectButtonAuthors = useRef(null);
 
     function resetReference(id) {
         if(confirm("Reset values to what has been extracted?")){
@@ -335,32 +343,24 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
     }
     
     //  DEPENDENT ON JSON STRUCTURE CHANGE
-    function fastCorrectToggle(id, bool){
-        let bools = ["correctAuthorsBool", "correctYearBool", "correctStatus"];
-        let metaData = item["metaData"];
-        let genMetaData = item["genMetaData"];
-        let active = JSON.parse(localStorage.getItem("activeIds"));
-        let localManualInput = JSON.parse(localStorage.getItem("manual-input"));
-        for(let i = 0; i < bools.length; i++){
-            if(bool != genMetaData[bools[i]] && metaData[bools[i]] != bool){
-                onFieldChange(id, bools[i], bool);
-            }
-            if(bool == genMetaData[bools[i]]){
-                onFieldChange(id, bools[i], null);
-                if(!!active[id] && Object.hasOwn(active[id], bools[i]))
-                    delete active[id][bools[i]];
-                if(!!localManualInput[id] && Object.hasOwn(localManualInput[id], bools[i])){
-                    delete localManualInput[id][bools[i]];
-                }
-            }      
+    function fastCorrectToggle(bool){
+        if(bool == true){
+            if(corectButtonSource.current.className !== "correct-toggle-active-yes")
+                corectButtonSource.current?.click();
+            if(corectButtonAuthors.current.className !== "correct-toggle-active-yes")
+                corectButtonAuthors.current?.click();
+            if(corectButtonYear.current.className !== "correct-toggle-active-yes")
+                corectButtonYear.current?.click();
         }
-        localStorage.setItem("manual-input", JSON.stringify(localManualInput));
-        localStorage.setItem("activeIds", JSON.stringify(active));
-
-        // This line rerenders the the component. Leading to the modify icon appearing 
-        // To change this behaviour 
-    
+        if(bool == false){
+            if(incorectButtonSource.current.className !== "correct-toggle-active-no")
+                incorectButtonSource.current?.click();
+            if(incorectButtonAuthors.current.className !== "correct-toggle-active-no")
+                incorectButtonAuthors.current?.click();
+            if(incorectButtonYear.current.className !== "correct-toggle-active-no")
+                incorectButtonYear.current?.click();
         }
+    }
     
 
     return (
@@ -396,6 +396,8 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                         <CorrectToggle
                             value={meta.correctStatus}
                             onChange={(v) => onFieldChange(item.id, "correctStatus", v)}
+                            refCorrect={corectButtonSource}
+                            refIncorrect={incorectButtonSource}
                         />
                     )}
                     
@@ -422,6 +424,8 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                         <CorrectToggle
                             value={meta.correctAuthorsBool}
                             onChange={(v) => onFieldChange(item.id, "correctAuthorsBool", v)}
+                            refCorrect={corectButtonAuthors}
+                            refIncorrect={incorectButtonAuthors}
                         />
                     )}
                 </p>
@@ -439,6 +443,8 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                         <CorrectToggle
                             value={meta.correctYearBool}
                             onChange={(v) => onFieldChange(item.id, "correctYearBool", v)}
+                            refCorrect={corectButtonYear}
+                            refIncorrect={incorectButtonYear}
                         />
                     )}
                 </p>
@@ -469,8 +475,8 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                     <div className="bottom-reference-buttons">
                         <div className="fast-correct">
                             <div className="fast-correct-container">
-                                <button id="accept" className={"correct-toggle"} onClick={() => fastCorrectToggle(item.id, true)} id="accept"><span >✓ Accept</span></button>
-                                <button id="reject" className={"correct-toggle"} onClick={() => fastCorrectToggle(item.id, false)} id="reject"><span  onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
+                                <button id="accept" className={"correct-toggle"} onClick={() => fastCorrectToggle(true)} id="accept"><span >✓ Accept</span></button>
+                                <button id="reject" className={"correct-toggle"} onClick={() => fastCorrectToggle(false)} id="reject"><span  onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
                             </div>
                         </div>
                         <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
