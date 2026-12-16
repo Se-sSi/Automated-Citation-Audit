@@ -219,6 +219,59 @@ To perhaps be moved to a seperate compnent file
     width: 100%;
 }
 
+.reset-button {
+    display: inline-flex;
+    justify-content: center;
+    align-items: center;
+    cursor: pointer; 
+    width: 75px;
+    height: 30px;
+}
+
+
+.fast-correct{
+    display: inline-block; 
+    margin-left: 15px;
+    margin-right: 15px;;
+}
+
+
+.fast-correct  div{
+    display: inline-block;   
+}
+
+.fast-correct-container button {
+    font-family: var(--font-ui);
+    height: 30px;
+    width: 100px;
+    cursor: pointer;
+}
+
+.fast-correct-container  > button#reject:hover {
+    background-color: red;
+    color: white;
+}
+
+.fast-correct-container > button#reject:active {
+    background-color: rgb(152, 0, 0);
+    color: white;
+}
+
+.fast-correct-container > button#accept:hover {
+    background-color: green;
+    color: white;
+}
+
+.fast-correct-container  >  button#accept:active {
+    background-color: rgb(1, 104, 1);
+    color: white;
+}
+
+.reset-button-text{
+    margin-left: 4px;
+    font-family: var(--font-ui);
+}
+
 .reference-label {
     min-width: 60px;
 }
@@ -235,4 +288,10 @@ To perhaps be moved to a seperate compnent file
 
 .author-missing {
     color: hsl(27, 100%, 50%);
+}
+
+.bottom-reference-buttons {
+    display: flex;
+    align-items: center;
+    height: 50px;
 }

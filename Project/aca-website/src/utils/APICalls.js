@@ -1,3 +1,4 @@
+
 // GLobal API variables
 const PORT = "8000"
 const IP_ADDRESS = "127.0.0.1"
@@ -105,20 +106,6 @@ export async function saveReferenceList(filename, references, amountRefValidated
     if (!response.ok) throw new Error(`HTTP error: ${response.status}`);
 }
 
-
-/**
- * Resets one entry to so it default to using genMetaData 
- *
- * @param {string} filename - The name of the PDF file
- * @param {Array<Object<string, any>>} references - The updated reference list
- * @param {number} amountRefValidated - The validated reference amount
- * @param {number} index - The entry to reset.
- * @returns {Promise<void>} Resolves when the request succeeds
-*/
-export async function resetReference(filename, references, amountRefValidated, index) {
-    references[index] = 
-    await saveReferenceList(filename, references, amountRefValidated);
-}
 
 
 
