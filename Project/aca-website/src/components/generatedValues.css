@@ -28,3 +28,24 @@
 .reference-generated-flag-no {
     color: red;
 }
+
+.reference-generated-columns {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 1.5rem;
+    width: 100%;
+    margin-top: 0.75rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid rgba(0, 0, 0, 0.1);
+}
+
+.reference-generated-column {
+    flex: 1;
+    min-width: 0;
+}
+
+.reference-lookup-column,
+.reference-tool-column {
+    text-align: left;
+}
