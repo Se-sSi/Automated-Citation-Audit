@@ -340,22 +340,26 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
         let metaData = item["metaData"];
         let genMetaData = item["genMetaData"];
         let active = JSON.parse(localStorage.getItem("activeIds"));
+        let localManualInput = JSON.parse(localStorage.getItem("manual-input"));
         for(let i = 0; i < bools.length; i++){
             if(bool != genMetaData[bools[i]] && metaData[bools[i]] != bool){
-                metaData[bools[i]] = bool;
+                onFieldChange(id, bools[i], bool);
             }
             if(bool == genMetaData[bools[i]]){
-                metaData[bools[i]] = null;
+                onFieldChange(id, bools[i], null);
                 if(!!active[id] && Object.hasOwn(active[id], bools[i]))
                     delete active[id][bools[i]];
-                if(!!manualInput[id] && Object.hasOwn(manualInput[id], bools[i])){
-                    delete manualInput[id][bools[i]];
+                if(!!localManualInput[id] && Object.hasOwn(localManualInput[id], bools[i])){
+                    delete localManualInput[id][bools[i]];
                 }
             }      
         }
-        localStorage.setItem("manual-input", JSON.stringify(manualInput));
-        localStorage.setItem("activeIds", JSON.stringify(manualInput));
-        onReset(id, metaData);
+        localStorage.setItem("manual-input", JSON.stringify(localManualInput));
+        localStorage.setItem("activeIds", JSON.stringify(active));
+
+        // This line rerenders the the component. Leading to the modify icon appearing 
+        // To change this behaviour 
+    
         }
     
 
@@ -461,17 +465,17 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset}) {
                     />
                 </p>
                 <GeneratedValues manual={item.metaData} generated={item.genMetaData} />
-                <div className="bottom-reference-buttons">
-                    <div className="fast-correct">
-                        <div className="fast-correct-container">
-                            <button className={"correct-toggle"} onClick={() => fastCorrectToggle(item.id, true)} id="accept"><span >✓ Accept</span></button>
-                            <button className={"correct-toggle"} onClick={() => fastCorrectToggle(item.id, false)} id="reject"><span  onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
+                {editMode &&  (
+                    <div className="bottom-reference-buttons">
+                        <div className="fast-correct">
+                            <div className="fast-correct-container">
+                                <button id="accept" className={"correct-toggle"} onClick={() => fastCorrectToggle(item.id, true)} id="accept"><span >✓ Accept</span></button>
+                                <button id="reject" className={"correct-toggle"} onClick={() => fastCorrectToggle(item.id, false)} id="reject"><span  onClick={() => fastCorrectToggle(item.id, false)}>✗ Reject</span></button>
+                            </div>
                         </div>
+                        <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>
                     </div>
-                    {editMode &&  
-                    <button className="reset-button" onClick={() => resetReference(item.id)}><img src={reset_img}></img><span className="reset-button-text">Reset</span></button>}
-                </div>
-
+                )}
             </div>
         </div>
     )
@@ -506,6 +510,7 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         localStorage.setItem("saved", false);
     }
 
+
     // Updates one field of one reference.
     // Changes always go into metaData (manual input), so genMetaData keeps what the tool generated.
     function handleFieldChange(refId, field, value) {
@@ -518,7 +523,6 @@ function ReferencesOutput({ filename = "No_name.pdf", exit_func }) {
         localStorage.setItem("saved", false);
         localStorageTrack("activeIds", refId, field);
     }
-
 
     function resetReferenceLocalStorage(refId, value) {
         setLocalStorageValue((prev) =>
