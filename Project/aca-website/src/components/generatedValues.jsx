@@ -1,5 +1,6 @@
 import "./generatedValues.css"
 import { COLORS } from "../utils/constants.js"
+import { mismatchedAuthors } from "../utils/sharedLogic.js"
 
 const ROWS = [
     { label: "Name", field: "name" },
@@ -28,61 +29,6 @@ function normalize(value) {
         return value.map((v) => String(v).trim()).filter(Boolean).join(", ")
     }
     return String(value).trim()
-}
-
-function compare2Authors(name1, name2) {
-    name1 = name1.replaceAll(".", "")
-    name2 = name2.replaceAll(".", "")
-    name1 = name1.split(" ")
-    name2 = name2.split(" ")
-
-    if (name1.length != name2.length) {
-        return false
-    }
-
-    if (name1.includes("") || name2.includes("")) {
-        return false
-    }
-
-    for (let i = 0; i < name1.length; i++) {
-        let match = false
-        if ((name1[i].length == 1 || name2[i].length == 1) && name1[i][0] == name2[i][0]) {
-            match = true
-        } else if (name1[i] == name2[i]) {
-            match = true
-        }
-
-        if (!match) {
-            return false
-        }
-    }
-
-    return true
-}
-
-function mismatchedAuthors(extractedAuthors, lookupAuthors) {
-    let incorrectAuthIndex = []
-    let missingAuthIndex = []
-
-    for (let i = 0; i < lookupAuthors.length; i++) {
-        missingAuthIndex.push(i)
-    }
-
-    for (let i = 0; i < extractedAuthors.length; i++) {
-        let authFound = false
-        for (let j = 0; j < lookupAuthors.length; j++) {
-            if (missingAuthIndex.includes(j) && compare2Authors(extractedAuthors[i], lookupAuthors[j])) {
-                authFound = true
-                missingAuthIndex = missingAuthIndex.filter((value) => value != j)
-                break
-            }
-        }
-        if (!authFound) {
-            incorrectAuthIndex.push(i)
-        }
-    }
-
-    return [incorrectAuthIndex, missingAuthIndex]
 }
 
 function getAuthorLabelColor(authors, correctAuthors, correctAuthorsBool) {
