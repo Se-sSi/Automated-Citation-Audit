@@ -48,17 +48,15 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
     with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
         result_data = json.load(f)
 
-    output_data = reorganize_output(output_data) ### Not needed after AI-update
-
     # Fill in existing references with extracted data, indexed 
     fields_to_transfer = [
     # [AI-output name, result.json name]
-        ["name", "name"],
-        ["source", "source"],
-        ["authors", "authors"],
-        ["year", "year"],
-        ["venue", "venue"],
-        ["rawText", "rawText"],
+        ["extractedName", "name"],
+        ["extractedSource", "source"],
+        ["extractedAuthors", "authors"],
+        ["extractedYear", "year"],
+        ["extractedVenue", "venue"],
+        ["extractedRawText", "rawText"],
         ]
 
     # Update already existing references
@@ -71,7 +69,7 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
                 continue
 
             # Special operations on fields 
-            if field[0] == "authors":
+            if field[0] == "extractedAuthors":
                 ref_res["genMetaData"][field[1]] = seperate_authors(ref_out[field[0]])
 
             else: # Default, no change between AI-output and result
@@ -85,7 +83,7 @@ def update_reference_list(filename: str, result_dir: str, output_dir: str) -> No
                 continue
 
             # Special operations on fields
-            if field[0] == "authors":
+            if field[0] == "extractedAuthors":
                 ref["genMetaData"][field[1]] = seperate_authors(output_data[id][field[0]])
 
             else: # Default, no change between AI-output and result
@@ -111,15 +109,13 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
     with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "r", encoding="utf-8") as f:
         result_data = json.load(f)
 
-    output_data = reorganize_output(output_data) ### Not needed after AI-update
-
     # Fill in existing references with extracted data
     fields_to_transfer = [
     # [AI-output name, result.json name]
-        ["source", "source"],
-        ["venue", "venue"],
-        ["correctAuthors", "correctAuthors"],
-        ["correctYear", "correctYear"],
+        ["lookupSource", "source"],
+        ["lookupVenue", "venue"],
+        ["lookupAuthors", "correctAuthors"],
+        ["lookupYear", "correctYear"],
         ]
 
     # Update already existing references
@@ -133,13 +129,13 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
                 continue
 
             # Special operations on fields 
-            if field[0] == "correctAuthors":
+            if field[0] == "lookupAuthors":
                 ref_res["genMetaData"][field[1]] = seperate_authors(ref_out[field[0]])
 
-            elif field[0] == "source" and ref_res["genMetaData"][field[1]]:
+            elif field[0] == "lookupSource" and ref_res["genMetaData"][field[1]]:
                 continue # Don't override extracted source if existing - Will not be needed after AI-changes
 
-            elif field[0] == "venue" and ref_res["genMetaData"][field[1]]:
+            elif field[0] == "lookupVenue" and ref_res["genMetaData"][field[1]]:
                 continue # Don't override extracted source if existing - Will not be needed after AI-changes
                 
             else: # Default, no change between AI-output and result
@@ -233,7 +229,7 @@ def seperate_authors(authors: str) -> list:
     return authors
         
 # Not needed after AI-update
-def reorganize_output(data: list[dict]) -> dict:
+def _legacy_reorganize_output(data: list[dict]) -> dict:
     data = data.copy()
     org_dict = {}
     for ref in data:
@@ -275,3 +271,5 @@ def get_empty_reference(id: str) -> dict:
         empty_ref["genMetaData"][field[0]] = field[1]
 
     return empty_ref
+
+# update_reference_list("example-manuscript-3", "../aca-server/results", "./output")

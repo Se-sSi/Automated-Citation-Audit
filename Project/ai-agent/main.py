@@ -152,8 +152,8 @@ def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
         if not isinstance(raw, dict):
             raise CitationAuditError("the extraction did not produce a JSON object")
 
-        # TEMPORARY: rename the fields for the current backend.
-        _rewrite_as_legacy_input(Path(raw_path), _BACKEND_FIELD_NAMES["extracted"])
+        # # TEMPORARY: rename the fields for the current backend.
+        # _rewrite_as_legacy_input(Path(raw_path), _BACKEND_FIELD_NAMES["extracted"])
 
         # The reference list exists as soon as extraction finishes, so the website can
         # show the printed entries while the lookups are still running.
@@ -164,8 +164,8 @@ def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
             # empty result so a stale file from an earlier run cannot be mistaken for
             # this run's output, and skip the lookup network entirely.
             write_json_atomic(target, {})
-            # TEMPORARY: rename the fields for the current backend.
-            _rewrite_as_legacy_input(target, _BACKEND_FIELD_NAMES["lookup"])
+            # # TEMPORARY: rename the fields for the current backend.
+            # _rewrite_as_legacy_input(target, _BACKEND_FIELD_NAMES["lookup"])
             update_reference_resolved(filename, RESULT_DIR, OUTPUT_DIR)
             print("No references were found; wrote an empty object.")
         else:
@@ -190,8 +190,8 @@ def agent_work(filename, pdf_file, raw_json_file, resolved_json_file):
                 # disk. The write goes through a temporary file first, so the JSON in
                 # the target is never half-written no matter when it is opened.
                 write_json_atomic(target, resolved)
-                # TEMPORARY: rename the fields for the current backend.
-                _rewrite_as_legacy_input(target, _BACKEND_FIELD_NAMES["lookup"])
+                # # TEMPORARY: rename the fields for the current backend.
+                # _rewrite_as_legacy_input(target, _BACKEND_FIELD_NAMES["lookup"])
                 print(f"  [{position}/{len(raw)}] wrote {target.name}")
 
                 update_reference_resolved(filename, RESULT_DIR, OUTPUT_DIR)
