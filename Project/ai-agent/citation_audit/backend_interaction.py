@@ -3,6 +3,7 @@ import os
 import json
 import shutil
 import re
+from urllib.parse import urlparse
 
 RESULT_END = "_result.json"
 
@@ -113,7 +114,7 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
     # Fill in existing references with extracted data
     fields_to_transfer = [
     # [AI-output name, result.json name]
-        ["lookupSource", "source"],
+        ["lookupSource", "lookupSource"],
         ["lookupVenue", "venue"],
         ["lookupAuthors", "correctAuthors"],
         ["lookupYear", "correctYear"],
@@ -143,9 +144,6 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
             elif field[0] == "lookupSource" and ref_res["genMetaData"][field[1]]:
                 continue # Don't override extracted source if existing - Will not be needed after AI-changes
 
-            elif field[0] == "lookupVenue" and ref_res["genMetaData"][field[1]]:
-                continue # Don't override extracted source if existing - Will not be needed after AI-changes
-                
             else: # Default, no change between AI-output and result
                 ref_res["genMetaData"][field[1]] = ref_out[field[0]]
 
@@ -156,8 +154,8 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
             ref["genMetaData"]["correctAuthorsBool"] = check_authors(ref["genMetaData"]["authors"], ref["genMetaData"]["correctAuthors"])
         if ref["genMetaData"]["correctYear"]:
             ref["genMetaData"]["correctYearBool"] = ref["genMetaData"]["year"] == ref["genMetaData"]["correctYear"]
-        if ref["genMetaData"]["correctAuthorsBool"] != None and ref["genMetaData"]["correctYearBool"] != None:
-            ref["genMetaData"]["correctStatus"] = check_ref_status(ref["genMetaData"]["source"], ref["genMetaData"]["correctAuthorsBool"], ref["genMetaData"]["correctYearBool"])
+        if ref["genMetaData"]["source"] or ref["genMetaData"]["lookupSource"]:
+            ref["genMetaData"]["correctSource"] = check_source_status(ref["genMetaData"]["source"], ref["genMetaData"]["lookupSource"])
 
         if ref["genMetaData"]["correctAuthorsBool"] and ref["genMetaData"]["correctYearBool"]:
             refValid += 1
@@ -168,11 +166,28 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
     with open(f"{result_dir}/{Path(filename).stem}{RESULT_END}", "w", encoding="utf-8") as f:
         json.dump(result_data, f, indent=4)
 
-def check_ref_status(existingSource: str, correctAuthors: bool, correctYear: bool):
-    if existingSource != None and correctAuthors and correctYear:
-        return True
-    else:
+def _is_url(source: str | None) -> bool:
+    if not source:  # None or empty string
         return False
+
+    source = source.strip()
+    if any(char.isspace() for char in source):
+        return False
+
+    try:
+        parsed = urlparse(source)
+        host = parsed.hostname
+    except ValueError:  # malformed URL, e.g. "http://[abc"
+        return False
+
+    return (
+        parsed.scheme in ("http", "https")
+        and host is not None
+        and "." in host.strip(".")
+    )
+
+def check_source_status(extracted_source: str, lookup_source: str):
+    return _is_url(extracted_source) or _is_url(lookup_source)
 
 def check_authors(extracted_authors: list, lookup_authors: list) -> bool:
     """
@@ -254,7 +269,7 @@ def get_empty_reference(id: str) -> dict:
     # pairs of [field name, default value]
     fields = [
         ["name", ""],
-        ["correctStatus", None],
+        ["correctSource", None],
         ["authors", []],
         ["correctAuthors", []],
         ["correctAuthorsBool", None],
@@ -265,6 +280,7 @@ def get_empty_reference(id: str) -> dict:
         ["venue", ""],
         ["rawText", ""],
         ["lookupName", ""],
+        ["lookupSource", ""],
         ["lookupInfo", ""],
         ["lookupDatabase", ""],
         ["lookupMethod", ""],

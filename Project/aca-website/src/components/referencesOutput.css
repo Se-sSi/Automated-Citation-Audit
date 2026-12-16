@@ -21,8 +21,8 @@
     background-color: var(--bg);
     position: relative;
 
-    width: 800px;
-    height: 600px;
+    width: 1000px;
+    height: 800px;
 
     border-width: 2px;
     border-style: solid;
@@ -94,8 +94,8 @@ To perhaps be moved to a seperate compnent file
     flex-direction: column;
     overflow: scroll;
 
-    width: 780px;
-    height: 555px;
+    width: 980px;
+    height: 755px;
     margin: 10px;
 }
 
@@ -287,7 +287,7 @@ To perhaps be moved to a seperate compnent file
 }
 
 .author-missing {
-    color: hsl(27, 100%, 50%);
+    color: hsl(0, 100%, 50%);
 }
 
 .bottom-reference-buttons {

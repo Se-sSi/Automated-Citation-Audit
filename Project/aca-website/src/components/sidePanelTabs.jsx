@@ -4,7 +4,7 @@ import "./sidePanelTabs.css"
 function SidePanelTabs({ pageSetFunc, setPage }) {
     const highlightedStyle = {
         borderWidth: "2px 2px 2px 4px",
-        transform: "translateX(-5px)",
+        transform: "translateX(-10px)",
     }
 
     return (

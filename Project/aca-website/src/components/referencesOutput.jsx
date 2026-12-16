@@ -146,7 +146,7 @@ function getActiveKey(item) {
 
 // Text edit
 function EditableText({ value, editMode, placeholder, onChange, isHyperlink=false }) {
-    if (!editMode && isHyperlink && value) return <span><a href={value} target="_blank">{value || "-"}</a></span>;
+    if (!editMode && isHyperlink && value && /^https?:\/\//i.test(value)) return <span><a href={value} target="_blank">{value || "-"}</a></span>;
     if (!editMode) return <span>{value || "-"}</span>;
     return (
         <>
@@ -257,9 +257,9 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
     let manualInput = JSON.parse(localStorage.getItem("manual-input"));
     let referenceManualInputExists = manualInput.hasOwnProperty(item.id);
 
-    if (pageSelected == 0 && meta.correctStatus && meta.correctAuthorsBool && meta.correctYearBool)
+    if (pageSelected == 0 && meta.correctSource && meta.correctAuthorsBool && meta.correctYearBool)
         return
-    else if (pageSelected == 1 && (!meta.correctStatus || !meta.correctAuthorsBool || !meta.correctYearBool))
+    else if (pageSelected == 1 && (!meta.correctSource || !meta.correctAuthorsBool || !meta.correctYearBool))
         return
 
     function resetReference(id) {
@@ -267,7 +267,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
             let data = EMPTY_META;
             data["correctAuthorsBool"] = null;
             data["correctYearBool"] = null;
-            data["correctStatus"] = null;
+            data["correctSource"] = null;
             onReset(id, data);
             let active = JSON.parse(localStorage.getItem("activeIds"));
             delete manualInput[id];
@@ -279,7 +279,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
     
     //  DEPENDENT ON JSON STRUCTURE CHANGE
     function fastCorrectToggle(bool){
-        const fields = ["correctStatus", "correctAuthorsBool", "correctYearBool"];
+        const fields = ["correctSource", "correctAuthorsBool", "correctYearBool"];
         fields.forEach((field) => {
             // Skip fields that already have this value, so nothing is marked as changed needlessly
             if (meta[field] !== bool) {
@@ -293,7 +293,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
             <div className="reference-output-name-container">
                 <p className="reference-line">
                     {referenceManualInputExists && manualInput[item.id]["name"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong style={{ color: getStatusTitleColor(meta.correctStatus, meta.correctAuthorsBool, meta.correctYearBool) }}>
+                    <strong style={{ color: getStatusTitleColor(meta.correctSource, meta.correctAuthorsBool, meta.correctYearBool) }}>
                         {item.id}
                     </strong>
                     <span>:</span>
@@ -307,11 +307,11 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
-                    {referenceManualInputExists && (manualInput[item.id]["source"] || manualInput[item.id]["correctStatus"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong className="reference-label" style={{ color: flagColor(Boolean(meta?.correctStatus))}}>Source</strong>
+                    {referenceManualInputExists && (manualInput[item.id]["source"] || manualInput[item.id]["correctSource"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
+                    <strong className="reference-label" style={{ color: flagColor(Boolean(meta?.correctSource))}}>Source</strong>
                     <span>:</span>
                     <EditableText
-                        value={meta.source}
+                        value={(meta.source && /^https?:\/\//i.test(meta.source) ? meta.source : meta.lookupSource)}
                         editMode={editMode}
                         placeholder="Source"
                         onChange={(v) => onFieldChange(item.id, "source", v)}
@@ -319,8 +319,8 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
                     />
                     {editMode && (
                         <CorrectToggle
-                            value={meta.correctStatus}
-                            onChange={(v) => onFieldChange(item.id, "correctStatus", v)}
+                            value={meta.correctSource}
+                            onChange={(v) => onFieldChange(item.id, "correctSource", v)}
                         />
                     )}
                     
@@ -401,7 +401,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
 function countValidated(localStorageValue){
     const validated = localStorageValue.filter((item) => {
         const m = getActiveKey(item);
-        return m.correctAuthorsBool && m.correctYearBool && m.correctStatus;
+        return m.correctAuthorsBool && m.correctYearBool && m.correctSource;
     }).length;
     return validated;
 }

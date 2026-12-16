@@ -4,21 +4,22 @@ import { mismatchedAuthors } from "../utils/sharedLogic.js"
 
 const TOOL_ROWS = [
     { label: "Name", field: "name" },
-    { label: "Source", field: "source" },
     { label: "Author", field: "authors", flag: "correctAuthorsBool" },
     { label: "Year", field: "year", flag: "correctYearBool" },
     { label: "Raw text", field: "rawText" },
+    { label: "Source", field: "source"},
 ]
 
 const LOOKUP_ROWS = [
+    { label: "Name", field: "lookupName" },
     { label: "Correct Authors", field: "correctAuthors", showWhenFalse: "correctAuthorsBool" },
     { label: "Correct Year", field: "correctYear", showWhenFalse: "correctYearBool" },
-    { label: "Name", field: "lookupName" },
     { label: "Database", field: "lookupDatabase" },
     { label: "Method", field: "lookupMethod" },
     { label: "Searched", field: "lookupSearch" },
     { label: "Confidence", field: "lookupConfidence" },
     { label: "Reference Type", field: "lookupType" },
+    { label: "Source", field: "lookupSource"},
 ]
 
 const ROWS = [...TOOL_ROWS, ...LOOKUP_ROWS]
@@ -154,17 +155,23 @@ function GeneratedValues({ manual, generated }) {
         <div className="reference-generated-container reference-generated-columns">
             <div className="reference-generated-column reference-lookup-column">
                 <p className="reference-generated-title">Lookup information</p>
-                {LOOKUP_ROWS.map((row, index) => {
-                    const flag = row.showWhenFalse ? generated[row.showWhenFalse] : null
-                    return (
-                        <div key={index}>
-                            <p className="reference-generated-line" key={row.field}>
-                                <strong>{row.label}:</strong> {normalize(generated[row.field]) || "-"}
-                            </p>
-                            {(index < LOOKUP_ROWS.length - 1) && <hr className="reference-break-line"/>}
-                        </div>
-                    )
-                })}
+                    {LOOKUP_ROWS.map((row, index) => {
+                        return (
+                            <div key={row.field}>
+                                <p className="reference-generated-line">
+                                    <strong>{row.label}:</strong>{" "}
+                                    {row.field == "lookupSource" && /^https?:\/\//i.test(generated[row.field]) ? (
+                                        <a href={generated[row.field]} target="_blank" rel="noopener noreferrer">
+                                            {normalize(generated[row.field])}
+                                        </a>
+                                    ) : (
+                                        normalize(generated[row.field]) || "-"
+                                    )}
+                                </p>
+                                {(index < LOOKUP_ROWS.length - 1) && <hr className="reference-break-line"/>}
+                            </div>
+                        )
+                    })}
             </div>
 
             <div className="reference-generated-column reference-tool-column">
@@ -196,6 +203,10 @@ function GeneratedValues({ manual, generated }) {
                                     correctYearBool={generated.correctYearBool}
                                     showCorrect={false}
                                 />
+                            ) : row.field == "source" && /^https?:\/\//i.test(generated[row.field]) ? (
+                                <a href={generated[row.field]} target="_blank" rel="noopener noreferrer">
+                                    {normalize(generated[row.field])}
+                                </a>
                             ) : (
                                 normalize(generated[row.field]) || "-"
                             )}

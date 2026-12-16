@@ -14,7 +14,7 @@
 }
 
 .reference-output-sidetab {
-    width: 35px;
+    width: 40px;
     height: 100px;
 
     background-color: var(--bg);
@@ -32,5 +32,5 @@
 
 
 .reference-output-sidetab:hover {
-    transform: translateX(-5px);
+    transform: translateX(-10px);
 }

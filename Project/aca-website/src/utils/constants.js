@@ -1,6 +1,6 @@
 export const EMPTY_META = {
     name: "",
-    correctStatus: null,
+    correctSource: null,
     authors: [],
     correctAuthors: [],
     correctAuthorsBool: null,
@@ -9,7 +9,14 @@ export const EMPTY_META = {
     correctYearBool: null,
     source: "",
     venue: "",
-    rawText: "",    
+    rawText: "",
+    lookupName: "",
+    lookupInfo: "",
+    lookupDatabase: "",
+    lookupMethod: "",
+    lookupSearch: "",
+    lookupConfidence: "",
+    lookupType: "",
 }
 
 
