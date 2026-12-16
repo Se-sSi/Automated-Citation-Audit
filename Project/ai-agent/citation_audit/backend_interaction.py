@@ -272,4 +272,12 @@ def get_empty_reference(id: str) -> dict:
 
     return empty_ref
 
-# update_reference_list("example-manuscript-3", "../aca-server/results", "./output")
+if __name__ == "__main__":
+    update_reference_list("example-manuscript-1", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-1", "../aca-server/results", "./output")
+    update_reference_list("example-manuscript-2", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-2", "../aca-server/results", "./output")
+    update_reference_list("example-manuscript-3", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-3", "../aca-server/results", "./output")
+    update_reference_list("example-manuscript-4", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-4", "../aca-server/results", "./output")

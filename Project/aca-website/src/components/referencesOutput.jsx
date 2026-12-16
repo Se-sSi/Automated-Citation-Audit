@@ -212,10 +212,10 @@ function getActiveKey(item) {
             }
         }
         else if(Array.isArray(item.metaData[key])){
-            if(item.metaData[key].length == 0)
-                filteredMeta[key] = item.genMetaData[key];
+            if (item.metaData[key].some(Boolean))
+                metaDataAddModified(key);
             else
-                filteredMeta[key] = manualValue;
+                filteredMeta[key] = item.genMetaData[key];
         }
 
         else if(item.metaData[key] != null){
@@ -370,7 +370,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
             </div>
             <div className="reference-output-metadata-container">
                 <p className="reference-line">
-                    {referenceManualInputExists && manualInput[item.id]["correctStatus"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
+                    {referenceManualInputExists && (manualInput[item.id]["source"] || manualInput[item.id]["correctStatus"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(Boolean(meta?.correctStatus))}}>Source</strong>
                     <span>:</span>
                     <EditableText
