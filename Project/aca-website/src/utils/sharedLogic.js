@@ -12,7 +12,7 @@
  *   [0] indices in extractedAuthors of names with no available match,
  *   [1] indices in lookupAuthors of names not matched by any extracted author.
  */
-function mismatchedAuthors(extractedAuthors, lookupAuthors) {
+export function mismatchedAuthors(extractedAuthors, lookupAuthors) {
     let incorrectAuthIndex = []
     let missingAuthIndex = []
 

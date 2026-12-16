@@ -9,6 +9,8 @@
 .reference-generated-title {
     margin: 0 0 2px 0;
     font-style: italic;
+    text-decoration: underline;
+    text-decoration-color: grey;
 }
 
 .reference-generated-line {
@@ -48,4 +50,9 @@
 .reference-lookup-column,
 .reference-tool-column {
     text-align: left;
+}
+
+.reference-break-line {
+    margin-bottom: 1px;
+    margin-top: 0px;
 }

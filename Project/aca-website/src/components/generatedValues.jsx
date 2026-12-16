@@ -2,17 +2,26 @@ import "./generatedValues.css"
 import { COLORS } from "../utils/constants.js"
 import { mismatchedAuthors } from "../utils/sharedLogic.js"
 
-const ROWS = [
+const TOOL_ROWS = [
     { label: "Name", field: "name" },
     { label: "Source", field: "source" },
     { label: "Author", field: "authors", flag: "correctAuthorsBool" },
-    { label: "Correct Authors", field: "correctAuthors", showWhenFalse: "correctAuthorsBool" },
     { label: "Year", field: "year", flag: "correctYearBool" },
-    { label: "Correct Year", field: "correctYear", showWhenFalse: "correctYearBool" }
+    { label: "Raw text", field: "rawText" },
 ]
 
-const TOOL_ROWS = ROWS.filter((row) => !row.showWhenFalse)
-const LOOKUP_ROWS = ROWS.filter((row) => Boolean(row.showWhenFalse))
+const LOOKUP_ROWS = [
+    { label: "Correct Authors", field: "correctAuthors", showWhenFalse: "correctAuthorsBool" },
+    { label: "Correct Year", field: "correctYear", showWhenFalse: "correctYearBool" },
+    { label: "Name", field: "lookupName" },
+    { label: "Database", field: "lookupDatabase" },
+    { label: "Method", field: "lookupMethod" },
+    { label: "Searched", field: "lookupSearch" },
+    { label: "Confidence", field: "lookupConfidence" },
+    { label: "Reference Type", field: "lookupType" },
+]
+
+const ROWS = [...TOOL_ROWS, ...LOOKUP_ROWS]
 
 const FLAG_SYMBOL = { true: "✓", false: "✕" }
 const FLAG_TEXT = { true: "Tool: correct", false: "Tool: incorrect" }
@@ -33,7 +42,7 @@ function normalize(value) {
 
 function getAuthorLabelColor(authors, correctAuthors, correctAuthorsBool) {
     if (correctAuthorsBool === true) return COLORS.ok
-    if (correctAuthorsBool !== false) return COLORS.unknown
+    if (correctAuthorsBool !== false) return undefined
 
     const extracted = toAuthorArray(authors)
     const lookup = toAuthorArray(correctAuthors)
@@ -144,20 +153,23 @@ function GeneratedValues({ manual, generated }) {
     return (
         <div className="reference-generated-container reference-generated-columns">
             <div className="reference-generated-column reference-lookup-column">
-                <p className="reference-generated-title">Lookup</p>
-                {LOOKUP_ROWS.map((row) => {
+                <p className="reference-generated-title">Lookup information</p>
+                {LOOKUP_ROWS.map((row, index) => {
                     const flag = row.showWhenFalse ? generated[row.showWhenFalse] : null
                     return (
-                        <p className="reference-generated-line" key={row.field}>
-                            <strong>{row.label}:</strong> {normalize(generated[row.field]) || "-"}
-                        </p>
+                        <div key={index}>
+                            <p className="reference-generated-line" key={row.field}>
+                                <strong>{row.label}:</strong> {normalize(generated[row.field]) || "-"}
+                            </p>
+                            {(index < LOOKUP_ROWS.length - 1) && <hr className="reference-break-line"/>}
+                        </div>
                     )
                 })}
             </div>
 
             <div className="reference-generated-column reference-tool-column">
-                <p className="reference-generated-title">Extracted by the tool</p>
-                {TOOL_ROWS.map((row) => {
+                <p className="reference-generated-title">Extracted information</p>
+                {TOOL_ROWS.map((row, index) => {
                     const flag = row.flag ? generated[row.flag] : null
                     const labelColor =
                         row.field === "authors"
@@ -167,7 +179,8 @@ function GeneratedValues({ manual, generated }) {
                                 : undefined
 
                     return (
-                        <p className="reference-generated-line" key={row.field}>
+                        <div key={index}>
+                        <p className="reference-generated-line">
                             <strong style={labelColor ? { color: labelColor } : undefined}>{row.label}:</strong>{" "}
                             {row.field === "authors" ? (
                                 <AuthorsText
@@ -188,11 +201,10 @@ function GeneratedValues({ manual, generated }) {
                             )}
                             {renderFlag(flag)}
                         </p>
+                        {(index < TOOL_ROWS.length - 1) && <hr className="reference-break-line"/>}
+                        </div> 
                     )
                 })}
-                <p className="reference-generated-line">
-                    <strong>Raw text:</strong> {generated.rawText || "-"}
-                </p>
             </div>
         </div>
     )

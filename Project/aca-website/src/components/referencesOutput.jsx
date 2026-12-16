@@ -161,6 +161,28 @@ function EditableText({ value, editMode, placeholder, onChange, isHyperlink=fals
     );
 }
 
+// Read-only year, showing the correct one if it is marked as incorrect
+function YearText({ year, correctYear, correctYearBool }) {
+    // String() because the year may arrive as a number
+    const extracted = String(year ?? "").trim()
+    const lookup = String(correctYear ?? "").trim()
+
+    if (correctYearBool !== false || !lookup || lookup === extracted) {
+        return <span>{extracted || "-"}</span>
+    }
+
+    return (
+        <span>
+            <span>
+                {extracted || "-"}
+            </span>
+            <span className="author-missing">
+                {" "}(correct: {lookup})
+            </span>
+        </span>
+    )
+}
+
 // Read-only author list with mismatches highlighted (Created by AI, adjusted by man)
 function AuthorsText({ authors, correctAuthors, correctAuthorsBool }) {
     const extracted = (authors ?? []).map((author) => author.trim()).filter(Boolean)
@@ -332,16 +354,18 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
                     {referenceManualInputExists && (manualInput[item.id]["year"] || manualInput[item.id]["correctYearBool"]) ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
                     <strong className="reference-label" style={{ color: flagColor(meta.correctYearBool) }}>Year</strong>
                     <span>:</span>
-                    <EditableText
-                        value={meta.year}
-                        editMode={editMode}
-                        placeholder="Year"
-                        onChange={(v) => onFieldChange(item.id, "year", v)}
-                    />
-                    {editMode && (
-                        <CorrectToggle
-                            value={meta.correctYearBool}
-                            onChange={(v) => onFieldChange(item.id, "correctYearBool", v)}
+                    {editMode ? (
+                        <EditableText
+                            value={meta.year}
+                            editMode={editMode}
+                            placeholder="Year"
+                            onChange={(v) => onFieldChange(item.id, "year", v)}
+                        />
+                    ) : (
+                        <YearText
+                            year={meta.year}
+                            correctYear={meta.correctYear}
+                            correctYearBool={meta.correctYearBool}
                         />
                     )}
                 </p>
@@ -354,17 +378,6 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
                         editMode={editMode}
                         placeholder="Venue"
                         onChange={(v) => onFieldChange(item.id, "venue", v)}
-                    />
-                </p>
-                <p className="reference-line">
-                    {referenceManualInputExists && manualInput[item.id]["rawText"] ? (<span className="reference-modified"><img src={manual_img} className="icon-box"></img></span>) : null}
-                    <strong className="reference-label" style={{ color: flagColor(null) }}>Raw Text</strong>
-                    <span>:</span>
-                    <EditableText
-                        value={meta.rawText}
-                        editMode={editMode}
-                        placeholder="Raw Text"
-                        onChange={(v) => onFieldChange(item.id, "rawText", v)}
                     />
                 </p>
                 <GeneratedValues manual={item.metaData} generated={item.genMetaData} />

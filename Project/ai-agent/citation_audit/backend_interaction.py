@@ -117,6 +117,13 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
         ["lookupVenue", "venue"],
         ["lookupAuthors", "correctAuthors"],
         ["lookupYear", "correctYear"],
+        ["lookupName", "lookupName"],
+        ["lookupInfo", "lookupInfo"],
+        ["lookupDatabase", "lookupDatabase"],
+        ["lookupMethod", "lookupMethod"],
+        ["lookupSearch", "lookupSearch"],
+        ["lookupConfidence", "lookupConfidence"],
+        ["lookupType", "lookupType"],
         ]
 
     # Update already existing references
@@ -256,7 +263,14 @@ def get_empty_reference(id: str) -> dict:
         ["correctYearBool", None],
         ["source", ""],
         ["venue", ""],
-        ["rawText", ""]
+        ["rawText", ""],
+        ["lookupName", ""],
+        ["lookupInfo", ""],
+        ["lookupDatabase", ""],
+        ["lookupMethod", ""],
+        ["lookupSearch", ""],
+        ["lookupConfidence", None],
+        ["lookupType", ""],
     ]
 
     # Outer shell of a reference
@@ -273,7 +287,7 @@ def get_empty_reference(id: str) -> dict:
 
     return empty_ref
 
-if __name__ == "__main__":
+if __name__ == "__main__": # TEST
     update_reference_list("example-manuscript-1", "../aca-server/results", "./output")
     update_reference_resolved("example-manuscript-1", "../aca-server/results", "./output")
     update_reference_list("example-manuscript-2", "../aca-server/results", "./output")
