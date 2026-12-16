@@ -262,6 +262,14 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
     else if (pageSelected == 1 && (!meta.correctSource || !meta.correctAuthorsBool || !meta.correctYearBool))
         return
 
+    // Is currently used for the source field in order to chose what to display and let the user always display whatever if they input anything
+    const sourceEdited = JSON.parse(localStorage.getItem("activeIds"))?.[item.id]?.source;
+    const manualSource = item.metaData.source;
+
+    const sourceValue = (sourceEdited || manualSource)
+        ? manualSource
+        : meta.lookupSource;
+
     function resetReference(id) {
         if(confirm("Reset values to what has been extracted?")){
             let data = EMPTY_META;
@@ -311,7 +319,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
                     <strong className="reference-label" style={{ color: flagColor(Boolean(meta?.correctSource))}}>Source</strong>
                     <span>:</span>
                     <EditableText
-                        value={(meta.source && /^https?:\/\//i.test(meta.source) ? meta.source : meta.lookupSource)}
+                        value={sourceValue}
                         editMode={editMode}
                         placeholder="Source"
                         onChange={(v) => onFieldChange(item.id, "source", v)}
@@ -366,6 +374,12 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
                             year={meta.year}
                             correctYear={meta.correctYear}
                             correctYearBool={meta.correctYearBool}
+                        />
+                    )}
+                    {editMode && (
+                        <CorrectToggle
+                            value={meta.correctYearBool}
+                            onChange={(v) => onFieldChange(item.id, "correctYearBool", v)}
                         />
                     )}
                 </p>
