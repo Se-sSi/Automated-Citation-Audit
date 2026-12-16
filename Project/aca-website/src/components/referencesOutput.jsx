@@ -68,49 +68,43 @@ function mismatchedAuthors(extractedAuthors, lookupAuthors) {
 }
 
 /**
- * Compares two author names part by part, splitting on single spaces.
- * A single-letter part is treated as an initial and matches any part
- * starting with that letter. This applies to every part, including the
- * last name.
+ * True if the parts are equal, or one is an initial of the other.
  *
- * Periods are removed before comparing. Comparison is case-sensitive.
- * Names with leading, trailing or repeated spaces never match.
+ * @param {string} a - A name part.
+ * @param {string} b - A name part.
+ * @returns {boolean}
+ */
+function partsMatch(a, b) {
+    return a === b || (Math.min(a.length, b.length) === 1 && a[0] === b[0])
+}
+
+/**
+ * Compares two author names part by part. A single-letter part is treated
+ * as an initial and matches any part starting with that letter.
+ *
+ * The parts of name2 are rotated, so the surname can be first in one name
+ * and last in the other. Periods, commas and extra spaces are ignored.
+ * Comparison is case-sensitive.
  *
  * @param {string} name1 - The first author name, e.g. "J. D. Walkins".
- * @param {string} name2 - The second author name, e.g. "Jarren Des Walkins".
+ * @param {string} name2 - The second author name, e.g. "Walkins Jarren Des".
  * @returns {boolean} True if both names have the same number of parts and
- *     every pair matches exactly or by initial, otherwise false.
-*/
+ *     some rotation of name2 matches name1.
+ */
 function compare2Authors(name1, name2) {
-    name1 = name1.replaceAll(".", "")
-    name2 = name2.replaceAll(".", "")
-    name1 = name1.split(" ")
-    name2 = name2.split(" ")
+    const parts1 = name1.split(/[.,\s]+/).filter(Boolean)
+    const parts2 = name2.split(/[.,\s]+/).filter(Boolean)
 
-    // Initial checks
-    if (name1.length != name2.length) {
+    if (parts1.length === 0 || parts1.length !== parts2.length) {
         return false
     }
 
-    if (name1.includes("") || name2.includes("")) {
-        return false
-    }
+    return parts2.some((_, i) => {
+        // Move the first i parts to the end
+        const rotated = [...parts2.slice(i), ...parts2.slice(0, i)]
 
-    for (let i = 0; i < name1.length; i++) {
-        let match = false
-        if ((name1[i].length == 1 || name2[i].length == 1) && name1[i][0] == name2[i][0]) {
-            match = true
-        } else if (name1[i] == name2[i]) {
-            match = true
-        }
-
-
-        if (!match) {
-            return false
-        }
-    }
-
-    return true
+        return parts1.every((part, j) => partsMatch(part, rotated[j]))
+    })
 }
 
 // API function call for saving the reference list

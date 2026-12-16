@@ -2,6 +2,7 @@ from pathlib import Path
 import os
 import json
 import shutil
+import re
 
 RESULT_END = "_result.json"
 
@@ -188,45 +189,45 @@ def check_authors(extracted_authors: list, lookup_authors: list) -> bool:
 
 def compare_2_authors(name1: str, name2: str) -> bool:
     """
-    Compares two author names part by part, splitting on single spaces.
-    A single-letter part is treated as an initial and matches any part
-    starting with that letter. This applies to every part, including the
-    last name.
+    Compares two author names part by part. A single-letter part is
+    treated as an initial and matches any part starting with that letter.
 
-    Periods are removed before comparing. Comparison is case-sensitive.
-    Names with leading, trailing or repeated spaces never match.
+    The parts of name2 are rotated, so the surname can be first in one
+    name and last in the other. Periods, commas and extra spaces are
+    ignored. Comparison is case-sensitive.
     """
-    name1 = name1.replace(".", "")
-    name2 = name2.replace(".", "")
-    name1 = name1.split(" ")
-    name2 = name2.split(" ")
+    parts1 = name1.replace(".", " ").replace(",", " ").split()
+    parts2 = name2.replace(".", " ").replace(",", " ").split()
 
-    if len(name1) != len(name2):
+    if not parts1 or len(parts1) != len(parts2):
         return False
 
-    if "" in name1 or "" in name2:
-        return False
+    for i in range(len(parts2)):
+        # Move the first i parts to the end
+        rotated = parts2[i:] + parts2[:i]
 
-    for i in range(len(name1)):
-        match = False
-        if (len(name1[i]) == 1 or len(name2[i]) == 1) and name1[i][0] == name2[i][0]:
-            match = True
-        elif (name1[i] == name2[i]):
-            match = True
+        if all(parts_match(a, b) for a, b in zip(parts1, rotated)):
+            return True
 
-        if not match:
-            return False
+    return False
 
-    return True
+def parts_match(a: str, b: str) -> bool:
+    """
+    True if the parts are equal, or one is an initial of the other.
+    """
+    return a == b or (min(len(a), len(b)) == 1 and a[0] == b[0])
 
 def seperate_authors(authors: str) -> list:
     """
     Splits the authors into lists, making them easier to compare
     """
-    authors = authors.split(",")
-    for i in range(len(authors)):
-        authors[i] = authors[i].strip()
-    return authors
+    # Only apply if the string starts with "Surname, X."
+    if re.match(r"\s*[^,.]{2,},\s*[^\W\d_]\.", authors):
+        authors = re.sub(r"([^\W\d_]{2,}),\s*(?=[^\W\d_]\.)", r"\1 ", authors)
+
+    # Changed: split on ",", "&" and "and", and drop empty entries
+    parts = re.split(r",|&|\band\b", authors)
+    return [part.strip() for part in parts if part.strip()]
         
 # Not needed after AI-update
 def _legacy_reorganize_output(data: list[dict]) -> dict:
@@ -272,4 +273,13 @@ def get_empty_reference(id: str) -> dict:
 
     return empty_ref
 
-# update_reference_list("example-manuscript-3", "../aca-server/results", "./output")
+
+if __name__ == "__main__":
+    update_reference_list("example-manuscript-1", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-1", "../aca-server/results", "./output")
+    update_reference_list("example-manuscript-2", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-2", "../aca-server/results", "./output")
+    update_reference_list("example-manuscript-3", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-3", "../aca-server/results", "./output")
+    update_reference_list("example-manuscript-4", "../aca-server/results", "./output")
+    update_reference_resolved("example-manuscript-4", "../aca-server/results", "./output")
