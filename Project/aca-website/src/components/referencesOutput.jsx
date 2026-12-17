@@ -145,9 +145,9 @@ function getActiveKey(item) {
 }
 
 // Text edit
-function EditableText({ value, editMode, placeholder, onChange, isHyperlink=false }) {
-    if (!editMode && isHyperlink && value && /^https?:\/\//i.test(value)) return <span><a href={value} target="_blank">{value || "-"}</a></span>;
-    if (!editMode) return <span>{value || "-"}</span>;
+function EditableText({ value, editMode, placeholder, onChange, isHyperlink=false, extra}) {
+    if (!editMode && isHyperlink && value && /^https?:\/\//i.test(value)) return <span><a href={value} target="_blank">{value || "-"}</a> {extra} </span>;
+    if (!editMode) return <span>{`${value ?? ""}${extra ?? ""}` || "-"}</span>;
     return (
         <>
             <input
@@ -262,13 +262,15 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
     else if (pageSelected == 1 && (!meta.correctSource || !meta.correctAuthorsBool || !meta.correctYearBool))
         return
 
-    // Is currently used for the source field in order to chose what to display and let the user always display whatever if they input anything
     const sourceEdited = JSON.parse(localStorage.getItem("activeIds"))?.[item.id]?.source;
-    const manualSource = item.metaData.source;
+    const hasManual = Boolean(sourceEdited || item.metaData.source);
+    const isLink = /^https?:\/\//i.test(meta.source);
 
-    const sourceValue = (sourceEdited || manualSource)
-        ? manualSource
-        : meta.lookupSource;
+    // Use the lookup if the user hasn't entered anything and the extracted source isn't a link
+    const fromLookup = !hasManual && !isLink && Boolean(meta.lookupSource);
+
+    const sourceValue = fromLookup ? meta.lookupSource : meta.source;
+    const sourceExtra = fromLookup ? " (from lookup)" : "";
 
     function resetReference(id) {
         if(confirm("Reset values to what has been extracted?")){
@@ -324,6 +326,7 @@ function ReferenceItem({ item, editMode, onFieldChange, onReset, pageSelected}) 
                         placeholder="Source"
                         onChange={(v) => onFieldChange(item.id, "source", v)}
                         isHyperlink={true}
+                        extra={sourceExtra}
                     />
                     {editMode && (
                         <CorrectToggle

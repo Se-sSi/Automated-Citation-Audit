@@ -12,6 +12,8 @@ export const EMPTY_META = {
     rawText: "",
     lookupName: "",
     lookupInfo: "",
+    lookupSource: "",
+    lookupVenue: "",
     lookupDatabase: "",
     lookupMethod: "",
     lookupSearch: "",

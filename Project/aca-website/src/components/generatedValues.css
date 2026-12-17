@@ -10,9 +10,9 @@
     margin: 0 0 2px 0;
     font-style: italic;
     text-decoration: underline;
-    text-decoration-color: grey;
+    color: #000;
+    font-weight: 500;
 }
-
 .reference-generated-line {
     margin: 0;
     overflow-wrap: anywhere;

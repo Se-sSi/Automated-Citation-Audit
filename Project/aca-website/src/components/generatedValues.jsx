@@ -19,6 +19,7 @@ const LOOKUP_ROWS = [
     { label: "Searched", field: "lookupSearch" },
     { label: "Confidence", field: "lookupConfidence" },
     { label: "Reference Type", field: "lookupType" },
+    { label: "Venue", field: "lookupVenue" },
     { label: "Source", field: "lookupSource"},
 ]
 

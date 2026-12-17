@@ -115,7 +115,7 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
     fields_to_transfer = [
     # [AI-output name, result.json name]
         ["lookupSource", "lookupSource"],
-        ["lookupVenue", "venue"],
+        ["lookupVenue", "lookupVenue"],
         ["lookupAuthors", "correctAuthors"],
         ["lookupYear", "correctYear"],
         ["lookupName", "lookupName"],
@@ -140,9 +140,6 @@ def update_reference_resolved(filename: str, result_dir: str, output_dir: str) -
             # Special operations on fields 
             if field[0] == "lookupAuthors":
                 ref_res["genMetaData"][field[1]] = seperate_authors(ref_out[field[0]])
-
-            elif field[0] == "lookupSource" and ref_res["genMetaData"][field[1]]:
-                continue # Don't override extracted source if existing - Will not be needed after AI-changes
 
             else: # Default, no change between AI-output and result
                 ref_res["genMetaData"][field[1]] = ref_out[field[0]]
@@ -281,6 +278,7 @@ def get_empty_reference(id: str) -> dict:
         ["rawText", ""],
         ["lookupName", ""],
         ["lookupSource", ""],
+        ["lookupVenue", ""],
         ["lookupInfo", ""],
         ["lookupDatabase", ""],
         ["lookupMethod", ""],
