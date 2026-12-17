@@ -50,16 +50,6 @@ def save_reference_list(pdf: str = Form(...), reference_list: str = Form(...), a
         return Response(status_code=status.HTTP_200_OK)
     return Response(status_code=status.HTTP_304_NOT_MODIFIED)
 
-# EXAMPLE FOR TESTING
-class ComputeRequest(BaseModel):
-    x: float
-    y: float
-
-@app.post(SIG + "/compute")
-def compute(req: ComputeRequest):
-    result = req.x ** req.y 
-    return {"result": result}
-
 if __name__ == "__main__":
     try:
         os.chdir("aca-server")

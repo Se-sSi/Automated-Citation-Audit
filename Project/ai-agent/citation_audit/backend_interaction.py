@@ -300,13 +300,3 @@ def get_empty_reference(id: str) -> dict:
         empty_ref["genMetaData"][field[0]] = field[1]
 
     return empty_ref
-
-if __name__ == "__main__": # TEST
-    update_reference_list("example-manuscript-1", "../aca-server/results", "./output")
-    update_reference_resolved("example-manuscript-1", "../aca-server/results", "./output")
-    update_reference_list("example-manuscript-2", "../aca-server/results", "./output")
-    update_reference_resolved("example-manuscript-2", "../aca-server/results", "./output")
-    update_reference_list("example-manuscript-3", "../aca-server/results", "./output")
-    update_reference_resolved("example-manuscript-3", "../aca-server/results", "./output")
-    update_reference_list("example-manuscript-4", "../aca-server/results", "./output")
-    update_reference_resolved("example-manuscript-4", "../aca-server/results", "./output")
