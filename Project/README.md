@@ -14,7 +14,7 @@ The program has three branches, each with its own dependencies. Follow these ste
    ```bash
    cd aca-server
    python -m venv venv
-   .venv\Scripts\activate
+   venv\Scripts\activate
    pip install -r requirements.txt
    deactivate
    cd ..
@@ -25,7 +25,7 @@ The program has three branches, each with its own dependencies. Follow these ste
  
    cd ai-agent
    python -m venv venv
-   .venv\Scripts\activate
+   venv\Scripts\activate
    pip install -r requirements.txt
    deactivate
    cd ..
