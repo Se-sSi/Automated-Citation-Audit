@@ -13,7 +13,10 @@ The program has three branches, each with its own dependencies. Follow these ste
  
    ```bash
    cd aca-server
+   python -m venv .venv
+   .venv\Scripts\activate
    pip install -r requirements.txt
+   deactivate
    cd ..
  
    cd aca-website
@@ -21,7 +24,10 @@ The program has three branches, each with its own dependencies. Follow these ste
    cd ..
  
    cd ai-agent
+   python -m venv .venv
+   .venv\Scripts\activate
    pip install -r requirements.txt
+   deactivate
    cd ..
    ```
  
